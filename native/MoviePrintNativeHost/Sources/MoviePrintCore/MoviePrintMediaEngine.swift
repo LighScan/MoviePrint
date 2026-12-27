@@ -196,12 +196,18 @@ public actor MoviePrintMediaEngine {
     /// used by MoviePrint's existing scene-list and chart logic.
     public func scanScenes(
         fileId: String,
+        filePath: String,
         useRatio: Bool,
         threshold: Double,
         transform: MoviePrintTransform,
         detectionMethod: MoviePrintShotDetectionMethod,
         progress: (@Sendable (Double) async -> Void)? = nil
     ) async throws -> MoviePrintSceneScanResult {
+        // A scene scan may be the first native media operation after importing
+        // a saved MoviePrint. Open the source if thumbnails have not opened it.
+        if sessions[fileId] == nil {
+            _ = try await openSession(fileId: fileId, filePath: filePath)
+        }
         guard let session = sessions[fileId] else {
             throw MoviePrintMediaEngineError.sessionNotFound
         }
