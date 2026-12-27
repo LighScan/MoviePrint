@@ -340,7 +340,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 [
                     "frameNumber": record.frameNumber,
                     "differenceValue": record.differenceValue.map { $0 as Any } ?? NSNull(),
-                    "meanColor": record.meanColor as Any? ?? NSNull()
+                    "meanColor": record.meanColor.map { $0 as Any } ?? NSNull()
                 ]
             }
 
