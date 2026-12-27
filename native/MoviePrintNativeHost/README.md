@@ -16,13 +16,14 @@ This is the first additive step toward the native macOS architecture. It does **
 
 The current React renderer is still Electron-dependent. For example, the main application uses dozens of `ipcRenderer` calls, and multiple renderer modules directly load `opencv4nodejs`, `better-sqlite3`, TensorFlow Node bindings, Node built-ins and `electron.remote`.
 
-Consequently, the old renderer cannot yet be loaded as a working application in plain WKWebView. The bridge and native host are scaffolding for a staged migration. Selected React actions now use the shared runtime adapter, including native movie selection, text export and MoviePrint project-file reading. Project-file reading preserves embedded PNG tEXt metadata, but completing the import still requires the legacy OpenCV worker to be replaced. The existing Electron build remains untouched and is still the only feature-complete runtime at this point.
+Consequently, the old renderer cannot yet be loaded as a working application in plain WKWebView. The bridge and native host are scaffolding for a staged migration. The existing thumbnail actions now capture in the native engine, store the JPEGs in the existing Dexie cache, and preserve the original frame/order and colour update events. Selected React actions now use the shared runtime adapter, including native movie selection, text export and MoviePrint project-file reading. Project-file reading preserves embedded PNG tEXt metadata, but completing the import still requires the legacy OpenCV worker to be replaced. The existing Electron build remains untouched and is still the only feature-complete runtime at this point.
 
 ## Build the Swift host
 
 On an Apple Silicon Mac with Xcode Command Line Tools installed:
 
 ```bash
+node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs
 swift test --package-path native/MoviePrintNativeHost
 swift build --package-path native/MoviePrintNativeHost --configuration release
 ```
