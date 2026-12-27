@@ -173,9 +173,10 @@ const saveMoviePrint = (
       }
     }))
     .then(async savedImage => {
+      const savedPath = savedImage.path || newFilePathAndName;
       const newFilePathAndNameWithoutExtension = pathR.join(
-        newFilePathObject.dir,
-        newFilePathObject.name,
+        pathR.dirname(savedPath),
+        pathR.basename(savedPath, pathR.extname(savedPath)),
       );
 
       // Keep individual-frame exports sequential in the native host. This
