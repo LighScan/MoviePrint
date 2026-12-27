@@ -30,6 +30,8 @@ MoviePrint's interface is a substantial part of the product. It includes a custo
 
 Keeping the React renderer inside WKWebView is an intentional compatibility measure, not a commitment to keep Electron. It avoids an unnecessary visual redesign and provides a stable intermediate step. Native Swift views may be introduced later only where they materially improve macOS integration and can be proven visually equivalent.
 
+The detailed media-service and worker-compatibility requirements are tracked in [NATIVE_MEDIA_ENGINE_CONTRACT.md](NATIVE_MEDIA_ENGINE_CONTRACT.md). That contract records the existing frame, thumbnail, scene, fade-detection, face-analysis, cache and event semantics that must survive the native replacement.
+
 ## Existing system and migration boundaries
 
 The current repository documents these application processes:
