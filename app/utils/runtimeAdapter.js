@@ -31,6 +31,21 @@ export const createNativeRuntimeAdapter = bridge => {
       legacyIPC: false,
     }),
     appInfo: () => bridge.request('app.info'),
+    saveReduxState: (stateId, timeStamp, state) =>
+      bridge.request('database.saveReduxState', { stateId, timeStamp, state }),
+    deleteReduxState: () => bridge.request('database.deleteReduxState'),
+    deleteFrameScanTables: fileId =>
+      bridge.request('database.deleteFrameScanTables', fileId ? { fileId } : {}),
+    insertFrameScanArray: (fileId, records) =>
+      bridge.request('database.insertFrameScanArray', { fileId, records }),
+    insertFaceScanArray: (fileId, records) =>
+      bridge.request('database.insertFaceScanArray', { fileId, records }),
+    getFrameScanByFileId: fileId =>
+      bridge.request('database.getFrameScanByFileId', { fileId }),
+    getFaceScanByFileId: (fileId, frameNumbers) =>
+      bridge.request('database.getFaceScanByFileId', { fileId, frameNumbers }),
+    getFrameScanCount: fileId =>
+      bridge.request('database.getFrameScanCount', { fileId }),
     dataDirectory: () => bridge.request('app.dataDirectory'),
     chooseVideos: () => bridge.request('files.chooseVideos'),
     readMoviePrint: () => bridge.request('files.readMoviePrint'),
@@ -91,6 +106,21 @@ export const createElectronRuntimeAdapter = electron => {
       bridgeVersion: 1,
     }),
     dataDirectory: () => Promise.resolve({ path: app.getPath('userData') }),
+    saveReduxState: (stateId, timeStamp, state) =>
+      Promise.resolve(require('../utils/utilsForSqlite').updateReduxState({ stateId, timeStamp, state })),
+    deleteReduxState: () => Promise.resolve(require('../utils/utilsForSqlite').deleteTableReduxState()),
+    deleteFrameScanTables: fileId =>
+      Promise.resolve(require('../utils/utilsForSqlite').deleteTableFrameScanList(fileId)),
+    insertFrameScanArray: (fileId, records) =>
+      Promise.resolve(require('../utils/utilsForSqlite').insertFrameScanArray(fileId, records)),
+    insertFaceScanArray: (fileId, records) =>
+      Promise.resolve(require('../utils/utilsForSqlite').insertFaceScanArray(fileId, records)),
+    getFrameScanByFileId: fileId =>
+      Promise.resolve(require('../utils/utilsForSqlite').getFrameScanByFileId(fileId)),
+    getFaceScanByFileId: (fileId, frameNumbers) =>
+      Promise.resolve(require('../utils/utilsForSqlite').getFaceScanByFileId(fileId, frameNumbers)),
+    getFrameScanCount: fileId =>
+      Promise.resolve(require('../utils/utilsForSqlite').getFrameScanCount(fileId)),
     chooseVideos: async () => {
       const result = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] });
       const paths = result && Array.isArray(result.filePaths) ? result.filePaths : [];
@@ -151,6 +181,14 @@ export const createUnavailableRuntimeAdapter = () =>
     }),
     appInfo: () => unsupported('browser', 'app.info'),
     dataDirectory: () => unsupported('browser', 'app.dataDirectory'),
+    saveReduxState: () => unsupported('browser', 'database.saveReduxState'),
+    deleteReduxState: () => unsupported('browser', 'database.deleteReduxState'),
+    deleteFrameScanTables: () => unsupported('browser', 'database.deleteFrameScanTables'),
+    insertFrameScanArray: () => unsupported('browser', 'database.insertFrameScanArray'),
+    insertFaceScanArray: () => unsupported('browser', 'database.insertFaceScanArray'),
+    getFrameScanByFileId: () => unsupported('browser', 'database.getFrameScanByFileId'),
+    getFaceScanByFileId: () => unsupported('browser', 'database.getFaceScanByFileId'),
+    getFrameScanCount: () => unsupported('browser', 'database.getFrameScanCount'),
     chooseVideos: () => unsupported('browser', 'files.chooseVideos'),
     readMoviePrint: () => unsupported('browser', 'files.readMoviePrint'),
     getFileInfo: () => unsupported('browser', 'files.getFileInfo'),
