@@ -31,6 +31,14 @@ export const createNativeRuntimeAdapter = bridge => {
       legacyIPC: false,
     }),
     appInfo: () => bridge.request('app.info'),
+    openMediaSession: (fileId, filePath) =>
+      bridge.request('media.openSession', { fileId, filePath }),
+    closeMediaSession: fileId =>
+      bridge.request('media.closeSession', { fileId }),
+    closeAllMediaSessions: () =>
+      bridge.request('media.closeAllSessions'),
+    readMediaFrame: (fileId, frameNumber, options = {}) =>
+      bridge.request('media.readFrame', { fileId, frameNumber, ...options }),
     sendEvent: (event, ...args) =>
       bridge.request('app.emitEvent', { event, arguments: args }),
     saveReduxState: (stateId, timeStamp, state) =>
@@ -95,6 +103,10 @@ export const createElectronRuntimeAdapter = electron => {
       Promise.resolve().then(() =>
         ipcRenderer.send('message-from-databaseWorkerWindow-to-mainWindow', event, ...args),
       ),
+    openMediaSession: () => unsupported('Electron', 'media.openSession'),
+    closeMediaSession: () => unsupported('Electron', 'media.closeSession'),
+    closeAllMediaSessions: () => unsupported('Electron', 'media.closeAllSessions'),
+    readMediaFrame: () => unsupported('Electron', 'media.readFrame'),
     appInfo: () => Promise.resolve({
       name: app.getName(),
       version: app.getVersion(),
@@ -190,6 +202,10 @@ export const createUnavailableRuntimeAdapter = () =>
       nativeEvents: false, legacyIPC: false,
     }),
     appInfo: () => unsupported('browser', 'app.info'),
+    openMediaSession: () => unsupported('browser', 'media.openSession'),
+    closeMediaSession: () => unsupported('browser', 'media.closeSession'),
+    closeAllMediaSessions: () => unsupported('browser', 'media.closeAllSessions'),
+    readMediaFrame: () => unsupported('browser', 'media.readFrame'),
     sendEvent: () => unsupported('browser', 'app.emitEvent'),
     dataDirectory: () => unsupported('browser', 'app.dataDirectory'),
     saveReduxState: () => unsupported('browser', 'database.saveReduxState'),
