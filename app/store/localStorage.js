@@ -168,9 +168,9 @@ export const loadState = () => {
     if (row === undefined || row.state === undefined || row.state === null) {
       return initialStateJSON;
     }
-    log.debug(\`Loading reduxstate from \${row.timeStamp}\`);
+    log.debug(`Loading reduxstate from ${row.timeStamp}`);
     const serializedState = row.state;
-    log.debug(\`Size of reduxstate: \${getSizeOfString(serializedState)} bytes\`);
+    log.debug(`Size of reduxstate: ${getSizeOfString(serializedState)} bytes`);
     return JSON.parse(serializedState);
   } catch (err) {
     log.error('localStorage.js - error in loadState');
@@ -209,7 +209,7 @@ export const saveState = state => {
       });
     }
 
-    log.debug(\`Size of reduxstate: \${getSizeOfString(serializedState)} bytes\`);
+    log.debug(`Size of reduxstate: ${getSizeOfString(serializedState)} bytes`);
   } catch (err) {
     log.error('localStorage.js - error in saveState');
     log.error(err);
