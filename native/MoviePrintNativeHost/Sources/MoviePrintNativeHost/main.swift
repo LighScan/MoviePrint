@@ -269,7 +269,10 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             return chooseVideos()
 
         case "files.chooseExportDirectory":
-            return chooseExportDirectory()
+            guard let directory = chooseExportDirectory() else {
+                return NSNull()
+            }
+            return directory
 
         case "files.startAccess":
             guard let path = parameters["path"] as? String else {
