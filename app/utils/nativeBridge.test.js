@@ -61,6 +61,25 @@ describe('nativeBridge', () => {
     await nativePlatform.appInfo();
     expect(request).toHaveBeenCalledWith('app.info', {});
 
+    await nativePlatform.saveReduxState('1', '2026-12-27', '{"files":[]}');
+    expect(request).toHaveBeenCalledWith('database.saveReduxState', {
+      stateId: '1',
+      timeStamp: '2026-12-27',
+      state: '{"files":[]}',
+    });
+
+    await nativePlatform.insertFrameScanArray('file-1', [{ frameNumber: 12, differenceValue: 3.5 }]);
+    expect(request).toHaveBeenCalledWith('database.insertFrameScanArray', {
+      fileId: 'file-1',
+      records: [{ frameNumber: 12, differenceValue: 3.5 }],
+    });
+
+    await nativePlatform.getFaceScanByFileId('file-1', [12, 24]);
+    expect(request).toHaveBeenCalledWith('database.getFaceScanByFileId', {
+      fileId: 'file-1',
+      frameNumbers: [12, 24],
+    });
+
     await nativePlatform.chooseVideos();
     expect(request).toHaveBeenCalledWith('files.chooseVideos', {});
 
