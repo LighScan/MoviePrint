@@ -423,6 +423,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             let startedAt = Date()
             let result = try await mediaEngine.scanScenes(
                 fileId: fileId,
+                filePath: filePath,
                 useRatio: useRatio,
                 threshold: threshold,
                 transform: transform,
