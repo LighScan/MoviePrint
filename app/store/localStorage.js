@@ -1,4 +1,4 @@
-import log from 'electron-log';
+import log from '../utils/logger';
 import {
   DEFAULT_OUTPUT_PATH,
   DEFAULT_ALLTHUMBS_NAME,
