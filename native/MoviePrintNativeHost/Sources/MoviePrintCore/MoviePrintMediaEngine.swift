@@ -103,6 +103,10 @@ public actor MoviePrintMediaEngine {
             throw MoviePrintMediaEngineError.fileNotFound
         }
 
+        if let previousSession = sessions.removeValue(forKey: fileId) {
+            previousSession.generator.cancelAllCGImageGeneration()
+        }
+
         let asset = AVURLAsset(url: url)
         let tracks = try await asset.loadTracks(withMediaType: .video)
         guard let track = tracks.first else {
