@@ -6,7 +6,10 @@
 
 const unsupported = (runtimeName, capability) =>
   Promise.reject(
-    new Error('MoviePrint ' + runtimeName + ' runtime does not implement "' + capability + '" yet.'),
+    new Error(
+      'MoviePrint ' + runtimeName + ' runtime does not implement "' +
+        capability + '" yet.',
+    ),
   );
 
 const fileNameFromPath = filePath => filePath.split(/[\\/]/).pop() || filePath;
