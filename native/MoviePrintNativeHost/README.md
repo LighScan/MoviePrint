@@ -8,7 +8,7 @@ This is the first additive step toward the native macOS architecture. It does **
 - WebKit (`WKWebView`) is the planned host for the existing React interface.
 - The initial window size follows the current app's 1366 × 768 default, and the canvas background remains `#1e1e1e`.
 - A versioned `window.MoviePrintNative.request(method, params)` bridge is injected at document start.
-- Initial native bridge methods cover app information, movie selection, export-folder selection, file-access lifetime, Finder reveal, external links and logging.
+- Native bridge methods cover app information, movie selection, export-folder selection, MoviePrint PNG/JSON reading, source-file metadata, text export, file-access lifetime, Finder reveal, external links and logging.
 - The bridge returns explicit errors for methods that have not been migrated; it must never report an unsupported operation as successful.
 - The package script refuses to run on Intel and checks that its executable contains only `arm64`.
 
@@ -16,7 +16,7 @@ This is the first additive step toward the native macOS architecture. It does **
 
 The current React renderer is still Electron-dependent. For example, the main application uses dozens of `ipcRenderer` calls, and multiple renderer modules directly load `opencv4nodejs`, `better-sqlite3`, TensorFlow Node bindings, Node built-ins and `electron.remote`.
 
-Consequently, the old renderer cannot yet be loaded as a working application in plain WKWebView. The bridge and native host are scaffolding for a staged migration. The existing Electron build remains untouched and is still the only feature-complete runtime at this point.
+Consequently, the old renderer cannot yet be loaded as a working application in plain WKWebView. The bridge and native host are scaffolding for a staged migration. Selected React actions now use the shared runtime adapter, including native movie selection, text export and MoviePrint project-file reading. Project-file reading preserves embedded PNG tEXt metadata, but completing the import still requires the legacy OpenCV worker to be replaced. The existing Electron build remains untouched and is still the only feature-complete runtime at this point.
 
 ## Build the Swift host
 
@@ -37,9 +37,9 @@ The generated app bundle is unsigned/ad-hoc signed for local development. It is 
 ## Next implementation stages
 
 1. Capture screenshot and interaction baselines for the current interface.
-2. Replace direct Electron app/remote calls with a runtime adapter.
+2. Continue replacing direct Electron app/remote/file APIs with the shared runtime adapter, including movie replacement and the remaining dialogs.
 3. Map the existing IPC channels into bridge requests/events without changing the user workflow.
-4. Move video metadata, frame capture, transforms and shot detection to the arm64 native media engine.
+4. Move video metadata, frame capture, transforms, image export and shot detection to the arm64 native media engine.
 5. Port face detection/recognition while preserving age/gender, descriptors and face-group data.
 6. Preserve SQLite and IndexedDB data, MoviePrint PNG metadata and export compatibility.
-7. Only then enable the React UI in WKWebView and retire the Electron runtime.
+7. Only then enable the complete React UI in WKWebView and retire the Electron runtime.
