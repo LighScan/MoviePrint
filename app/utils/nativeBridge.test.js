@@ -61,6 +61,14 @@ describe('nativeBridge', () => {
     await nativePlatform.chooseVideos();
     expect(request).toHaveBeenCalledWith('files.chooseVideos', {});
 
+    await nativePlatform.readMoviePrint();
+    expect(request).toHaveBeenCalledWith('files.readMoviePrint', {});
+
+    await nativePlatform.getFileInfo('/Movies/Example.mov');
+    expect(request).toHaveBeenCalledWith('files.getFileInfo', {
+      path: '/Movies/Example.mov',
+    });
+
     await nativePlatform.openExternal('https://movieprint.org/changelog');
     expect(request).toHaveBeenCalledWith('app.openExternal', {
       url: 'https://movieprint.org/changelog',
