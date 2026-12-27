@@ -44,6 +44,8 @@ export const nativePlatform = Object.freeze({
     nativeRequest('media.closeAllSessions'),
   readMediaFrame: (fileId, frameNumber, options = {}) =>
     nativeRequest('media.readFrame', { fileId, frameNumber, ...options }),
+  readMediaFrames: (fileId, frameNumbers, options = {}) =>
+    nativeRequest('media.readFrames', { fileId, frameNumbers, ...options }),
   sendEvent: (event, ...args) =>
     nativeRequest('app.emitEvent', { event, arguments: args }),
   saveReduxState: (stateId, timeStamp, state) =>
