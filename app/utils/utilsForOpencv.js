@@ -1,4 +1,4 @@
-import log from 'electron-log';
+import log from './logger';
 import { VideoCaptureProperties, ImwriteFlags, RotateFlags } from './openCVProperties';
 import { getCropWidthAndHeight, setPosition } from './utils';
 import { DEFAULT_THUMB_JPG_QUALITY, DEFAULT_THUMB_FORMAT, OUTPUT_FORMAT, SHOT_DETECTION_METHOD, TRANSFORMOBJECT_INIT } from './constants';
