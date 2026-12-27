@@ -114,7 +114,11 @@ export const createElectronRuntimeAdapter = electron => {
     dataDirectory: () => Promise.resolve({ path: app.getPath('userData') }),
     saveReduxState: (stateId, timeStamp, state) =>
       Promise.resolve(require('../utils/utilsForSqlite').updateReduxState({ stateId, timeStamp, state })),
-    deleteReduxState: () => Promise.resolve(require('../utils/utilsForSqlite').deleteTableReduxState()),
+    deleteReduxState: () => Promise.resolve().then(() => {
+      const database = require('../utils/utilsForSqlite');
+      database.deleteTableReduxState();
+      database.createTableReduxState();
+    }),
     deleteFrameScanTables: fileId =>
       Promise.resolve(require('../utils/utilsForSqlite').deleteTableFrameScanList(fileId)),
     insertFrameScanArray: (fileId, records) =>
