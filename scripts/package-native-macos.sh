@@ -5,7 +5,6 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_DIR="$ROOT_DIR/release/MoviePrint.app"
 NATIVE_PACKAGE="$ROOT_DIR/native/MoviePrintNativeHost"
 NATIVE_RESOURCES="$NATIVE_PACKAGE/Resources/MoviePrintUI"
-BUILD_DIR="$NATIVE_PACKAGE/.build/release"
 
 if [[ "$(uname -m)" != "arm64" ]]; then
   echo "MoviePrint native builds must run on an Apple Silicon Mac (arm64)." >&2
@@ -35,6 +34,7 @@ fi
 
 echo "Building the native Swift host..."
 swift build --package-path "$NATIVE_PACKAGE" --configuration release
+BUILD_DIR="$(swift build --package-path "$NATIVE_PACKAGE" --configuration release --show-bin-path)"
 
 echo "Assembling the macOS application bundle..."
 rm -rf "$APP_DIR"
