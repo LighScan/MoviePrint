@@ -1007,15 +1007,28 @@ class App extends Component {
       })
       .catch(error => log.error(error));
 
-    // check if all movies exist
-    // if not then mark them with fileMissingStatus
+    // Check stored movie paths without blocking WKWebView. The Electron path
+    // keeps its original synchronous check; the native host queries FileManager.
     if (files.length > 0) {
-      files.map(item => {
-        if (doesFileFolderExist(item.path) === false) {
-          console.log(item.path);
-          dispatch(updateFileMissingStatus(item.id, true));
-        }
-      });
+      if (platformRuntime.kind === 'native') {
+        Promise.all(files.map(item =>
+          platformRuntime.getFileInfo(item.path).then(info => ({
+            id: item.id,
+            exists: info !== null && info !== undefined,
+          }))
+        ))
+          .then(results => results.forEach(result => {
+            if (!result.exists) dispatch(updateFileMissingStatus(result.id, true));
+          }))
+          .catch(error => log.error('Could not verify stored movie files:', error));
+      } else {
+        files.forEach(item => {
+          if (doesFileFolderExist(item.path) === false) {
+            console.log(item.path);
+            dispatch(updateFileMissingStatus(item.id, true));
+          }
+        });
+      }
     }
 
     // load opencvVideo for scrub and playerView
