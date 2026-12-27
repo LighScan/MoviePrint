@@ -11,7 +11,7 @@ The adapter does not change the existing UI, Redux state, event names, payloads,
 
 ## Implemented contract
 
-Both adapters expose the same method names for the identified platform services: appInfo(), dataDirectory(), chooseVideos(), chooseExportDirectory(), saveTextFile(id, defaultPath, text), startFileAccess(path), stopFileAccess(path), revealInFinder(path), openInFinder(path, isFolder), openExternal(url), log(level, message), and subscribe(eventName, listener).
+The adapters expose the common method names for the identified platform services: appInfo(), dataDirectory(), chooseVideos(), chooseExportDirectory(), saveTextFile(id, defaultPath, text), startFileAccess(path), stopFileAccess(path), revealInFinder(path), openInFinder(path, isFolder), openExternal(url), log(level, message), and subscribe(eventName, listener). The native adapter also exposes readMoviePrint() and getFileInfo(path) for the staged MoviePrint import migration.
 
 The Swift bridge also exposes subscribe(eventName, listener). Native-to-renderer events are dispatched with an event object followed by positional arguments, matching the shape expected by legacy ipcRenderer.on handlers.
 
@@ -23,14 +23,16 @@ The existing App.js Finder action now calls openInFinder(path, isFolder) through
 
 JSON/EDL export uses an NSSavePanel and an atomic UTF-8 write in the native host. Electron keeps the existing file-writing IPC handler behind its adapter. Cancelling either save dialog leaves the file untouched, and native export reports success through the same toast text used by the legacy Electron handler.
 
+MoviePrint import now uses a native NSOpenPanel restricted to PNG and JSON files. The Swift service reads the selected file and returns either its UTF-8 JSON text or the embedded PNG tEXt keyword/value pairs; PNG chunk lengths and the signature are checked before parsing, and the original first-match behaviour for duplicate keywords is preserved. The existing React import logic then rebuilds the same Redux file/sheet structures. Source-movie file size and modification time are queried through the native file-info service. The Electron picker and fs.readFile path remain unchanged.
+
 The native file descriptors include the fields consumed by the existing import action: name, path, MIME type, file size and modification time. The native file panel allows ordinary movie types and the additional divx, mkv, ogg and vob extensions accepted by the original dropzone.
 
 ## Explicitly not migrated yet
 
-- App.js still registers and sends legacy IPC channels directly; the selected files still require the native MediaEngine and worker pipeline before importing a movie can run end-to-end in WKWebView.
+- App.js still registers and sends legacy IPC channels directly; the selected movies and imported MoviePrint projects still require the native MediaEngine and worker pipeline before media processing can run end-to-end in WKWebView.
 - The generic Electron worker-window message relay has not been replaced by native media/database services.
 - The native adapter rejects sendIPC for legacy channels until a native service handles the operation. It does not report false success.
-- Synchronous Electron dialogs for movie replacement and MoviePrint import still need deliberate asynchronous UI refactoring; image export remains on the existing worker-based path.
+- Movie replacement still uses its synchronous Electron dialog; image export remains on the existing worker-based path. The native MoviePrint import reader is in place, but the imported project still requests movie metadata from the legacy OpenCV worker.
 - Direct Node fs/path/Buffer, opencv4nodejs, better-sqlite3, worker windows, IndexedDB and face-analysis dependencies remain in the renderer or workers.
 
 This means the full React screen is **not yet runnable** in the Swift host. This change is the transport/API foundation, not a feature-complete migration.
