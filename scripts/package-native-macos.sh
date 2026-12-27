@@ -78,13 +78,25 @@ PLIST
 # A Developer ID signing identity and notarization workflow are release requirements.
 codesign --force --deep --sign - "$APP_DIR"
 
-echo "Verifying the native executable architecture..."
-ARCHS="$(lipo -archs "$APP_DIR/Contents/MacOS/MoviePrintNativeHost")"
-if [[ "$ARCHS" != "arm64" ]]; then
-  echo "Expected an arm64-only executable; found: $ARCHS" >&2
+echo "Auditing every Mach-O binary in the application bundle..."
+MACHO_COUNT=0
+while IFS= read -r -d '' CANDIDATE; do
+  if file -b "$CANDIDATE" | grep -q "Mach-O"; then
+    BINARY_ARCHS="$(lipo -archs "$CANDIDATE")"
+    echo "$CANDIDATE: $BINARY_ARCHS"
+    if [[ "$BINARY_ARCHS" != "arm64" ]]; then
+      echo "Expected an arm64-only binary; found $BINARY_ARCHS in $CANDIDATE" >&2
+      exit 1
+    fi
+    MACHO_COUNT=$((MACHO_COUNT + 1))
+  fi
+done < <(find "$APP_DIR/Contents" -type f -print0)
+
+if [[ "$MACHO_COUNT" -eq 0 ]]; then
+  echo "No Mach-O executable was found in the application bundle." >&2
   exit 1
 fi
 
 echo "Native host package created: $APP_DIR"
-echo "Executable architecture: $ARCHS"
+echo "Verified Mach-O files: $MACHO_COUNT (arm64 only)"
 echo "Note: renderer-to-native service migration is still in progress; this is not a feature-complete build."
