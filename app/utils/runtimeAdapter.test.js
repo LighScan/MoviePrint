@@ -99,6 +99,19 @@ describe('runtimeAdapter', () => {
     expect(typeof info.systemVersion).toBe('string');
   });
 
+  it('relays named native events without changing their positional arguments', async () => {
+    const bridge = {
+      request: jest.fn().mockResolvedValue({ emitted: true }),
+      subscribe: jest.fn(),
+    };
+    const runtime = createNativeRuntimeAdapter(bridge);
+    await runtime.sendEvent('update-objectUrl', 'frame-1', 'blob:frame');
+    expect(bridge.request).toHaveBeenCalledWith('app.emitEvent', {
+      event: 'update-objectUrl',
+      arguments: ['frame-1', 'blob:frame'],
+    });
+  });
+
   it('exposes native SQLite state, scan and face-query operations', async () => {
     const bridge = {
       request: jest.fn().mockResolvedValue([{ frameNumber: 12, differenceValue: 2.5 }]),
