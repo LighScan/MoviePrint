@@ -2476,7 +2476,9 @@ class App extends Component {
     }
 
     const differenceValueArray = arrayOfFrameScanData.map(frame => frame.differenceValue);
-    const meanColorArray = arrayOfFrameScanData.map(frame => JSON.parse(frame.meanColor));
+    const meanColorArray = arrayOfFrameScanData.map(frame =>
+      frame.meanColor ? JSON.parse(frame.meanColor) : [0, 0, 0],
+    );
 
     // calculate threshold with kmeans (the native chart estimate is implemented
     // in JavaScript; the manually selected threshold still controls scene creation).
