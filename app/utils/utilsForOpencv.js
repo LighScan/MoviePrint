@@ -4,9 +4,19 @@ import { getCropWidthAndHeight, setPosition } from './utils';
 import { DEFAULT_THUMB_JPG_QUALITY, DEFAULT_THUMB_FORMAT, OUTPUT_FORMAT, SHOT_DETECTION_METHOD, TRANSFORMOBJECT_INIT } from './constants';
 import // updateFrameBase64,
 './utilsForSqlite';
+import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 
-const opencv = require('opencv4nodejs');
-const { ipcRenderer } = require('electron');
+const platformRuntime = resolveRendererRuntimeAdapter();
+const opencv = platformRuntime.kind === 'electron' ? require('opencv4nodejs') : undefined;
+const ipcRenderer = platformRuntime.kind === 'electron'
+  ? window.require('electron').ipcRenderer
+  : {
+      send: (channel, ...args) => {
+        platformRuntime.sendIPC(channel, ...args).catch(error => {
+          log.error('Native media-worker IPC is not available for this operation:', channel, error);
+        });
+      },
+    };
 
 export const recaptureThumbs = (
   frameSize,
@@ -368,6 +378,10 @@ export const getVideoWidthAndHeightDependingOnRotation = (vid, rotationFlag) => 
 
 // mutable function
 export const getCropRect = (vid, transformObject) => {
+  // A native session applies crop/rotation during AVFoundation frame decoding.
+  if (!vid || !opencv) {
+    return undefined;
+  }
   // add isCroppingNeeded
   let cropRect;
   const { cropTop = 0, cropLeft = 0, cropBottom = 0, cropRight = 0 } = transformObject;
