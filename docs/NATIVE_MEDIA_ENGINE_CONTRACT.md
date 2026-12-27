@@ -23,7 +23,7 @@ Still pending or not yet verified:
 
 - Compare the native decoder and detector against the original OpenCV worker on a representative set of real videos, including variable frame rate, rotated media, unusual codecs and unreadable frames.
 - Match the original OpenCV HSV conversion and histogram calculations within an agreed tolerance. The current native detector has contract tests but no golden-frame comparison against OpenCV output.
-- Restore the live scene-preview queue while a scan is running. Native scan currently updates progress and builds the timeline after completion; the original worker also streams preview scenes while scanning.
+- Verify live scene-preview ordering and timing against the original worker on long videos. The native scan now emits batches through the existing React scene-queue event, but this still needs runtime comparison.
 - Migrate face detection, face matching, face grouping and descriptor persistence to Vision/CoreML or another local native implementation, with parity tests.
 - Remove remaining renderer and worker dependencies on Electron IPC, Node filesystem APIs, OpenCV, better-sqlite3 and legacy worker windows only after their replacements are integrated and verified.
 - Migrate MoviePrint image/PDF/print rendering and saving; the current native text export is only for JSON/EDL.
