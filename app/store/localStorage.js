@@ -1,6 +1,6 @@
 import log from 'electron-log';
 import {
-  // DEFAULT_OUTPUT_PATH,
+  DEFAULT_OUTPUT_PATH,
   DEFAULT_ALLTHUMBS_NAME,
   DEFAULT_BORDER_MARGIN,
   DEFAULT_BORDER_RADIUS_RATIO,
@@ -66,8 +66,6 @@ import {
 import { createTableReduxState, updateReduxState, getReduxState } from '../utils/utilsForSqlite';
 import { getSizeOfString } from '../utils/utils';
 
-const { app } = require('electron').remote;
-
 createTableReduxState(); // create table if not exist
 
 // needs to have the same file structure as in combineReducers
@@ -99,7 +97,7 @@ const initialStateJSON = {
       defaultRoundedCorners: DEFAULT_ROUNDED_CORNERS,
       defaultThumbInfo: DEFAULT_THUMB_INFO,
       defaultThumbInfoRatio: DEFAULT_THUMB_INFO_RATIO,
-      defaultOutputPath: app.getPath('desktop'),
+      defaultOutputPath: DEFAULT_OUTPUT_PATH,
       defaultOutputPathFromMovie: DEFAULT_OUTPUT_PATH_FROM_MOVIE,
       defaultOutputFormat: DEFAULT_OUTPUT_FORMAT,
       defaultOutputJpgQuality: DEFAULT_OUTPUT_JPG_QUALITY,
