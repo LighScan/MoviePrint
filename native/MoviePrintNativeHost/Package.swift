@@ -10,9 +10,19 @@ let package = Package(
         .executable(name: "MoviePrintNativeHost", targets: ["MoviePrintNativeHost"])
     ],
     targets: [
+        .target(
+            name: "MoviePrintCore",
+            path: "Sources/MoviePrintCore"
+        ),
         .executableTarget(
             name: "MoviePrintNativeHost",
+            dependencies: ["MoviePrintCore"],
             path: "Sources/MoviePrintNativeHost"
+        ),
+        .testTarget(
+            name: "MoviePrintCoreTests",
+            dependencies: ["MoviePrintCore"],
+            path: "Tests/MoviePrintCoreTests"
         )
     ]
 )
