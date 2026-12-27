@@ -1,6 +1,6 @@
 import Foundation
 
-public enum PNGTextChunkReaderError: Error {
+public enum PNGTextChunkReaderError: Error, Equatable {
     case invalidSignature
     case invalidChunkLength
     case missingEndChunk
