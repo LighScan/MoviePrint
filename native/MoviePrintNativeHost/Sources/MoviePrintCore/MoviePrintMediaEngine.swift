@@ -254,19 +254,22 @@ public actor MoviePrintMediaEngine {
         )
         let normalisedExtent = image.extent.integral
 
-        let cropWidth = normalisedExtent.width - transform.cropLeft - transform.cropRight
-        let cropHeight = normalisedExtent.height - transform.cropTop - transform.cropBottom
+        let cropTop = CGFloat(transform.cropTop)
+        let cropBottom = CGFloat(transform.cropBottom)
+        let cropLeft = CGFloat(transform.cropLeft)
+        let cropRight = CGFloat(transform.cropRight)
+        let cropWidth = normalisedExtent.width - cropLeft - cropRight
+        let cropHeight = normalisedExtent.height - cropTop - cropBottom
         guard cropWidth >= 1, cropHeight >= 1 else {
             return nil
         }
 
-        if transform.cropTop > 0 || transform.cropBottom > 0 ||
-            transform.cropLeft > 0 || transform.cropRight > 0 {
+        if cropTop > 0 || cropBottom > 0 || cropLeft > 0 || cropRight > 0 {
             // Core Image's origin is bottom-left; convert the original UI's
             // top-origin crop values into that coordinate system.
             let cropRect = CGRect(
-                x: normalisedExtent.minX + transform.cropLeft,
-                y: normalisedExtent.minY + transform.cropBottom,
+                x: normalisedExtent.minX + cropLeft,
+                y: normalisedExtent.minY + cropBottom,
                 width: cropWidth,
                 height: cropHeight
             )
@@ -278,8 +281,8 @@ public actor MoviePrintMediaEngine {
         if frameSize > 0 {
             let extent = image.extent
             let factor = min(
-                Double(frameSize) / Double(extent.width),
-                Double(frameSize) / Double(extent.height)
+                CGFloat(frameSize) / extent.width,
+                CGFloat(frameSize) / extent.height
             )
             if factor.isFinite, factor > 0, factor < 1 {
                 image = image.transformed(
@@ -288,7 +291,8 @@ public actor MoviePrintMediaEngine {
             }
         }
 
-        if useAspectRatio, let inverseRatio = transform.aspectRatioInv, inverseRatio > 0 {
+        if useAspectRatio, let storedInverseRatio = transform.aspectRatioInv, storedInverseRatio > 0 {
+            let inverseRatio = CGFloat(storedInverseRatio)
             let extent = image.extent
             var targetWidth = extent.width
             var targetHeight = extent.height
