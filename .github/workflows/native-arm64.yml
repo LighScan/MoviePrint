@@ -24,6 +24,18 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Set up Node for renderer checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check renderer adapter JavaScript syntax
+        run: |
+          node --input-type=module --check < app/utils/nativeBridge.js
+          node --input-type=module --check < app/utils/runtimeAdapter.js
+          node --input-type=module --check < app/utils/nativeBridge.test.js
+          node --input-type=module --check < app/utils/runtimeAdapter.test.js
+
       - name: Verify the runner is Apple Silicon
         run: |
           echo "Runner architecture: $(uname -m)"
