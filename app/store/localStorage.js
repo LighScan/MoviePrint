@@ -63,10 +63,21 @@ import {
   VISIBILITY_FILTER,
   ZOOM_SCALE,
 } from '../utils/constants';
-import { createTableReduxState, updateReduxState, getReduxState } from '../utils/utilsForSqlite';
-import { getSizeOfString } from '../utils/utils';
+const isNativeSQLite = () =>
+  typeof window !== 'undefined' &&
+  Boolean(window.MoviePrintNativePaths) &&
+  Boolean(window.MoviePrintNative && typeof window.MoviePrintNative.request === 'function');
 
-createTableReduxState(); // create table if not exist
+const getElectronSQLite = () => require('../utils/utilsForSqlite');
+
+const getSizeOfString = value =>
+  typeof Buffer !== 'undefined'
+    ? Buffer.byteLength(value, 'utf8')
+    : new TextEncoder().encode(value).length;
+
+if (!isNativeSQLite()) {
+  getElectronSQLite().createTableReduxState(); // create table if not exist
+}
 
 // needs to have the same file structure as in combineReducers
 const initialStateJSON = {
@@ -144,28 +155,35 @@ const initialStateJSON = {
 
 export const loadState = () => {
   try {
-    const row = getReduxState(STATEID);
-    if (row === undefined || row.state === undefined || row.state === null) {
-      // return undefined;
+    if (isNativeSQLite()) {
+      const persistedState = window.MoviePrintPersistedReduxState;
+      if (persistedState && typeof persistedState === 'object') {
+        log.debug('Loading Redux state from the native MoviePrint SQLite database');
+        return persistedState;
+      }
       return initialStateJSON;
     }
-    log.debug(`Loading reduxstate from ${row.timeStamp}`);
 
+    const row = getElectronSQLite().getReduxState(STATEID);
+    if (row === undefined || row.state === undefined || row.state === null) {
+      return initialStateJSON;
+    }
+    log.debug(\`Loading reduxstate from \${row.timeStamp}\`);
     const serializedState = row.state;
-    log.debug(`Size of reduxstate: ${getSizeOfString(serializedState)}`);
-    const stateObject = JSON.parse(serializedState);
-    return stateObject;
+    log.debug(\`Size of reduxstate: \${getSizeOfString(serializedState)} bytes\`);
+    return JSON.parse(serializedState);
   } catch (err) {
     log.error('localStorage.js - error in loadState');
     log.error(err);
+    return initialStateJSON;
   }
 };
 
 export const saveState = state => {
   try {
-    // only save present state and not any history (undo)
-    const { undoGroup, ...allPropertiesExceptUndoGroup } = state; // separating the undoGroup
-    const { past, future, ...rest } = undoGroup; // destructuring past and future out and only take rest
+    // only store present state and not any undo history
+    const { undoGroup, ...allPropertiesExceptUndoGroup } = state;
+    const { past, future, ...rest } = undoGroup;
     const stateWithoutHistory = {
       ...allPropertiesExceptUndoGroup,
       undoGroup: {
@@ -173,24 +191,28 @@ export const saveState = state => {
         ...rest,
         future: [],
       },
-    }; // rebuilding state object
+    };
 
     const serializedState = JSON.stringify(stateWithoutHistory);
     const timeStamp = Date();
-    updateReduxState({
-      stateId: STATEID,
-      timeStamp,
-      state: serializedState,
-    });
-    const timeBeforeUnix = new Date(timeStamp);
-    const timeAfter = new Date();
-    const timeAfterUnix = timeAfter.getTime();
-    log.debug(`Size of reduxstate: ${getSizeOfString(serializedState)}`);
-    log.debug(`Saving reduxstate in sqlite3 took ${timeAfterUnix - timeBeforeUnix} milliseconds`);
-    // localStorage.setItem('state', serializedState);
+    if (isNativeSQLite()) {
+      window.MoviePrintNative.request('database.saveReduxState', {
+        stateId: STATEID,
+        timeStamp,
+        state: serializedState,
+      }).catch(error => log.error('Could not save Redux state to native SQLite:', error));
+    } else {
+      getElectronSQLite().updateReduxState({
+        stateId: STATEID,
+        timeStamp,
+        state: serializedState,
+      });
+    }
+
+    log.debug(\`Size of reduxstate: \${getSizeOfString(serializedState)} bytes\`);
   } catch (err) {
     log.error('localStorage.js - error in saveState');
     log.error(err);
-    // Ignore write errors
+    // Ignore write errors, matching the original Electron persistence behaviour.
   }
 };
