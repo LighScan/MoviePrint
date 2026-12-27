@@ -345,7 +345,7 @@ public actor MoviePrintMediaEngine {
             previewQueue.insert(finalScene, at: 0)
         }
         if !previewQueue.isEmpty {
-            await previewScenes?(previewQueue.reversed())
+            await previewScenes?(previewQueue)
         }
         return MoviePrintSceneScanResult(frameCount: frameNumber, records: records, cancelled: false)
     }
