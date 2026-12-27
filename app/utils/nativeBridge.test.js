@@ -60,5 +60,11 @@ describe('nativeBridge', () => {
 
     await nativePlatform.chooseVideos();
     expect(request).toHaveBeenCalledWith('files.chooseVideos', {});
+
+    await nativePlatform.openInFinder('/Exports', true);
+    expect(request).toHaveBeenCalledWith('files.openInFinder', {
+      path: '/Exports',
+      isFolder: true,
+    });
   });
 });
