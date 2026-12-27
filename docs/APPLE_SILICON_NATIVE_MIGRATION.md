@@ -1,0 +1,130 @@
+# Apple Silicon / native macOS migration
+
+**Status:** Architecture decision recorded; implementation not yet migrated  
+**Date:** 2026-12-27  
+**Target branch:** `macos-native-arm64`
+
+## Goals and non-negotiable constraints
+
+1. Ship only for Apple Silicon (`arm64`). Do not build Intel (`x86_64`) or Universal binaries.
+2. Support recent Apple hardware and recent macOS releases. The initial deployment target is macOS 14 (Sonoma) or newer; validate this against the selected SDK and supported hardware before release.
+3. Preserve every existing user-visible MoviePrint capability and its saved data.
+4. Preserve the current interface's appearance and interactions as closely as possible. The existing React components, CSS, icons, fonts, layout, labels, keyboard interactions, drag-and-drop behaviour, and workflows are the visual/behavioural reference. Do not redesign them as part of the platform migration.
+5. Do not remove the legacy implementation until a replacement has passed feature-parity and data-compatibility tests.
+6. Keep the application local-first. Video processing and face analysis remain on-device; do not introduce a cloud processing dependency.
+
+## Architecture decision
+
+Use a **native Swift macOS application host**, retain the current React renderer as the initial UI, and move platform/media services behind a versioned native bridge.
+
+- **Swift + AppKit / SwiftUI:** owns the app lifecycle, native window, menu bar, document/file access, permissions, native dialogs, logging, preferences, and application packaging.
+- **WebKit (`WKWebView`):** hosts the existing React UI. Reuse the current React components and styles rather than reimplementing the interface in SwiftUI in the first migration. This gives the best chance of maintaining visual parity while replacing Electron's bundled Chromium runtime with the macOS WebKit framework.
+- **JavaScript bridge:** a small, explicit, versioned API exposed by Swift through `WKScriptMessageHandler` and asynchronous JavaScript replies. Replace Electron-only APIs behind an adapter; application components should not directly depend on Electron.
+- **Native media engine:** keep proven C/C++ libraries where they provide valuable parity, initially OpenCV and FFmpeg. Build and link them for arm64 only. Expose a stable C ABI / Objective-C++ facade to Swift rather than exposing C++ implementation details to JavaScript.
+- **Native image / ML services:** evaluate Vision and Core ML for face detection, landmarks, embeddings and model execution. This is a replacement only after output/behaviour parity is demonstrated. Age/gender estimation and face identity/grouping are explicit parity requirements and must not be silently dropped.
+- **Persistence:** retain SQLite and IndexedDB data compatibility during the transition. Add explicit schema/data migrations and test existing user databases; never reset or delete existing data as part of an upgrade.
+
+### Why keep the React renderer initially?
+
+MoviePrint's interface is a substantial part of the product. It includes a custom thumbnail grid, scene/timeline views, scrubbing, editing controls, settings, menus, and interaction patterns. Rewriting all of this at the same time as replacing the runtime and media engine multiplies risk.
+
+Keeping the React renderer inside WKWebView is an intentional compatibility measure, not a commitment to keep Electron. It avoids an unnecessary visual redesign and provides a stable intermediate step. Native Swift views may be introduced later only where they materially improve macOS integration and can be proven visually equivalent.
+
+## Existing system and migration boundaries
+
+The current repository documents these application processes:
+
+- Main application / React renderer.
+- General rendering/printing worker.
+- OpenCV worker for media metadata, frame capture, transforms, shot detection and face-analysis orchestration.
+- Database worker for IndexedDB blobs/object URLs and SQLite operations.
+- PDF-printing view/worker.
+
+The current data model includes movie metadata, frame caches, sheets, thumbnails, scene ranges, timeline data, face boxes, face descriptors, face IDs and face-group assignments. The native migration must preserve those concepts and compatible stored values.
+
+Electron-dependent behaviour is currently spread through the application (including use of `ipcRenderer`, `electron.remote`, app paths, dialogs, shell actions and multiple hidden BrowserWindows). First inventory and map every dependency to a native bridge method. Do not remove Electron packages/configuration until all call sites have moved and tests pass.
+
+## Feature-parity acceptance checklist
+
+The following are release blockers if absent or materially changed:
+
+- [ ] Import one or many video files through drag-and-drop and native file selection.
+- [ ] Read and display file metadata (duration/frame count, dimensions, frame rate, codec, aspect ratio).
+- [ ] Generate, cache, load, and recapture thumbnails; preserve empty-frame handling.
+- [ ] Custom grid dimensions, spacing, margins, labels, colours, frame-specific and file-specific settings.
+- [ ] Select/scrub individual frames and adjust playback/frame position.
+- [ ] Set and edit In/Out points.
+- [ ] Insert, move, hide/show, sort, filter, undo and redo thumbnails.
+- [ ] Crop, rotate, resize, and aspect-ratio transforms.
+- [ ] Save an individual thumbnail and save/export a complete MoviePrint.
+- [ ] Preserve PNG metadata/embedded MoviePrint data and re-editability.
+- [ ] Batch-create MoviePrints for multiple videos.
+- [ ] Shot detection using the existing supported methods and configurable thresholds.
+- [ ] Scene grid and timeline view, including duration-proportional scene widths.
+- [ ] Face detection, landmarks, age/gender fields, descriptors, face identity/grouping and face-based sheets.
+- [ ] Database persistence, migrations, caching, reset/soft-reset behaviour and recovery of existing user data.
+- [ ] PDF/print workflow, application menus, preferences/settings, logging and error reporting.
+- [ ] Existing keyboard shortcuts and macOS window/menu behaviour.
+- [ ] Offline/local processing; no new telemetry or cloud dependency.
+
+## Migration stages
+
+### Stage 0 — Baseline and inventory
+
+- Freeze the default branch; perform work on `macos-native-arm64`.
+- Capture reference screenshots for every major screen/state and record key dimensions, fonts, colours, spacing and interactions.
+- Inventory every Electron API, IPC channel, worker message, native module, file path, and persisted data shape.
+- Establish reproducible sample-video tests and database migration fixtures.
+- Record baseline outputs for thumbnails, transforms, shot boundaries and face analysis.
+
+### Stage 1 — Native host and UI parity
+
+- Add a Swift macOS app target using WKWebView.
+- Load a packaged copy of the current React renderer and local assets.
+- Match the existing window size, background, menu, keyboard shortcuts, drag/drop, dialogs and file access.
+- Add a versioned JavaScript-to-Swift bridge and a mock bridge for browser-based UI tests.
+- Do not restyle/rewrite React components in this stage.
+
+### Stage 2 — Replace Electron services
+
+- Move file selection, file permissions/security-scoped access, save panels, application paths, shell/open actions, logging, lifecycle and menus to Swift.
+- Replace Electron IPC with bridge commands/events while retaining current application-level message semantics during transition.
+- Replace hidden Electron BrowserWindows with controlled native services/work queues; preserve progress, cancellation and ordering.
+- Keep the existing React state and view behaviour until parity is established.
+
+### Stage 3 — Native media and machine-learning engine
+
+- Build FFmpeg/OpenCV for arm64 and expose the existing operations through a native API.
+- Migrate frame capture, transforms, image encoding and shot detection with output parity tests.
+- Port/replace face analysis only after validating model availability, licensing, accuracy and output schema. Preserve age/gender, descriptors and identity/grouping semantics or document a verified equivalent.
+- Retain the SQLite schema and IndexedDB cache compatibility.
+
+### Stage 4 — Packaging, validation and Intel removal
+
+- Package and sign only arm64 macOS builds.
+- Remove Windows/Linux packaging, Intel-specific code paths, x86_64 targets, Rosetta assumptions and Intel Homebrew paths after they are no longer referenced.
+- Run automated builds/tests on Apple Silicon macOS runners.
+- Inspect built app and every bundled native binary to confirm arm64-only architectures.
+- Test installation, first launch, upgrades with existing user data, notarization and clean-machine behaviour.
+
+## Test and release gates
+
+A successful compile is not sufficient. A release candidate must pass:
+
+1. Build on a real Apple Silicon macOS runner.
+2. Architecture audit: executable, frameworks and native libraries contain arm64 only.
+3. Automated unit/integration tests and native bridge contract tests.
+4. Screenshot/visual regression against the frozen UI baseline.
+5. End-to-end tests for every feature in the checklist.
+6. Existing-database upgrade tests, including non-empty frame/face scan tables.
+7. Representative video regression tests for frame count, timestamps, thumbnail pixels, transforms, shot detection and face-analysis results.
+8. Manual validation on supported recent Apple hardware and macOS versions.
+
+## Working rules
+
+- All work remains on `macos-native-arm64` until reviewed and verified.
+- Keep changes small and staged; no mass dependency replacement without a concrete compatibility reason.
+- Keep the current React UI and media behaviour as the reference implementation.
+- Do not delete the old Electron path until its replacement has passed the acceptance gates.
+- Do not claim ARM64 support is complete until an Apple Silicon build and binary architecture audit have succeeded.
+- If exact parity cannot be demonstrated for a feature, keep the old implementation available during migration and report the gap rather than dropping the feature.
