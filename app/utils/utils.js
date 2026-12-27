@@ -10,13 +10,12 @@ import {
   SHEET_VIEW,
   THUMB_SELECTION,
   TRANSFORMOBJECT_INIT,
+  DEFAULT_OUTPUT_PATH,
   VIDEOPLAYER_CUTGAP,
   VIDEOPLAYER_SLICEGAP,
 } from './constants';
 
 const randomColor = require('randomcolor');
-const { app } = require('electron').remote;
-
 export const doesFileFolderExist = fileName => {
   return fsR.existsSync(fileName);
 };
@@ -242,7 +241,7 @@ export const getFilePathObject = (
   fileNameTemplate,
   outputFormat,
   // exportPath = '',
-  exportPath = app.getPath('desktop'),
+  exportPath = DEFAULT_OUTPUT_PATH,
   overwrite = false,
   fps = 25,
 ) => {
