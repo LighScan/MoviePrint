@@ -33,6 +33,8 @@ export const createNativeRuntimeAdapter = bridge => {
     appInfo: () => bridge.request('app.info'),
     openMediaSession: (fileId, filePath) =>
       bridge.request('media.openSession', { fileId, filePath }),
+    detectInOutPoints: (fileId, useRatio, options = {}) =>
+      bridge.request('media.detectInOutPoints', { fileId, useRatio, ...options }),
     closeMediaSession: fileId =>
       bridge.request('media.closeSession', { fileId }),
     closeAllMediaSessions: () =>
@@ -106,6 +108,7 @@ export const createElectronRuntimeAdapter = electron => {
         ipcRenderer.send('message-from-databaseWorkerWindow-to-mainWindow', event, ...args),
       ),
     openMediaSession: () => unsupported('Electron', 'media.openSession'),
+    detectInOutPoints: () => unsupported('Electron', 'media.detectInOutPoints'),
     closeMediaSession: () => unsupported('Electron', 'media.closeSession'),
     closeAllMediaSessions: () => unsupported('Electron', 'media.closeAllSessions'),
     readMediaFrame: () => unsupported('Electron', 'media.readFrame'),
@@ -206,6 +209,7 @@ export const createUnavailableRuntimeAdapter = () =>
     }),
     appInfo: () => unsupported('browser', 'app.info'),
     openMediaSession: () => unsupported('browser', 'media.openSession'),
+    detectInOutPoints: () => unsupported('browser', 'media.detectInOutPoints'),
     closeMediaSession: () => unsupported('browser', 'media.closeSession'),
     closeAllMediaSessions: () => unsupported('browser', 'media.closeAllSessions'),
     readMediaFrame: () => unsupported('browser', 'media.readFrame'),
