@@ -20,7 +20,7 @@ import { MENU_FOOTER_HEIGHT, MENU_HEADER_HEIGHT, SHEET_TYPE, TRANSFORMOBJECT_INI
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
-const opencv = platformRuntime.kind === 'electron' ? require('opencv4nodejs') : undefined;
+const opencv = platformRuntime.kind === 'electron' ? window.require('opencv4nodejs') : undefined;
 
 class Scrub extends Component {
   constructor(props) {
