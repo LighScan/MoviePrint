@@ -79,6 +79,33 @@ describe('runtimeAdapter', () => {
     expect(electron.remote.shell.showItemInFolder).toHaveBeenCalledWith('/Movies/One.mov');
   });
 
+  it('saves JSON/EDL text through the legacy Electron file-writing channel', async () => {
+    const dialog = {
+      showSaveDialog: jest
+        .fn()
+        .mockResolvedValueOnce({ canceled: false, filePath: '/Exports/MoviePrint.edl' })
+        .mockResolvedValueOnce({ canceled: true }),
+    };
+    const ipcRenderer = { on: jest.fn(), removeListener: jest.fn(), send: jest.fn() };
+    const electron = {
+      remote: { app: {}, dialog, shell: {} },
+      ipcRenderer,
+    };
+    const runtime = createElectronRuntimeAdapter(electron);
+    const result = await runtime.saveTextFile('sheet-1', '/Exports/MoviePrint.edl', 'TITLE: Film');
+    expect(result).toEqual({
+      saved: true,
+      path: '/Exports/MoviePrint.edl',
+      completionHandledByLegacyIPC: true,
+    });
+    expect(ipcRenderer.send).toHaveBeenCalledWith(
+      'send-save-json-to-file',
+      'sheet-1',
+      '/Exports/MoviePrint.edl',
+      'TITLE: Film',
+    );
+    await expect(runtime.saveTextFile('sheet-1', '/Exports/MoviePrint.edl', 'TITLE: Film')).resolves.toBeNull();
+  });
   it('preserves Electron event arguments and provides an unsubscribe function', () => {
     const ipcRenderer = { on: jest.fn(), removeListener: jest.fn(), send: jest.fn() };
     const electron = { remote: { app: {}, dialog: {}, shell: {} }, ipcRenderer };
