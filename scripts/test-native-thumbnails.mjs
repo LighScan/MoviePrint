@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { captureNativeThumbFrames } from '../app/utils/nativeThumbnailPipeline.js';
+import { captureNativeThumbFrames, recaptureNativeFrames } from '../app/utils/nativeThumbnailPipeline.js';
 
 const makeRuntime = framesByBatch => {
   const calls = [];
@@ -30,7 +30,12 @@ const makeImageDB = () => {
     isOpen() { return this.opened; },
     async open() { this.opened = true; },
     frameList: {
-      async put(row) { rows.push(row); },
+      async put(row) {
+        const existingIndex = rows.findIndex(item => item.frameId === row.frameId);
+        if (existingIndex >= 0) rows[existingIndex] = row;
+        else rows.push(row);
+      },
+      async get(frameId) { return rows.find(item => item.frameId === frameId); },
     },
   };
   return { db, rows };
@@ -172,4 +177,99 @@ test('rejects misaligned thumbnail IDs before opening storage or a decoder', asy
   }), /not aligned/);
   assert.equal(calls.length, 0);
   assert.equal(db.opened, false);
+});
+
+
+test('native recapture preserves existing frame IDs and requested cache indices', async () => {
+  const calls = [];
+  const { db, rows } = makeImageDB();
+  rows.push({
+    frameId: 'poster-1',
+    fileId: 'file-5',
+    frameNumber: 51,
+    data: new Blob(['old-poster'], { type: 'image/jpeg' }),
+  });
+  const readBatches = [
+    [
+      { requestedFrameNumber: 10, frameNumber: 11, base64: 'aGVsbG8=', mimeType: 'image/jpeg' },
+      { requestedFrameNumber: 20, frameNumber: 19, base64: 'd29ybGQ=', mimeType: 'image/jpeg' },
+    ],
+    [
+      { requestedFrameNumber: 30, frameNumber: 31, base64: 'dGhpcmQ=', mimeType: 'image/jpeg' },
+    ],
+  ];
+  let batchIndex = 0;
+  const runtime = {
+    async openMediaSession(fileId, filePath) {
+      calls.push({ method: 'open', fileId, filePath });
+    },
+    async readMediaFrames(fileId, frameNumbers, options) {
+      calls.push({ method: 'frames', fileId, frameNumbers, options });
+      return readBatches[batchIndex++];
+    },
+    async readMediaFrame(fileId, frameNumber, options) {
+      calls.push({ method: 'poster', fileId, frameNumber, options });
+      return { frameNumber: 49, base64: 'cG9zdGVy', mimeType: 'image/jpeg' };
+    },
+    async closeMediaSession(fileId) {
+      calls.push({ method: 'close', fileId });
+    },
+  };
+  let urlIndex = 0;
+  const result = await recaptureNativeFrames({
+    files: [{
+      id: 'file-5',
+      name: 'Film.mp4',
+      path: '/Movies/Film.mp4',
+      useRatio: true,
+      frameCount: 100,
+      posterFrameId: 'poster-1',
+      transformObject: { rotationFlag: 1 },
+    }],
+    sheetsByFileId: {
+      'file-5': {
+        'sheet-1': {
+          thumbsArray: [
+            { frameId: 'thumb-frame-1', frameNumber: 10 },
+            { frameId: 'thumb-frame-2', frameNumber: 20 },
+          ],
+        },
+        'sheet-2': {
+          thumbsArray: [{ frameId: 'thumb-frame-3', frameNumber: 30 }],
+        },
+      },
+    },
+    frameSize: 640,
+    platformRuntime: runtime,
+    imageDB: db,
+    activeFileId: 'file-active',
+    defaultTransformObject: { rotationFlag: 3 },
+    createObjectURL: () => 'blob:recaptured-' + (++urlIndex),
+    batchSize: 2,
+  });
+
+  assert.equal(db.opened, true);
+  assert.equal(result.requestedCount, 4);
+  assert.equal(result.capturedCount, 4);
+  assert.equal(result.emptyCount, 0);
+  assert.equal(result.processedFileCount, 1);
+  assert.deepEqual(result.failedFiles, []);
+  assert.deepEqual(Object.keys(result.objectUrlsByFrameId).sort(), [
+    'poster-1', 'thumb-frame-1', 'thumb-frame-2', 'thumb-frame-3',
+  ]);
+  assert.deepEqual(
+    rows.map(row => [row.frameId, row.frameNumber]).sort((a, b) => a[0].localeCompare(b[0])),
+    [
+      ['poster-1', 51],
+      ['thumb-frame-1', 10],
+      ['thumb-frame-2', 20],
+      ['thumb-frame-3', 30],
+    ],
+  );
+  assert.equal(calls.filter(item => item.method === 'open').length, 1);
+  assert.equal(calls.filter(item => item.method === 'close').length, 1);
+  assert.equal(calls.find(item => item.method === 'frames').options.jpegQuality, 95);
+  assert.deepEqual(calls.find(item => item.method === 'poster').options.transformObject, {
+    rotationFlag: 3,
+  });
 });
