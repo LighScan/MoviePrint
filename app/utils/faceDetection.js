@@ -2,7 +2,7 @@
 
 import path from 'path';
 import * as faceapi from 'face-api.js';
-import log from 'electron-log';
+import log from './logger';
 import uuidV4 from 'uuid/v4';
 
 import { roundNumber } from './utils';
