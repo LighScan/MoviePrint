@@ -299,6 +299,21 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
             return ["opened": true]
 
+        case "files.openInFinder":
+            guard let path = parameters["path"] as? String, !path.isEmpty else {
+                throw MoviePrintBridgeError.invalidParameters("A file path is required.")
+            }
+            let url = URL(fileURLWithPath: path)
+            let isFolder = parameters["isFolder"] as? Bool ?? false
+            if isFolder {
+                guard NSWorkspace.shared.open(url) else {
+                    throw MoviePrintBridgeError.operationFailed("Finder could not open the selected folder.")
+                }
+            } else {
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+            }
+            return ["opened": true]
+
         case "app.openExternal":
             guard let value = parameters["url"] as? String,
                   let url = URL(string: value),
@@ -415,6 +430,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
 enum MoviePrintBridgeError: LocalizedError {
     case invalidParameters(String)
     case notImplemented(String)
+    case operationFailed(String)
 
     var errorDescription: String? {
         switch self {
@@ -422,6 +438,8 @@ enum MoviePrintBridgeError: LocalizedError {
             return message
         case .notImplemented(let method):
             return "The native bridge method '\(method)' has not been migrated yet."
+        case .operationFailed(let message):
+            return message
         }
     }
 }
