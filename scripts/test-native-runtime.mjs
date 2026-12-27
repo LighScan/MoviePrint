@@ -60,6 +60,23 @@ test('Electron Finder adapter keeps the original shell behaviour', async () => {
   assert.deepEqual(calls[2], ['openExternal', 'https://movieprint.org/changelog']);
 });
 
+test('Electron export-folder selection normalizes selection and cancellation', async () => {
+  const results = [
+    { canceled: false, filePaths: ['/Users/test/Exports'] },
+    { canceled: true, filePaths: [] },
+  ];
+  const runtime = createElectronRuntimeAdapter({
+    remote: {
+      app: {},
+      dialog: { showOpenDialog: async () => results.shift() },
+      shell: {},
+    },
+    ipcRenderer: { on() {}, send() {} },
+  });
+
+  assert.deepEqual(await runtime.chooseExportDirectory(), { path: '/Users/test/Exports' });
+  assert.equal(await runtime.chooseExportDirectory(), null);
+});
 test('Electron event subscriptions preserve arguments and detach cleanly', () => {
   const listeners = new Map();
   const ipcRenderer = {
