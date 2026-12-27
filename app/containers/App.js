@@ -1861,6 +1861,1335 @@ class App extends Component {
       });
   }
 
+  applyMimeTypes(event) {
+    this.setState({
+      accept: event.target.value,
+    });
+  }
+
+  updateScaleValue(optionalNewAspectRatioInv = undefined) {
+    const { columnCountTemp, thumbCountTemp, containerWidth, containerHeight } = this.state;
+    const {
+      currentFileId,
+      currentSheetId,
+      currentSecondsPerRow,
+      file,
+      scenes,
+      settings,
+      sheetsByFileId,
+      visibilitySettings,
+    } = this.props;
+    const { defaultZoomLevel = ZOOM_SCALE } = visibilitySettings;
+
+    // log.debug(`inside updateScaleValue and containerWidth: ${this.state.containerWidth}`);
+    const scaleValueObject = getScaleValueObject(
+      file,
+      settings,
+      visibilitySettings,
+      columnCountTemp,
+      thumbCountTemp,
+      containerWidth,
+      containerHeight,
+      SCALE_VALUE_ARRAY[defaultZoomLevel],
+      settings.defaultShowPaperPreview,
+      undefined,
+      scenes,
+      currentSecondsPerRow,
+      optionalNewAspectRatioInv,
+    );
+    this.setState({
+      scaleValueObject,
+    });
+  }
+
+  updatecontainerWidthAndHeight() {
+    // wrapped in try catch as in a global error case this.siteContent ref is not set
+    try {
+      // set default values for clientWidth and clientHeight
+      // as on start up this.siteContent ref is not set yet
+      const { clientWidth = WINDOW_WIDTH, clientHeight = WINDOW_HEIGHT } = this.siteContent;
+      const { file, visibilitySettings } = this.props;
+      const { containerHeight, containerWidth } = this.state;
+      const containerWidthInner =
+        clientWidth -
+        (visibilitySettings.showMovielist ? 350 : 0) -
+        (visibilitySettings.showSettings ? 350 : 0) -
+        (file ? 0 : 300); // for startup
+      const containerHeightInner = clientHeight - (file ? 0 : 100); // for startup
+      if (
+        Math.abs(containerHeight - containerHeightInner) > 10 ||
+        Math.abs(containerWidth - containerWidthInner) > 10
+      ) {
+        log.debug(`new container size: ${containerWidthInner}x${containerHeightInner}`);
+        this.setState(
+          {
+            containerHeight: containerHeightInner,
+            containerWidth: containerWidthInner,
+          },
+          () => this.updateScaleValue(),
+        );
+      }
+      return true;
+    } catch (e) {
+      log.error(e);
+      return undefined;
+    }
+  }
+
+  onDeselectThumbMethod() {
+    this.setState({
+      selectedThumbsArray: [],
+    });
+  }
+
+  onSelectThumbMethod(thumbId, frameNumber = undefined) {
+    this.setState({
+      selectedThumbsArray: [
+        {
+          thumbId,
+        },
+      ],
+      jumpToFrameNumber: frameNumber,
+    });
+  }
+
+  showMovielist() {
+    const { dispatch } = this.props;
+    dispatch(showMovielist());
+  }
+
+  hideMovielist() {
+    const { dispatch } = this.props;
+    dispatch(hideMovielist());
+  }
+
+  toggleMovielist() {
+    if (this.props.visibilitySettings.showMovielist) {
+      this.hideMovielist();
+    } else {
+      this.showMovielist();
+    }
+  }
+
+  showSettings() {
+    const { dispatch } = this.props;
+    const {
+      currentFileId,
+      currentSheetId,
+      currentSecondsPerRow,
+      file,
+      settings,
+      sheetsByFileId,
+      visibilitySettings,
+    } = this.props;
+
+    dispatch(showSettings());
+
+    const sheetProperties = returnSheetProperties(
+      getColumnCount(sheetsByFileId, currentFileId, currentSheetId, settings),
+      getThumbsCount(sheetsByFileId, currentFileId, currentSheetId, settings, visibilitySettings.visibilityFilter),
+      currentSecondsPerRow,
+    );
+    this.setState(sheetProperties);
+  }
+
+  hideSettings() {
+    const { dispatch } = this.props;
+    dispatch(hideSettings());
+    this.onHideDetectionChart();
+  }
+
+  toggleSettings() {
+    if (this.props.visibilitySettings.showSettings) {
+      this.hideSettings();
+    } else {
+      this.showSettings();
+    }
+  }
+
+  onShowAllThumbs() {
+    const { currentFileId, currentSheetId, dispatch, settings, sheetsByFileId } = this.props;
+    dispatch(showAllThumbs(currentFileId, currentSheetId));
+    const noDefault = true;
+    const thumbCount = getThumbsCount(
+      sheetsByFileId,
+      currentFileId,
+      currentSheetId,
+      settings,
+      THUMB_SELECTION.ALL_THUMBS,
+      noDefault,
+    );
+    console.log(thumbCount);
+    this.optimiseGridLayout(currentFileId, currentSheetId, thumbCount);
+  }
+
+  onHideDetectionChart() {
+    this.setState({
+      showChart: false,
+    });
+  }
+
+  onToggleDetectionChart() {
+    this.setState({
+      showChart: !this.state.showChart,
+    });
+  }
+
+  onSortSheet(sortMethod, filterRange = undefined, fileId = undefined, sheetId = undefined) {
+    const { currentFileId, currentSheetId, dispatch, settings, sheetsByFileId, visibilitySettings } = this.props;
+    const { visibilityFilter } = visibilitySettings;
+
+    const theFilterRange = filterRange || visibilityFilter;
+    const theFileId = fileId || currentFileId;
+    const theSheetId = sheetId || currentSheetId;
+    const { thumbsArray } = sheetsByFileId[theFileId][theSheetId];
+
+    const sheetType = getSheetType(sheetsByFileId, theFileId, theSheetId, settings);
+    const isFaceType = sheetType === SHEET_TYPE.FACES;
+
+    if (sortMethod !== SORT_METHOD.REVERSE) {
+      const baseArray = getVisibleThumbs(thumbsArray, theFilterRange);
+
+      // get sortOrderArray
+      const sortOrderArray = sortArray(baseArray, sortMethod);
+      // console.log(sortOrderArray);
+
+      // sort thumbs array
+      const sortedThumbsArray = sortThumbsArray(thumbsArray, sortOrderArray);
+
+      // update the thumb order
+      dispatch(updateOrder(theFileId, theSheetId, sortedThumbsArray));
+
+      // hide other thumbs as filtering could happen
+      const frameNumberArray = sortOrderArray.map(item => item.frameNumber);
+      dispatch(showThumbsByFrameNumberArray(theFileId, theSheetId, frameNumberArray));
+
+      // change column count for optimisation
+      this.optimiseGridLayout(currentFileId, currentSheetId, frameNumberArray.length);
+
+      // add detection information to thumbs
+      if (isFaceType) {
+        deleteFaceDescriptorFromFaceScanArray(baseArray);
+        dispatch(changeAndSortThumbArray(theFileId, theSheetId, baseArray, sortMethod));
+      }
+    } else {
+      // for reverse take all thumbs not just visible ones
+      const baseArray = thumbsArray;
+
+      // reverse thumbsArray
+      const sortedThumbsArray = baseArray.slice().reverse();
+
+      // update the thumb order
+      dispatch(updateOrder(theFileId, theSheetId, sortedThumbsArray));
+
+      // if show all, then unhide all thumbs
+      if (theFilterRange === THUMB_SELECTION.ALL_THUMBS) {
+        this.onShowAllThumbs();
+        // const frameNumberArray = baseArray.map(item => item.frameNumber);
+        // dispatch(showThumbsByFrameNumberArray(theFileId, theSheetId, frameNumberArray));
+      }
+    }
+  }
+
+  onFilterSheet(filters, fileId = undefined, sheetId = undefined, faceUniquenessThreshold = undefined) {
+    const { currentFileId, currentSheetId, dispatch, settings, sheetsByFileId, visibilitySettings } = this.props;
+    const { defaultFaceUniquenessThreshold } = settings;
+    const { visibilityFilter } = visibilitySettings;
+
+    const theFileId = fileId || currentFileId;
+    const theSheetId = sheetId || currentSheetId;
+    const { thumbsArray } = sheetsByFileId[theFileId][theSheetId];
+
+    const sheetType = getSheetType(sheetsByFileId, theFileId, theSheetId, settings);
+    const isFaceType = sheetType === SHEET_TYPE.FACES;
+
+    if (isFaceType) {
+      const theFaceUniquenessThreshold = faceUniquenessThreshold || defaultFaceUniquenessThreshold;
+
+      let baseArray = thumbsArray;
+      let thumbsFrameNumbers;
+
+      // for an expanded face sheet only get face scan data of these thumbs
+      if (filters[FILTER_METHOD.FACEID] !== undefined) {
+        thumbsFrameNumbers = thumbsArray.map(thumb => thumb.frameNumber);
+      }
+      // for all others get all face scan data
+      baseArray = getFaceScanByFileId(theFileId, thumbsFrameNumbers);
+
+      // faceGroupNumber and occurrence is not necessary for expanded face sheet
+      if (filters[FILTER_METHOD.FACEID] === undefined) {
+        const baseArrayWithFaceGroupNumber = determineAndInsertFaceGroupNumber(baseArray, theFaceUniquenessThreshold);
+        insertFaceOccurrence(baseArrayWithFaceGroupNumber);
+        baseArray = baseArrayWithFaceGroupNumber;
+        // console.log(baseArray);
+      }
+
+      // get sortOrderArray
+      const sortOrderArray = filterArray(baseArray, filters);
+      // console.log(sortOrderArray);
+
+      // sort thumbs array
+      const sortedThumbsArray = sortThumbsArray(thumbsArray, sortOrderArray);
+
+      // update the thumb order
+      dispatch(updateOrder(theFileId, theSheetId, sortedThumbsArray));
+
+      // add updated faceArray info to thumbs
+      dispatch(changeThumbArray(theFileId, theSheetId, sortOrderArray));
+
+      // change column count for optimisation
+      const visibleThumbsCount = getThumbsCountOfArray(sortOrderArray, visibilityFilter);
+      this.optimiseGridLayout(currentFileId, currentSheetId, visibleThumbsCount);
+    }
+  }
+
+  onUpdateSheetFilter = (filter, fileId = undefined, sheetId = undefined, overwrite = true) => {
+    const { currentFileId, currentSheetId, currentSheetFilter, dispatch, sheetsByFileId } = this.props;
+
+    const theFileId = fileId || currentFileId;
+    const theSheetId = sheetId || currentSheetId;
+    let previousFilter = currentSheetFilter;
+
+    let newFilter;
+    if (overwrite) {
+      // if update is false, the previousFilter will be ignored
+      newFilter = filter;
+    } else {
+      // load specific previousFilter if fileId and sheetId are provided
+      if (fileId !== undefined && sheetId !== undefined) {
+        previousFilter = getSheetFilter(sheetsByFileId, fileId, sheetId);
+      }
+      newFilter = {
+        ...previousFilter,
+        ...filter,
+      };
+    }
+
+    dispatch(updateSheetFilter(theFileId, theSheetId, newFilter));
+  };
+
+  getFaceData(fileId, sheetId) {
+    const { settings, sheetsByFileId, visibilitySettings } = this.props;
+    const { defaultFaceUniquenessThreshold } = settings;
+
+    const arrayOfFrameNumbers = getFramenumbersOfSheet(sheetsByFileId, fileId, sheetId, visibilitySettings);
+    // console.log(arrayOfFrameNumbers);
+    const faceScanArray = getFaceScanByFileId(fileId, arrayOfFrameNumbers);
+
+    // calculate occurrences
+    const faceScanArrayWithFaceGroupNumber = determineAndInsertFaceGroupNumber(
+      faceScanArray,
+      defaultFaceUniquenessThreshold,
+    );
+    insertFaceOccurrence(faceScanArrayWithFaceGroupNumber);
+
+    deleteFaceDescriptorFromFaceScanArray(faceScanArrayWithFaceGroupNumber);
+    return faceScanArrayWithFaceGroupNumber;
+  }
+
+  addFaceData(fileId, sheetId, payload) {
+    const { dispatch } = this.props;
+    const { faceScanArray, sortMethod = undefined, optionalSortProperties = undefined } = payload;
+
+    console.log(faceScanArray);
+    // add detection information to thumbs
+    dispatch(changeAndSortThumbArray(fileId, sheetId, faceScanArray, sortMethod, optionalSortProperties));
+    // this.onSortSheet(fileId, sheetId, sortMethod);
+  }
+
+  pullObjectUrlFromdatabaseWorkerWindow(deadline) {
+    // it pulls objectUrls from worker_database objectUrlQueue during idle time
+    log.debug('now I am not busy - requestIdleCallbackForObjectUrl');
+    ipcRenderer.send(
+      'message-from-mainWindow-to-databaseWorkerWindow',
+      'get-some-objectUrls-from-objectUrlQueue',
+      100, // amount
+    );
+  }
+
+  runSceneDetection(
+    fileId,
+    filePath,
+    useRatio,
+    threshold = this.props.settings.defaultSceneDetectionThreshold,
+    sheetId = uuidV4(),
+    transformObject = TRANSFORMOBJECT_INIT,
+  ) {
+    const { dispatch } = this.props;
+    const { settings } = this.props;
+    const { defaultShotDetectionMethod = SHOT_DETECTION_METHOD.MEAN } = settings;
+    const { fileScanRunning } = this.state;
+    const timeBeforeGetFrameScanByFileId = Date.now();
+    const arrayOfFrameScanData = getFrameScanByFileId(fileId);
+
+    const timeAfterGetFrameScanByFileId = Date.now();
+    log.debug(`getFrameScanByFileId duration: ${timeAfterGetFrameScanByFileId - timeBeforeGetFrameScanByFileId}`);
+
+    // only start creating a sheet if there is already scanned data or
+    // there is no fileScanRunning
+    if (arrayOfFrameScanData.length !== 0 || fileScanRunning === false) {
+      this.onHideDetectionChart();
+      dispatch(setDefaultSheetView(SHEET_VIEW.TIMELINEVIEW));
+      dispatch(setCurrentSheetId(sheetId));
+      dispatch(updateSheetType(fileId, sheetId, SHEET_TYPE.SCENES));
+      dispatch(updateSheetView(fileId, sheetId, SHEET_VIEW.TIMELINEVIEW));
+      // get meanArray if it is stored else return false
+      // console.log(arrayOfFrameScanData);
+      // if meanArray not stored, runFileScan
+      if (arrayOfFrameScanData.length === 0) {
+        this.setState({ fileScanRunning: true });
+        // display toast and set toastId to fileId
+        toast(
+          ({ closeToast }) => (
+            <div>
+              Shot detection in progress
+              <Button
+                compact
+                floated="right"
+                content="Cancel"
+                onClick={() => {
+                  this.cancelFileScan(fileId, sheetId);
+                  closeToast();
+                }}
+              />
+            </div>
+          ),
+          {
+            toastId: fileId,
+            className: `${stylesPop.toast} ${stylesPop.toastInfo}`,
+            hideProgressBar: false,
+            autoClose: false,
+            closeButton: false,
+            closeOnClick: false,
+          },
+        );
+        ipcRenderer.send(
+          'message-from-mainWindow-to-opencvWorkerWindow',
+          'send-get-file-scan',
+          fileId,
+          filePath,
+          useRatio,
+          threshold,
+          sheetId,
+          transformObject || TRANSFORMOBJECT_INIT, // need INIT value as undefined is translated to null via IPC
+          defaultShotDetectionMethod,
+        );
+      } else {
+        // console.log(meanColorArray);
+        this.calculateSceneList(fileId, arrayOfFrameScanData, threshold, sheetId);
+      }
+    } else {
+      this.showMessage('Sorry, only one shot detection at a time.', 3000, 'error');
+    }
+
+    return true;
+  }
+
+  pullScenesFromOpencvWorker(deadline) {
+    // this is used to show a scene detection preview
+    // it pulls scenes from worker_opencv sceneQueue during idle time
+    log.debug('now I am not busy - requestIdleCallbackForScenes');
+    ipcRenderer.send(
+      'message-from-mainWindow-to-opencvWorkerWindow',
+      'get-some-scenes-from-sceneQueue',
+      10, // amount
+    );
+  }
+
+  calculateSceneList(
+    fileId,
+    arrayOfFrameScanData,
+    threshold = this.props.settings.defaultSceneDetectionThreshold,
+    sheetId,
+  ) {
+    const { dispatch } = this.props;
+    const { files, settings } = this.props;
+
+    // check if frameScanData is complete
+    const frameCount = getFrameCount(files, fileId);
+    const frameScanDataLength = getFrameScanCount(fileId);
+    console.log(getFrameScanCount(fileId));
+    if (frameScanDataLength / frameCount < 0.9) {
+      // consider less than 90% as incomplete
+      // frameScanData is not complete
+      // arrayOfFrameScanData will be repaired in place
+      log.error(`frameScanData is not complete: ${frameCount}:${frameScanDataLength}`);
+      repairFrameScanData(arrayOfFrameScanData, frameCount);
+    }
+
+    const differenceValueArray = arrayOfFrameScanData.map(frame => frame.differenceValue);
+    const meanColorArray = arrayOfFrameScanData.map(frame => JSON.parse(frame.meanColor));
+
+    // calculate threshold with kmeans
+    // convert differenceValueArray into histogram
+    const matFromArray = new opencv.Mat([differenceValueArray], opencv.CV_8UC1);
+    const vHist = opencv
+      .calcHist(matFromArray, [
+        {
+          channel: 0,
+          bins: 256,
+          ranges: [0, 256],
+        },
+      ])
+      .convertTo(opencv.CV_32F);
+
+    // convert histogram to array of points
+    const histAsArray = vHist.getDataAsArray();
+    const points2 = histAsArray.map(([x], index) => new opencv.Point(index, x));
+
+    // run kmeans
+    const { labels: kmeansLabels, centers } = opencv.kmeans(
+      points2,
+      3, // k
+      new opencv.TermCriteria(opencv.termCriteria.EPS || opencv.termCriteria.MAX_ITER, 10, 0.1), // termCriteria
+      5, // attempts
+      opencv.KMEANS_RANDOM_CENTERS, // flags
+    );
+
+    // get mainCenter
+    const centersYArray = centers.map(center => center.y);
+    // get index of max value
+    const mainCenterIndex = centersYArray.indexOf(Math.max(...centersYArray));
+    // double to get boundary + 1 to compensate for starting with 0
+    const calcThreshold = Math.round(centers[mainCenterIndex].x) * 2 + 1;
+    console.log(calcThreshold);
+
+    const sceneList = calculateSceneListFromDifferenceArray(fileId, differenceValueArray, meanColorArray, threshold);
+    console.log(sceneList.map(shot => shot.start));
+
+    const labels = [...Array(differenceValueArray.length).keys()].map(x => String(x));
+    const thresholdLine = [
+      {
+        x: String(0),
+        y: String(threshold),
+      },
+      {
+        x: String(differenceValueArray.length - 1),
+        y: String(threshold),
+      },
+    ];
+    const calcThresholdLine = [
+      {
+        x: String(0),
+        y: String(calcThreshold),
+      },
+      {
+        x: String(differenceValueArray.length - 1),
+        y: String(calcThreshold),
+      },
+    ];
+    const newChartData = {
+      labels,
+      datasets: [
+        {
+          label: 'Difference',
+          backgroundColor: 'rgb(255, 80, 6)',
+          pointRadius: 2,
+          data: differenceValueArray,
+        },
+        {
+          label: 'Threshold',
+          borderColor: 'rgba(255, 0, 0, 1)',
+          borderWidth: 1,
+          pointRadius: 0,
+          data: thresholdLine,
+        },
+        {
+          label: 'Calculated Threshold',
+          borderColor: 'rgba(0, 255, 0, 1)',
+          borderWidth: 1,
+          pointRadius: 0,
+          data: calcThresholdLine,
+        },
+      ],
+    };
+    this.setState({
+      chartData: newChartData,
+    });
+
+    // dispatch(clearScenes(fileId, sheetId));
+
+    // check if scenes detected
+    if (sceneList.length !== 0) {
+      const tempFile = getFile(files, fileId);
+      const clearOldScenes = true;
+      dispatch(updateSheetType(tempFile.id, sheetId, SHEET_TYPE.SCENES));
+      dispatch(updateSheetView(tempFile.id, sheetId, SHEET_VIEW.TIMELINEVIEW));
+      dispatch(updateSheetName(tempFile.id, sheetId, getNewSheetName(getSheetCount(files, tempFile.id))));
+      dispatch(updateSheetCounter(tempFile.id));
+      dispatch(setCurrentSheetId(sheetId));
+      this.optimiseGridLayout(tempFile.id, sheetId, sceneList.length);
+      dispatch(setDefaultSheetView(SHEET_VIEW.TIMELINEVIEW));
+      console.log(sceneList);
+      dispatch(addScenesFromSceneList(tempFile, sceneList, clearOldScenes, settings.defaultCachedFramesSize, sheetId));
+    } else {
+      this.showMessage('No scenes detected', 3000);
+    }
+  }
+
+  cancelFileScan(fileId, sheetId = undefined) {
+    const { currentSheetId, dispatch, sheetsByFileId } = this.props;
+    const { requestIdleCallbackForScenesHandle } = this.state;
+
+    log.error(`Cancel file scan for: ${fileId}`);
+
+    // cancel pullScenesFromOpencvWorker
+    window.cancelIdleCallback(requestIdleCallbackForScenesHandle);
+    this.setState({
+      requestIdleCallbackForScenesHandle: undefined,
+    });
+    log.debug('now I cancelIdleCallback');
+
+    ipcRenderer.send('message-from-mainWindow-to-opencvWorkerWindow', 'cancelFileScan', fileId);
+
+    this.setState({
+      fileScanRunning: false,
+    });
+    toast.update(fileId, {
+      className: `${stylesPop.toast} ${stylesPop.toastError}`,
+      // hideProgressBar: false,
+      render: 'Detection was cancelled !',
+      autoClose: 3000,
+      closeButton: true,
+      closeOnClick: true,
+    });
+
+    // if there was a sheet in progress, delete it again
+    if (sheetId !== undefined) {
+      dispatch(deleteSheets(fileId, sheetId));
+      // if the currentSheet is deleted then switch to the first sheet of the file
+      if (currentSheetId === sheetId) {
+        const newSheetId = getSheetId(sheetsByFileId, fileId);
+        dispatch(setCurrentSheetId(newSheetId));
+      }
+    }
+  }
+
+  onScrubClick(file, scrubThumb, scrubWindowTriggerTime) {
+    const { dispatch } = this.props;
+    const { allScenes, thumbs } = this.props;
+
+    dispatch(hideMovielist());
+    dispatch(hideSettings());
+
+    let scrubScene;
+    if (allScenes !== undefined) {
+      scrubScene = allScenes.find(scene => scene.sceneId === scrubThumb.thumbId);
+    }
+
+    const { thumbLeft: scrubThumbLeft, thumbRight: scrubThumbRight } = getLeftAndRightThumb(thumbs, scrubThumb.thumbId);
+
+    this.setState({
+      showScrubWindow: true,
+      scrubWindowTriggerTime,
+      scrubThumb,
+      scrubScene,
+      scrubThumbLeft,
+      scrubThumbRight,
+    });
+  }
+
+  onScrubReturn(scrubFrameNumber = undefined) {
+    const { dispatch, file, settings, thumbs } = this.props;
+    const { keyObject, scrubThumb, sheetType } = this.state;
+    console.log(scrubFrameNumber);
+
+    if (scrubFrameNumber !== undefined) {
+      if (sheetType === SHEET_TYPE.SCENES) {
+        this.onChangeThumb(
+          file,
+          settings.currentSheetId,
+          scrubThumb.thumbId,
+          scrubFrameNumber,
+          settings.defaultCachedFramesSize,
+        );
+      } else if (keyObject.altKey || keyObject.shiftKey) {
+        const newThumbId = uuidV4();
+        if (keyObject.altKey) {
+          dispatch(
+            addThumb(
+              file,
+              settings.currentSheetId,
+              scrubFrameNumber,
+              thumbs.find(thumb => thumb.thumbId === scrubThumb.thumbId).index + 1,
+              newThumbId,
+              settings.defaultCachedFramesSize,
+            ),
+          );
+        } else {
+          // if shiftKey
+          dispatch(
+            addThumb(
+              file,
+              settings.currentSheetId,
+              scrubFrameNumber,
+              thumbs.find(thumb => thumb.thumbId === scrubThumb.thumbId).index,
+              newThumbId,
+              settings.defaultCachedFramesSize,
+            ),
+          );
+        }
+      } else {
+        // if normal set new thumb
+        this.onChangeThumb(
+          file,
+          settings.currentSheetId,
+          scrubThumb.thumbId,
+          scrubFrameNumber,
+          settings.defaultCachedFramesSize,
+        );
+      }
+    }
+    this.setState({
+      showScrubWindow: false,
+      scrubWindowTriggerTime: undefined,
+    });
+  }
+
+  onExpandClick(file, sceneOrThumbId, parentSheetId, sheetType = undefined) {
+    const { dispatch } = this.props;
+    const { files, scenes, sheetsArray, sheetsByFileId, settings } = this.props;
+    const { defaultFaceUniquenessThreshold } = settings;
+    const { sheetsToUpdate } = this.state;
+    const { id: fileId } = file;
+    // console.log(file);
+    // console.log(sceneOrThumbId);
+    // console.log(parentSheetId);
+
+    // open movie list so user sees that a new sheet got added
+    this.showMovielist();
+
+    // create scenesArray if it does not exist
+    let sceneArray = scenes;
+    if (sceneArray === undefined || sceneArray.length === 0) {
+      sceneArray = createSceneArray(sheetsByFileId, fileId, parentSheetId);
+      dispatch(updateSceneArray(fileId, parentSheetId, sceneArray));
+    }
+    // console.log(sceneArray);
+
+    // get sceneArray
+    const sceneIndex = sceneArray.findIndex(item => item.sceneId === sceneOrThumbId);
+    const sheetId = sceneOrThumbId;
+    // console.log(sheetId);
+
+    // create new sheet if it does not already exist
+    if (sheetsArray.findIndex(item => item === sheetId) === -1) {
+      // expand face type
+      if (sheetType === SHEET_TYPE.FACES) {
+        // get frameNumber
+        const frameNumber = getFrameNumberWithSceneOrThumbId(sheetsByFileId, fileId, parentSheetId, sceneOrThumbId);
+        console.log(frameNumber);
+
+        ipcRenderer.send(
+          'message-from-mainWindow-to-databaseWorkerWindow',
+          'send-find-face',
+          fileId,
+          sheetId,
+          parentSheetId,
+          frameNumber,
+          defaultFaceUniquenessThreshold,
+        );
+      } else {
+        const startFrame = sceneArray[sceneIndex].start;
+        const endFrame = startFrame + sceneArray[sceneIndex].length - 1;
+        let sheetName = `Sequence ${startFrame} - ${endFrame}`;
+
+        if (sheetType === SHEET_TYPE.SCENES) {
+          const shotNumber = getShotNumber(sceneOrThumbId, sheetsByFileId, fileId, parentSheetId);
+          if (shotNumber !== undefined) {
+            sheetName = `Shot #${shotNumber}`;
+          }
+        }
+
+        dispatch(
+          addIntervalSheet(
+            file,
+            sheetId,
+            DEFAULT_THUMB_COUNT, // use constant value instead of defaultThumbCount
+            startFrame,
+            endFrame,
+            settings.defaultCachedFramesSize,
+            true, // limitToRange -> do not get more thumbs then between in and out available
+          ),
+        );
+        dispatch(updateSheetName(fileId, sheetId, sheetName)); // set name on file
+        dispatch(updateSheetCounter(fileId));
+        dispatch(updateSheetType(fileId, sheetId, SHEET_TYPE.INTERVAL));
+
+        // update columnCount
+        this.optimiseGridLayout(fileId, sheetId, DEFAULT_THUMB_COUNT);
+        dispatch(updateSheetParent(fileId, sheetId, parentSheetId));
+      }
+    }
+    dispatch(updateSheetView(fileId, sheetId, SHEET_VIEW.GRIDVIEW));
+    dispatch(setCurrentSheetId(sheetId));
+  }
+
+  onAddThumbClick(file, existingThumb, insertWhere) {
+    const { dispatch } = this.props;
+    // get thumb left and right of existingThumb
+    const indexOfAllThumbs = this.props.allThumbs.findIndex(thumb => thumb.thumbId === existingThumb.thumbId);
+    const indexOfVisibleThumbs = this.props.thumbs.findIndex(thumb => thumb.thumbId === existingThumb.thumbId);
+    const existingThumbFrameNumber = existingThumb.frameNumber;
+    const leftThumbFrameNumber = this.props.thumbs[Math.max(0, indexOfVisibleThumbs - 1)].frameNumber;
+    const rightThumbFrameNumber = this.props.thumbs[Math.min(this.props.thumbs.length - 1, indexOfVisibleThumbs + 1)]
+      .frameNumber;
+    const newFrameNumberAfter = limitFrameNumberWithinMovieRange(
+      file,
+      existingThumbFrameNumber + Math.round((rightThumbFrameNumber - existingThumbFrameNumber) / 2),
+    );
+    const newFrameNumberBefore = limitFrameNumberWithinMovieRange(
+      file,
+      leftThumbFrameNumber + Math.round((existingThumbFrameNumber - leftThumbFrameNumber) / 2),
+    );
+
+    const newThumbId = uuidV4();
+    if (insertWhere === 'after') {
+      dispatch(
+        addThumb(
+          this.props.file,
+          this.props.settings.currentSheetId,
+          newFrameNumberAfter,
+          indexOfAllThumbs + 1,
+          newThumbId,
+          this.props.settings.defaultCachedFramesSize,
+        ),
+      )
+      .then(thumbId => {
+        console.log(thumbId);
+        this.onSelectThumbMethod(thumbId); // select new thumb
+        return undefined;
+      })
+      .catch(error => {
+        log.error(`There has been a problem with addThumb operation: ${error.message}`);
+      });
+    } else if (insertWhere === 'before') {
+      // if shiftKey
+      dispatch(
+        addThumb(
+          this.props.file,
+          this.props.settings.currentSheetId,
+          newFrameNumberBefore,
+          indexOfAllThumbs,
+          newThumbId,
+          this.props.settings.defaultCachedFramesSize,
+        ),
+      )
+      .then(thumbId => {
+        console.log(thumbId);
+        this.onSelectThumbMethod(thumbId); // select new thumb
+        return undefined;
+      })
+      .catch(error => {
+        log.error(`There has been a problem with addThumb operation: ${error.message}`);
+      });
+    }
+  }
+
+  onJumpToCutThumbClick(file, thumbId, otherSceneIs) {
+    const { currentSheetId } = this.props;
+    this.onChangeSheetViewClick(file.id, currentSheetId, SHEET_VIEW.TIMELINEVIEW);
+    this.onJumpToCutSceneClick(file, thumbId, otherSceneIs);
+  }
+
+  onJumpToCutSceneClick(file, thumbId, otherSceneIs) {
+    const { dispatch } = this.props;
+    const { allScenes, currentSheetId, sheetsByFileId, visibilitySettings } = this.props;
+
+    dispatch(setView(VIEW.PLAYERVIEW));
+
+    // get all scenes
+    let otherScene;
+    let cutFrameNumber;
+    const selectedThumbsArray = [];
+    const clickedScene = allScenes.find(scene => scene.sceneId === thumbId);
+    const indexOfVisibleScenes = allScenes.findIndex(scene => scene.sceneId === thumbId);
+
+    // get scene before or after
+    if (otherSceneIs === 'after') {
+      // only set if before last scene
+      if (indexOfVisibleScenes < allScenes.length - 1) {
+        otherScene = allScenes[indexOfVisibleScenes + 1];
+        cutFrameNumber = otherScene.start;
+        selectedThumbsArray.push({
+          thumbId: otherScene.sceneId,
+        });
+      }
+    } else if (otherSceneIs === 'before') {
+      // only set if after first scene
+      if (indexOfVisibleScenes > 0) {
+        cutFrameNumber = clickedScene.start;
+        selectedThumbsArray.push({
+          thumbId: clickedScene.sceneId,
+        });
+      }
+    }
+    this.setState({
+      selectedThumbsArray,
+      jumpToFrameNumber: cutFrameNumber,
+    });
+  }
+
+  onCutSceneClick(frameToCut) {
+    const { dispatch } = this.props;
+    const { allScenes, currentSheetId, file, thumbs } = this.props;
+
+    const scene = getSceneFromFrameNumber(allScenes, frameToCut);
+
+    // only cut if there isn't already a cut
+    if (frameToCut !== scene.start) {
+      dispatch(cutScene(thumbs, allScenes, file, currentSheetId, scene, frameToCut));
+    } else {
+      const message = 'There is already a cut';
+      log.debug(message);
+      this.showMessage(message, 3000);
+    }
+  }
+
+  onMergeSceneClick(frameToCut) {
+    const { dispatch } = this.props;
+    const { allScenes, currentSheetId, file, thumbs } = this.props;
+
+    const adjacentSceneIndicesArray = getAdjacentSceneIndicesFromCut(allScenes, frameToCut);
+    // console.log(adjacentSceneIndicesArray);
+    if (adjacentSceneIndicesArray.length === 2) {
+      dispatch(mergeScenes(thumbs, allScenes, file, currentSheetId, adjacentSceneIndicesArray));
+    }
+    const firstSceneId = allScenes[adjacentSceneIndicesArray[0]].sceneId;
+    // console.log(firstSceneId);
+    this.onSelectThumbMethod(firstSceneId); // select first scene
+  }
+
+  onChangeThumb(file, sheetId, thumbId, frameNumber, defaultCachedFramesSize) {
+    const { dispatch } = this.props;
+    dispatch(changeThumb(sheetId, file, thumbId, frameNumber, defaultCachedFramesSize));
+  }
+
+  onAddThumb(file, sheetId, newThumbId, frameNumber, index, defaultCachedFramesSize) {
+    const { dispatch } = this.props;
+    dispatch(addThumb(file, sheetId, frameNumber, index, newThumbId, defaultCachedFramesSize));
+  }
+
+  onViewToggle() {
+    const { dispatch } = this.props;
+    if (this.props.visibilitySettings.defaultView === VIEW.STANDARDVIEW) {
+      this.hideSettings();
+      this.hideMovielist();
+      dispatch(setView(VIEW.PLAYERVIEW));
+    } else {
+      dispatch(setView(VIEW.STANDARDVIEW));
+    }
+  }
+
+  onSaveMoviePrint() {
+    const {
+      currentFileId,
+      currentSheetId,
+      currentSecondsPerRow,
+      currentSheetView,
+      file,
+      settings,
+      scenes,
+      sheetsByFileId,
+      visibilitySettings,
+    } = this.props;
+    const {
+      defaultMoviePrintWidth,
+      defaultPaperAspectRatioInv,
+      defaultEmbedFilePath,
+      defaultEmbedFrameNumbers,
+    } = settings;
+    const { visibilityFilter } = visibilitySettings;
+
+    const sheet = sheetsByFileId[file.id][currentSheetId];
+
+    const scaleValueObject = getScaleValueObject(
+      file,
+      settings,
+      visibilitySettings,
+      getColumnCount(sheetsByFileId, file.id, currentSheetId, settings),
+      file.thumbCount,
+      defaultMoviePrintWidth,
+      currentSheetView === SHEET_VIEW.TIMELINEVIEW ? defaultMoviePrintWidth * defaultPaperAspectRatioInv : undefined,
+      1,
+      undefined,
+      true,
+      currentSheetView !== SHEET_VIEW.TIMELINEVIEW ? undefined : scenes,
+      currentSecondsPerRow,
+    );
+
+    const dataToEmbed = prepareDataToExportOrEmbed(
+      file,
+      sheet,
+      visibilitySettings,
+      defaultEmbedFilePath,
+      defaultEmbedFrameNumbers,
+    );
+
+    const dataToSend = {
+      // scale: 1,
+      elementId: currentSheetView !== SHEET_VIEW.TIMELINEVIEW ? 'ThumbGrid' : 'SceneGrid',
+      file,
+      sheetId: currentSheetId,
+      moviePrintWidth: defaultMoviePrintWidth,
+      settings,
+      sheet,
+      visibilityFilter,
+      scaleValueObject,
+      scenes: currentSheetView !== SHEET_VIEW.TIMELINEVIEW ? undefined : scenes,
+      currentSecondsPerRow,
+      dataToEmbed,
+    };
+    // log.debug(dataToSend);
+    this.setState(
+      { savingMoviePrint: true },
+      ipcRenderer.send('message-from-mainWindow-to-workerWindow', 'action-save-MoviePrint', dataToSend),
+    );
+  }
+
+  onSaveAllMoviePrints() {
+    log.debug('inside onSaveAllMoviePrints');
+    const { files, sheetsByFileId } = this.props;
+    const tempFileIds = files.map(file => file.id);
+    const tempSheetObjects = [];
+    files.map(file => {
+      const fileId = file.id;
+      const sheetIdArray = getSheetIdArray(sheetsByFileId, fileId);
+      if (sheetIdArray !== undefined) {
+        sheetIdArray.map(sheetId => {
+          tempSheetObjects.push({
+            fileId,
+            sheetId,
+          });
+          return undefined;
+        });
+      } else {
+        // if there are no sheets yet, add a new sheetId which
+        tempSheetObjects.push({
+          fileId,
+          sheetId: uuidV4(),
+        });
+      }
+      return undefined;
+    });
+    log.debug(tempFileIds);
+    log.debug(tempSheetObjects);
+
+    const sheetsToPrint = [];
+    tempSheetObjects.forEach(sheet => {
+      if (
+        sheetsByFileId[sheet.fileId] === undefined ||
+        sheetsByFileId[sheet.fileId][sheet.sheetId] === undefined ||
+        sheetsByFileId[sheet.fileId][sheet.sheetId].thumbsArray === undefined
+      ) {
+        // if no thumbs were found then initiate to getThumbsForFile
+        sheetsToPrint.push({
+          fileId: sheet.fileId,
+          sheetId: sheet.sheetId,
+          status: 'needsThumbs',
+        });
+      } else {
+        // if thumbs were found then go directly to sheetsToPrint
+        sheetsToPrint.push({
+          fileId: sheet.fileId,
+          sheetId: sheet.sheetId,
+          status: 'readyForPrinting',
+        });
+      }
+    });
+    this.setState({
+      sheetsToPrint,
+      savingAllMoviePrints: true,
+    });
+  }
+
+  onAddIntervalSheet(sheetsByFileId, fileId, settings, thumbCount = undefined, columnCount = undefined) {
+    const { dispatch } = this.props;
+    const { files } = this.props;
+
+    const newSheetId = uuidV4();
+    // set columnCount as it is not defined yet
+    this.getThumbsForFile(fileId, newSheetId, thumbCount);
+    const newColumnCount = columnCount || getColumnCount(sheetsByFileId, fileId, newSheetId, settings);
+    dispatch(updateSheetColumnCount(fileId, newSheetId, newColumnCount));
+    dispatch(updateSheetName(fileId, newSheetId, getNewSheetName(getSheetCount(files, fileId))));
+    dispatch(updateSheetCounter(fileId));
+    dispatch(updateSheetType(fileId, newSheetId, SHEET_TYPE.INTERVAL));
+    dispatch(updateSheetView(fileId, newSheetId, SHEET_VIEW.GRIDVIEW));
+    return newSheetId;
+  }
+
+  onAddIntervalSheetClick(fileId = undefined, thumbCount = undefined, columnCount = undefined) {
+    // log.debug(`FileListElement clicked: ${file.name}`);
+    const { dispatch } = this.props;
+    const { currentFileId, sheetsByFileId, settings, visibilitySettings } = this.props;
+
+    // if fileId is undefined then use currentFileId
+    const theFileId = fileId || currentFileId;
+
+    dispatch(setCurrentFileId(theFileId));
+
+    const newSheetId = this.onAddIntervalSheet(sheetsByFileId, theFileId, settings, thumbCount, columnCount);
+
+    const sheetView = getSheetView(sheetsByFileId, theFileId, newSheetId, visibilitySettings);
+    this.onSetSheetClick(theFileId, newSheetId, sheetView);
+  }
+
+  async onAddFaceSheetClick(scanRange = 'scanBetweenInAndOut', scanResolution = undefined) {
+    // log.debug(`FileListElement clicked: ${file.name}`);
+    const {
+      currentFileId,
+      currentSheetId,
+      dispatch,
+      file,
+      files,
+      sheetsByFileId,
+      settings,
+      visibilitySettings,
+    } = this.props;
+    const { defaultFaceConfidenceThreshold, defaultFaceSizeThreshold, defaultFaceUniquenessThreshold } = settings;
+
+    console.log(currentFileId);
+    console.log(file);
+    const { frameCount, path: filePath, useRatio, transformObject } = file;
+
+    const updateSheet = false;
+    const sheetId = uuidV4();
+
+    const faceSortMethod = SORT_METHOD.FACESIZE;
+
+    let frameNumberArray;
+    switch (scanRange) {
+      case 'scanFramesOfSheet':
+        // updateSheet = true;
+        // sheetId = currentSheetId;
+        frameNumberArray = getVisibleThumbs(
+          sheetsByFileId[currentFileId] === undefined
+            ? undefined
+            : sheetsByFileId[currentFileId][currentSheetId].thumbsArray,
+          visibilitySettings.visibilityFilter,
+        ).map(thumb => thumb.frameNumber);
+        break;
+      case 'scanBetweenInAndOut':
+        /* eslint no-case-declarations: "off" */
+        const lowestFrame = getLowestFrame(
+          getVisibleThumbs(
+            sheetsByFileId[currentFileId] === undefined
+              ? undefined
+              : sheetsByFileId[currentFileId][currentSheetId].thumbsArray,
+            visibilitySettings.visibilityFilter,
+          ),
+        );
+        const highestFrame = getHighestFrame(
+          getVisibleThumbs(
+            sheetsByFileId[currentFileId] === undefined
+              ? undefined
+              : sheetsByFileId[currentFileId][currentSheetId].thumbsArray,
+            visibilitySettings.visibilityFilter,
+          ),
+        );
+        const frameCountOfSelection = Math.abs(highestFrame - lowestFrame);
+        console.log(`${lowestFrame} | ${highestFrame} | ${frameCountOfSelection}`);
+        frameNumberArray = getIntervalArray(
+          Math.round(Math.max(1, frameCountOfSelection * scanResolution)), // at least 1
+          lowestFrame,
+          highestFrame,
+          frameCount,
+        );
+        break;
+      case 'scanWholeMovie':
+        frameNumberArray = getIntervalArray(Math.round(frameCount * scanResolution), 0, frameCount, frameCount);
+        break;
+      default:
+    }
+
+    if (!updateSheet) {
+      // create sheet
+      const sheetCount = getSheetCount(files, currentFileId);
+      const newSheetName = getNewSheetName(sheetCount);
+      dispatch(updateSheetName(currentFileId, sheetId, newSheetName));
+      dispatch(updateSheetCounter(currentFileId));
+      dispatch(updateSheetType(currentFileId, sheetId, SHEET_TYPE.FACES));
+      dispatch(updateSheetView(currentFileId, sheetId, SHEET_VIEW.GRIDVIEW));
+      dispatch(setCurrentSheetId(sheetId));
+    }
+
+    // filter the frameNumberArray to only include frames which do not have face scan data
+    // console.log(frameNumberArray);
+
+    // these frames are already scanned
+    const faceScanArray = getFaceScanByFileId(currentFileId, frameNumberArray);
+    // console.log(faceScanArray);
+    const extractedFrameNumbers = faceScanArray.map(item => item.frameNumber);
+    // console.log(extractedFrameNumbers);
+
+    // these frames need to be scanned
+    const frameArrayToScan = frameNumberArray.filter(item => !extractedFrameNumbers.includes(item));
+    // console.log(frameArrayToScan);
+
+    // these frames are already scanned and have faces
+    const extractedFrameNumbersWithFaces = faceScanArray
+      .filter(item => item.faceCount !== 0)
+      .map(item => item.frameNumber);
+    // console.log(extractedFrameNumbersWithFaces);
+
+    if (extractedFrameNumbersWithFaces.length !== 0 && !updateSheet) {
+      // add thumbs which already have face scan data
+      await dispatch(addThumbs(file, sheetId, extractedFrameNumbersWithFaces));
+    }
+
+    if (frameArrayToScan.length !== 0) {
+      this.setState({ fileScanRunning: true });
+      // display toast and set toastId to fileId
+      toast(
+        ({ closeToast }) => (
+          <div>
+            Face detection in progress
+            <Button
+              compact
+              floated="right"
+              content="Cancel"
+              onClick={() => {
+                this.cancelFileScan(currentFileId, sheetId);
+                closeToast();
+              }}
+            />
+          </div>
+        ),
+        {
+          toastId: currentFileId,
+          className: `${stylesPop.toast} ${stylesPop.toastInfo}`,
+          hideProgressBar: false,
+          autoClose: false,
+          closeButton: false,
+          closeOnClick: false,
+        },
+      );
+
+      ipcRenderer.send(
+        'message-from-mainWindow-to-opencvWorkerWindow',
+        'send-get-faces',
+        currentFileId,
+        filePath,
+        sheetId,
+        frameArrayToScan,
+        useRatio,
+        settings.defaultCachedFramesSize,
+        transformObject || TRANSFORMOBJECT_INIT, // need INIT value as undefined is translated to null via IPC
+        defaultFaceConfidenceThreshold,
+        defaultFaceSizeThreshold,
+        defaultFaceUniquenessThreshold,
+        faceSortMethod,
+        updateSheet,
+      );
+    } else {
+      // no frames to scan, jump directly to finished getting faces
+      this.onFinishedGettingFaces(currentFileId, sheetId, frameArrayToScan, faceSortMethod, updateSheet);
+    }
+  }
+
+  onFileListElementClick(fileId) {
+    // log.debug(`FileListElement clicked: ${file.name}`);
+    const { dispatch } = this.props;
+    const { sheetsByFileId, settings, visibilitySettings } = this.props;
+
+    dispatch(setCurrentFileId(fileId));
+
+    let newSheetId = getSheetId(sheetsByFileId, fileId);
+
+    // When clicking on a filelist element for the first time
+    if (newSheetId === undefined) {
+      newSheetId = this.onAddIntervalSheet(sheetsByFileId, fileId, settings);
+    }
+    const sheetView = getSheetView(sheetsByFileId, fileId, newSheetId, visibilitySettings);
+    // console.log(sheetView);
+
+    this.onSetSheetClick(fileId, newSheetId, sheetView);
+  }
+
+  onBackToParentClick() {
+    const { currentFileId, currentSheetId, sheetsByFileId, visibilitySettings } = this.props;
+
+    const parentSheetId = getParentSheetId(sheetsByFileId, currentFileId, currentSheetId);
+    const isParentSheet = doesSheetExist(sheetsByFileId, currentFileId, parentSheetId);
+
+    if (isParentSheet) {
+      const sheetView = getSheetView(sheetsByFileId, currentFileId, parentSheetId, visibilitySettings);
+      this.onSetSheetClick(currentFileId, parentSheetId, sheetView);
+    } else {
+      toast('The parent MoviePrint does not exist anymore', {
+        className: `${stylesPop.toast} ${stylesPop.toastError}`,
+        autoClose: 3000,
+        closeButton: true,
+        closeOnClick: true,
+      });
+    }
+  }
+
+  onErrorPosterFrame(file) {
+    const { dispatch } = this.props;
+    // dispatch(updateThumbObjectUrlFromDB(file.id, undefined, undefined, file.posterFrameId, true));
+  }
+
+  getThumbsForFile(fileId, newSheetId = uuidV4(), thumbCount = this.props.settings.defaultThumbCount) {
+    log.debug(`inside getThumbsForFileId: ${fileId}`);
+    const { dispatch } = this.props;
+    const { files, sheetsByFileId, settings } = this.props;
+    const file = getFile(files, fileId);
+
+    if (
+      sheetsByFileId[fileId] === undefined ||
+      sheetsByFileId[fileId][newSheetId] === undefined ||
+      sheetsByFileId[fileId][newSheetId].thumbsArray === undefined
+    ) {
+      log.debug(`addIntervalSheet as no thumbs were found for: ${file.name}`);
+      dispatch(
+        addIntervalSheet(
+          file,
+          newSheetId,
+          thumbCount,
+          file.fadeInPoint,
+          file.fadeOutPoint,
+          settings.defaultCachedFramesSize,
+        ),
+      ).catch(error => {
+        log.error(error);
+      });
+    }
+  }
+
+  openMoviesDialog() {
+    log.debug('inside openMoviesDialog');
+    if (platformRuntime.kind === 'native') {
+      platformRuntime
+        .chooseVideos()
+        .then(selectedFiles => {
+          if (Array.isArray(selectedFiles) && selectedFiles.length > 0) {
+            this.onDrop(selectedFiles);
+          }
+        })
+        .catch(error => {
+          log.error('Could not open the native movie picker:', error);
+          this.showMessage(error.message || 'Could not open the movie picker.', 5000, 'error');
+        });
+      return;
+    }
+    this.dropzoneRef.current.open();
+  }
+
+  onOpenFeedbackForm() {
+    log.debug('onOpenFeedbackForm');
+    this.setState({
+      showFeedbackForm: true,
+      feedbackFormIsLoading: true,
+    });
+  }
+
+  onCloseFeedbackForm() {
+    log.debug('onCloseFeedbackForm');
+    this.setState({ showFeedbackForm: false });
+  }
+
   onChangeRow = value => {
     this.setState({ thumbCountTemp: this.state.columnCountTemp * value });
     this.updateScaleValue();
