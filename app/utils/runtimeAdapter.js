@@ -39,6 +39,8 @@ export const createNativeRuntimeAdapter = bridge => {
       bridge.request('media.closeAllSessions'),
     readMediaFrame: (fileId, frameNumber, options = {}) =>
       bridge.request('media.readFrame', { fileId, frameNumber, ...options }),
+    readMediaFrames: (fileId, frameNumbers, options = {}) =>
+      bridge.request('media.readFrames', { fileId, frameNumbers, ...options }),
     sendEvent: (event, ...args) =>
       bridge.request('app.emitEvent', { event, arguments: args }),
     saveReduxState: (stateId, timeStamp, state) =>
@@ -107,6 +109,7 @@ export const createElectronRuntimeAdapter = electron => {
     closeMediaSession: () => unsupported('Electron', 'media.closeSession'),
     closeAllMediaSessions: () => unsupported('Electron', 'media.closeAllSessions'),
     readMediaFrame: () => unsupported('Electron', 'media.readFrame'),
+    readMediaFrames: () => unsupported('Electron', 'media.readFrames'),
     appInfo: () => Promise.resolve({
       name: app.getName(),
       version: app.getVersion(),
@@ -206,6 +209,7 @@ export const createUnavailableRuntimeAdapter = () =>
     closeMediaSession: () => unsupported('browser', 'media.closeSession'),
     closeAllMediaSessions: () => unsupported('browser', 'media.closeAllSessions'),
     readMediaFrame: () => unsupported('browser', 'media.readFrame'),
+    readMediaFrames: () => unsupported('browser', 'media.readFrames'),
     sendEvent: () => unsupported('browser', 'app.emitEvent'),
     dataDirectory: () => unsupported('browser', 'app.dataDirectory'),
     saveReduxState: () => unsupported('browser', 'database.saveReduxState'),
