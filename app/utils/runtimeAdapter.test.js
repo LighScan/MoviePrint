@@ -56,7 +56,7 @@ describe('runtimeAdapter', () => {
         },
         dialog,
         shell: {
-          openExternal: jest.fn(),
+          openExternal: jest.fn().mockResolvedValue(undefined),
           openItem: jest.fn().mockReturnValue(true),
           showItemInFolder: jest.fn(),
         },
@@ -69,6 +69,8 @@ describe('runtimeAdapter', () => {
       { name: 'Two.mp4', path: '/Movies/Two.mp4' },
     ]);
     await expect(runtime.chooseExportDirectory()).resolves.toEqual({ path: '/Exports' });
+    await expect(runtime.openExternal('https://movieprint.org/changelog')).resolves.toBeUndefined();
+    expect(electron.remote.shell.openExternal).toHaveBeenCalledWith('https://movieprint.org/changelog');
     await expect(runtime.openInFinder('/Exports', true)).resolves.toBe(true);
     expect(electron.remote.shell.openItem).toHaveBeenCalledWith('/Exports');
     await expect(runtime.openInFinder('/Movies/One.mov', false)).resolves.toBeUndefined();
