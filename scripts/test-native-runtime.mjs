@@ -62,6 +62,45 @@ test('native SQLite operations keep the database bridge method contract', async 
   ]);
 });
 
+test('native video session and frame requests preserve their payloads', async () => {
+  const calls = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      calls.push({ method, parameters });
+      if (method === 'media.openSession') {
+        return { frameCount: 240, width: 1920, height: 1080, fps: 24, fourCC: 'avc1', duration: 10 };
+      }
+      if (method === 'media.readFrame') {
+        return { frameNumber: 12, requestedFrameNumber: 12, width: 640, height: 360, base64: 'ZGF0YQ==' };
+      }
+      return { closed: true };
+    },
+    subscribe: () => () => {},
+  });
+
+  assert.deepEqual(await runtime.openMediaSession('file-1', '/Movies/film.mp4'), {
+    frameCount: 240, width: 1920, height: 1080, fps: 24, fourCC: 'avc1', duration: 10,
+  });
+  assert.deepEqual(await runtime.readMediaFrame('file-1', 12, {
+    useRatio: false,
+    frameSize: 640,
+    transformObject: { rotationFlag: 3 },
+    imageFormat: 'jpg',
+    jpegQuality: 90,
+  }), {
+    frameNumber: 12, requestedFrameNumber: 12, width: 640, height: 360, base64: 'ZGF0YQ==',
+  });
+  assert.deepEqual(calls, [
+    { method: 'media.openSession', parameters: { fileId: 'file-1', filePath: '/Movies/film.mp4' } },
+    { method: 'media.readFrame', parameters: {
+      fileId: 'file-1', frameNumber: 12, useRatio: false, frameSize: 640,
+      transformObject: { rotationFlag: 3 }, imageFormat: 'jpg', jpegQuality: 90,
+    } },
+  ]);
+  await runtime.closeMediaSession('file-1');
+  await runtime.closeAllMediaSessions();
+});
+
 test('native application metadata follows the legacy app-info contract', async () => {
   const calls = [];
   const runtime = createNativeRuntimeAdapter({
