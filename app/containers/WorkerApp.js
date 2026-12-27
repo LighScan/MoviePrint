@@ -1,9 +1,9 @@
 // @flow
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
-import log from 'electron-log';
 import path from 'path';
-// import imageDB from './../utils/db';
+import uuidV4 from 'uuid/v4';
+import log from '../utils/logger';
 import '../app.global.css';
 import styles from './App.css';
 import SortedVisibleThumbGrid from './VisibleThumbGrid';
@@ -12,129 +12,257 @@ import Conditional from '../components/Conditional';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { getMoviePrintColor, getVisibleThumbs } from '../utils/utils';
 import saveMoviePrint from '../utils/saveMoviePrint';
-import { DEFAULT_THUMB_COUNT_MAX, MOVIEPRINT_WIDTH_HEIGHT_SIZE_LIMIT, SHEET_VIEW, VIEW } from '../utils/constants';
+import {
+  DEFAULT_THUMB_COUNT_MAX,
+  DEFAULT_THUMB_FORMAT,
+  DEFAULT_THUMB_JPG_QUALITY,
+  MOVIEPRINT_WIDTH_HEIGHT_SIZE_LIMIT,
+  SHEET_VIEW,
+  VIEW,
+  TRANSFORMOBJECT_INIT,
+} from '../utils/constants';
 import { getBase64Object } from '../utils/utilsForOpencv';
+import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
-const { ipcRenderer } = require('electron');
+const platformRuntime = resolveRendererRuntimeAdapter();
+const electron = platformRuntime.kind === 'electron' && typeof window !== 'undefined'
+  ? window.require('electron')
+  : undefined;
+const ipcRenderer = electron && electron.ipcRenderer;
 
-// const moviePrintDB = new Database('./db/moviePrint.db', { verbose: console.log });
+const getFrameSize = sentData => {
+  const { newThumbWidth, aspectRatioInv } = sentData.scaleValueObject;
+  const { file } = sentData;
+  const newThumbHeight = newThumbWidth * aspectRatioInv;
+  return Math.floor(Math.max(
+    Math.min(newThumbHeight * 2, file.originalHeight),
+    Math.min(newThumbWidth * 2, file.originalWidth),
+  ));
+};
 
 class WorkerApp extends Component {
-  constructor() {
-    super();
+  constructor(props) {
+    super(props);
     this.state = {
       savingMoviePrint: false,
       sentData: {},
       thumbObjectBase64s: {},
       debugKeepView: false,
+      visibleThumbs: [],
     };
+    this.exportStarted = false;
   }
 
   componentDidMount() {
-    log.debug('I am the worker window - responsible for saving a MoviePrint');
-    ipcRenderer.on('action-saved-MoviePrint-done', event => {
-      const debugKeepView = false; // set to tru to keep view for debugging
-      this.setState({
-        debugKeepView,
-        savingMoviePrint: false,
-        ...(!debugKeepView && { sentData: {} }),
-        ...(!debugKeepView && { visibleThumbs: [] }),
-        ...(!debugKeepView && { thumbObjectBase64s: {} }),
-      });
+    log.debug('MoviePrint export renderer mounted');
+
+    if (platformRuntime.kind === 'native') {
+      if (this.props.sentData) {
+        this.prepareSentData(this.props.sentData);
+      }
+      return;
+    }
+
+    ipcRenderer.on('action-saved-MoviePrint-done', this.onMoviePrintSaved);
+    ipcRenderer.on('action-save-MoviePrint', this.onSaveMoviePrintRequested);
+  }
+
+  componentWillUnmount() {
+    if (ipcRenderer && typeof ipcRenderer.removeListener === 'function') {
+      ipcRenderer.removeListener('action-saved-MoviePrint-done', this.onMoviePrintSaved);
+      ipcRenderer.removeListener('action-save-MoviePrint', this.onSaveMoviePrintRequested);
+    }
+  }
+
+  onMoviePrintSaved = () => {
+    const debugKeepView = false;
+    this.exportStarted = false;
+    this.setState({
+      debugKeepView,
+      savingMoviePrint: false,
+      ...(!debugKeepView && { sentData: {} }),
+      ...(!debugKeepView && { visibleThumbs: [] }),
+      ...(!debugKeepView && { thumbObjectBase64s: {} }),
     });
+  };
 
-    ipcRenderer.on('action-save-MoviePrint', (event, sentData) => {
-      log.debug('workerWindow | action-save-MoviePrint');
-      log.debug(sentData);
+  onSaveMoviePrintRequested = (event, sentData) => {
+    log.debug('Electron worker received action-save-MoviePrint');
+    this.prepareSentData(sentData);
+  };
 
-      if (sentData.moviePrintWidth > MOVIEPRINT_WIDTH_HEIGHT_SIZE_LIMIT) {
-        ipcRenderer.send(
-          'message-from-workerWindow-to-mainWindow',
-          'received-saved-file-error',
-          `MoviePrint could not be saved due to sizelimit (width > ${MOVIEPRINT_WIDTH_HEIGHT_SIZE_LIMIT})`,
+  sendSaveError = message => {
+    if (platformRuntime.kind === 'native') {
+      platformRuntime.sendEvent('received-saved-file-error', message).catch(error => {
+        log.error('Could not report the native MoviePrint export error:', error);
+      });
+    } else {
+      ipcRenderer.send('message-from-workerWindow-to-mainWindow', 'received-saved-file-error', message);
+    }
+  };
+
+  finishNativeExport = () => {
+    this.exportStarted = false;
+    this.setState({
+      savingMoviePrint: false,
+      sentData: {},
+      visibleThumbs: [],
+      thumbObjectBase64s: {},
+    }, () => {
+      if (typeof this.props.onComplete === 'function') {
+        this.props.onComplete();
+      }
+    });
+  };
+
+  captureNativeThumbs = async (sentData, visibleThumbs, frameSize) => {
+    const { file } = sentData;
+    const sessionId = `movieprint-export-${uuidV4()}`;
+    const base64ByFrameId = {};
+
+    await platformRuntime.openMediaSession(sessionId, file.path);
+    try {
+      const batchSize = 6;
+      for (let offset = 0; offset < visibleThumbs.length; offset += batchSize) {
+        const batch = visibleThumbs.slice(offset, offset + batchSize);
+        const frames = await platformRuntime.readMediaFrames(
+          sessionId,
+          batch.map(thumb => thumb.frameNumber),
+          {
+            useRatio: file.useRatio,
+            frameSize,
+            imageFormat: DEFAULT_THUMB_FORMAT,
+            jpegQuality: DEFAULT_THUMB_JPG_QUALITY,
+            transformObject: file.transformObject || TRANSFORMOBJECT_INIT,
+            useAspectRatio: false,
+          },
         );
-      } else {
-        const visibleThumbs = getVisibleThumbs(sentData.sheet.thumbsArray, sentData.visibilityFilter);
 
-        // calculate which frameSize is needed to be captured
-        // aspectRatioInv
-        // need to check portrait thumbs as resizeToMax is used which is not width specific
-        const { newThumbWidth, aspectRatioInv } = sentData.scaleValueObject;
-        const { file } = sentData;
-        const newThumbHeight = newThumbWidth * aspectRatioInv;
+        if (!Array.isArray(frames) || frames.length !== batch.length) {
+          throw new Error('The native media engine returned an incomplete MoviePrint export batch.');
+        }
 
-        // get twice the needed resolution for better antialiasing, but
-        // prevent upsizing of image of more than the original size
-        const frameSize = Math.floor(
-          Math.max(Math.min(newThumbHeight * 2, file.originalHeight), Math.min(newThumbWidth * 2, file.originalWidth)),
-        );
-        console.log(aspectRatioInv);
-        console.log(newThumbWidth);
-        console.log(newThumbHeight);
-        console.log(frameSize);
+        batch.forEach((thumb, index) => {
+          base64ByFrameId[thumb.frameId] = frames[index] && frames[index].base64
+            ? frames[index].base64
+            : '';
+        });
+      }
+    } finally {
+      await platformRuntime.closeMediaSession(sessionId).catch(error => {
+        log.debug('Could not close the MoviePrint export media session:', error);
+      });
+    }
 
-        const base64Object = getBase64Object(
-          sentData.file.path,
-          sentData.file.useRatio,
-          visibleThumbs,
-          frameSize,
-          file.transformObject,
-        );
+    return base64ByFrameId;
+  };
 
-        // console.log(base64Object);
+  prepareSentData = async sentData => {
+    if (!sentData || !sentData.file || !sentData.sheet) {
+      this.sendSaveError('The selected MoviePrint is missing its export data.');
+      if (platformRuntime.kind === 'native') this.finishNativeExport();
+      return;
+    }
 
+    if (sentData.moviePrintWidth > MOVIEPRINT_WIDTH_HEIGHT_SIZE_LIMIT) {
+      this.sendSaveError(
+        `MoviePrint could not be saved due to sizelimit (width > ${MOVIEPRINT_WIDTH_HEIGHT_SIZE_LIMIT})`,
+      );
+      if (platformRuntime.kind === 'native') this.finishNativeExport();
+      return;
+    }
+
+    this.exportStarted = false;
+    const visibleThumbs = getVisibleThumbs(sentData.sheet.thumbsArray, sentData.visibilityFilter);
+    const frameSize = getFrameSize(sentData);
+
+    if (platformRuntime.kind === 'native') {
+      try {
+        const base64Object = await this.captureNativeThumbs(sentData, visibleThumbs, frameSize);
         this.setState({
           savingMoviePrint: true,
           sentData,
           visibleThumbs,
           thumbObjectBase64s: base64Object,
         });
+      } catch (error) {
+        log.error('Could not prepare native MoviePrint export frames:', error);
+        this.sendSaveError(error && error.message ? error.message : String(error));
+        this.finishNativeExport();
       }
+      return;
+    }
+
+    const base64Object = getBase64Object(
+      sentData.file.path,
+      sentData.file.useRatio,
+      visibleThumbs,
+      frameSize,
+      sentData.file.transformObject,
+    );
+
+    this.setState({
+      savingMoviePrint: true,
+      sentData,
+      visibleThumbs,
+      thumbObjectBase64s: base64Object,
     });
-  }
+  };
 
   componentDidUpdate() {
     const { sentData, savingMoviePrint, visibleThumbs } = this.state;
+    if (!savingMoviePrint || this.exportStarted) {
+      return;
+    }
 
-    if (savingMoviePrint) {
-      log.debug('workerWindow | componentDidUpdate and savingMoviePrint true');
-      const { file } = sentData;
-      // save to filePath when defaultOutputPathFromMovie checked
-      const filePath = path.dirname(file.path);
-      console.log(filePath);
-      // const filePath = file.path.substring(0, file.path.lastIndexOf("/"));
-      const outputPath = sentData.settings.defaultOutputPathFromMovie ? filePath : sentData.settings.defaultOutputPath;
+    this.exportStarted = true;
+    log.debug('MoviePrint export layout is ready; rendering the image.');
+    const { file } = sentData;
+    const filePath = path.dirname(file.path);
+    const outputPath = sentData.settings.defaultOutputPathFromMovie
+      ? filePath
+      : sentData.settings.defaultOutputPath;
 
-      log.debug(`outputPath: ${filePath}`);
-      saveMoviePrint(
-        sentData.elementId,
-        outputPath,
-        sentData.file,
-        sentData.sheetId,
-        sentData.sheet.name,
-        1, // scale
-        sentData.settings.defaultOutputFormat,
-        sentData.settings.defaultSaveOptionOverwrite,
-        sentData.settings.defaultSaveOptionIncludeIndividual,
-        visibleThumbs,
-        sentData.dataToEmbed,
-        sentData.settings.defaultMoviePrintBackgroundColor,
-        sentData.settings.defaultMoviePrintName,
-        sentData.settings.defaultAllThumbsName,
-        sentData.settings.defaultOutputJpgQuality,
-        sentData.settings.defaultThumbFormat,
-        sentData.settings.defaultThumbJpgQuality,
-      );
+    const savePromise = saveMoviePrint(
+      sentData.elementId,
+      outputPath,
+      sentData.file,
+      sentData.sheetId,
+      sentData.sheet.name,
+      1,
+      sentData.settings.defaultOutputFormat,
+      sentData.settings.defaultSaveOptionOverwrite,
+      sentData.settings.defaultSaveOptionIncludeIndividual,
+      visibleThumbs,
+      sentData.dataToEmbed,
+      sentData.settings.defaultMoviePrintBackgroundColor,
+      sentData.settings.defaultMoviePrintName,
+      sentData.settings.defaultAllThumbsName,
+      sentData.settings.defaultOutputJpgQuality,
+      sentData.settings.defaultThumbFormat,
+      sentData.settings.defaultThumbJpgQuality,
+    );
+
+    if (platformRuntime.kind === 'native') {
+      Promise.resolve(savePromise)
+        .then(() => this.finishNativeExport())
+        .catch(error => {
+          log.error('Native MoviePrint export failed:', error);
+          this.sendSaveError(error && error.message ? error.message : String(error));
+          this.finishNativeExport();
+        });
+    } else {
+      Promise.resolve(savePromise).catch(error => {
+        log.error('Electron MoviePrint export failed:', error);
+      });
     }
   }
 
   render() {
     const { debugKeepView, sentData, savingMoviePrint, thumbObjectBase64s, visibleThumbs } = this.state;
-
     let sheetView;
     if (savingMoviePrint || debugKeepView) {
       sheetView = sentData.sheet.sheetView;
-      console.log(sheetView);
     }
 
     return (
@@ -217,5 +345,15 @@ class WorkerApp extends Component {
     );
   }
 }
+
+WorkerApp.propTypes = {
+  onComplete: PropTypes.func,
+  sentData: PropTypes.object,
+};
+
+WorkerApp.defaultProps = {
+  onComplete: undefined,
+  sentData: undefined,
+};
 
 export default WorkerApp;
