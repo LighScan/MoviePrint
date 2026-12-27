@@ -11,7 +11,7 @@ The adapter does not change the existing UI, Redux state, event names, payloads,
 
 ## Implemented contract
 
-The adapters expose the common method names for the identified platform services: appInfo(), dataDirectory(), chooseVideos(), chooseExportDirectory(), saveTextFile(id, defaultPath, text), startFileAccess(path), stopFileAccess(path), revealInFinder(path), openInFinder(path, isFolder), openExternal(url), log(level, message), and subscribe(eventName, listener). The native adapter also exposes readMoviePrint() and getFileInfo(path) for the staged MoviePrint import migration.
+The adapters expose the common method names for the identified platform services: appInfo() (product name/version, platform, architecture and system version), dataDirectory(), chooseVideos(), chooseExportDirectory(), saveTextFile(id, defaultPath, text), startFileAccess(path), stopFileAccess(path), revealInFinder(path), openInFinder(path, isFolder), openExternal(url), log(level, message), and subscribe(eventName, listener). The native adapter also exposes readMoviePrint() and getFileInfo(path) for the staged MoviePrint import migration.
 
 The Swift bridge also exposes subscribe(eventName, listener). Native-to-renderer events are dispatched with an event object followed by positional arguments, matching the shape expected by legacy ipcRenderer.on handlers.
 
