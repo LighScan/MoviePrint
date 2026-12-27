@@ -225,6 +225,22 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 "bridgeVersion": 1
             ]
 
+        case "app.dataDirectory":
+            // Keep the legacy Electron product name so the new host uses the
+            // same Application Support folder as the existing MoviePrint app.
+            let supportDirectory = try FileManager.default.url(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            )
+            let userDataDirectory = supportDirectory.appendingPathComponent("MoviePrint_v004", isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: userDataDirectory,
+                withIntermediateDirectories: true
+            )
+            return ["path": userDataDirectory.path]
+
         case "files.chooseVideos":
             return chooseVideos()
 
