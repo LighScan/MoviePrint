@@ -595,6 +595,9 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         case "files.saveTextFile":
             return try saveTextFile(parameters)
 
+        case "files.writeBase64File":
+            return try writeBase64File(parameters)
+
         case "files.startAccess":
             guard let path = parameters["path"] as? String else {
                 throw MoviePrintBridgeError.invalidParameters("A file path is required.")
@@ -815,6 +818,55 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         }
 
         return ["saved": true, "path": url.path]
+    }
+
+    private func writeBase64File(_ parameters: [String: Any]) throws -> Any {
+        guard let id = parameters["id"] as? String, !id.isEmpty,
+              let path = parameters["path"] as? String, !path.isEmpty,
+              let base64 = parameters["base64"] as? String,
+              let data = Data(base64Encoded: base64) else {
+            throw MoviePrintBridgeError.invalidParameters("A file ID, destination path and valid base64 image are required.")
+        }
+
+        let overwrite = parameters["overwrite"] as? Bool ?? false
+        let requestedURL = URL(fileURLWithPath: path)
+        let parentDirectory = requestedURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(
+            at: parentDirectory,
+            withIntermediateDirectories: true
+        )
+
+        var destinationURL = requestedURL
+        if !overwrite && FileManager.default.fileExists(atPath: destinationURL.path) {
+            let baseName = requestedURL.deletingPathExtension().lastPathComponent
+            let fileExtension = requestedURL.pathExtension
+            var foundAlternative = false
+            for index in 1...999 {
+                let name = "\(baseName) edit \(index)"
+                let candidate = parentDirectory
+                    .appendingPathComponent(name)
+                    .appendingPathExtension(fileExtension)
+                if !FileManager.default.fileExists(atPath: candidate.path) {
+                    destinationURL = candidate
+                    foundAlternative = true
+                    break
+                }
+            }
+            guard foundAlternative else {
+                throw MoviePrintBridgeError.operationFailed("No unused filename was available for the exported frame.")
+            }
+        }
+
+        do {
+            try data.write(to: destinationURL, options: .atomic)
+        } catch {
+            throw MoviePrintBridgeError.operationFailed(
+                "Could not save frame: \(error.localizedDescription)"
+            )
+        }
+
+        emit(event: "received-saved-file", arguments: [id, destinationURL.path, true])
+        return ["saved": true, "path": destinationURL.path]
     }
 
     private func chooseExportDirectory() -> [String: String]? {
