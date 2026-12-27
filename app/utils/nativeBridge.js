@@ -33,6 +33,7 @@ export const nativeRequest = (method, parameters = {}) => {
 
 export const nativePlatform = Object.freeze({
   appInfo: () => nativeRequest('app.info'),
+  dataDirectory: () => nativeRequest('app.dataDirectory'),
   chooseVideos: () => nativeRequest('files.chooseVideos'),
   chooseExportDirectory: () => nativeRequest('files.chooseExportDirectory'),
   startFileAccess: path => nativeRequest('files.startAccess', { path }),
