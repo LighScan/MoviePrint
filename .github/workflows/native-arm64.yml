@@ -60,6 +60,7 @@ jobs:
             'app/utils/saveThumb.js',
             'app/utils/logger.js',
             'app/utils/bytesToBase64.js',
+            'configs/webpack.config.native.renderer.babel.js',
             'app/utils/runtimePaths.js',
             'app/utils/runtimeAdapter.js',
             'app/utils/nativeBridge.js',
