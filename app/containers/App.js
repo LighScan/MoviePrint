@@ -2972,9 +2972,22 @@ class App extends Component {
 
   openMoviesDialog() {
     log.debug('inside openMoviesDialog');
-    // console.log(this);
-    // console.log(this.dropzoneRef);
-    this.dropzoneRef.current.open();
+
+    // Keep the existing browser file input for Electron. The native host opens
+    // an NSOpenPanel and then feeds the same file descriptors into onDrop().
+    if (platformRuntime.kind !== 'native') {
+      this.dropzoneRef.current.open();
+      return;
+    }
+
+    platformRuntime
+      .chooseVideos()
+      .then(selectedFiles => {
+        if (selectedFiles && selectedFiles.length > 0) {
+          this.onDrop(selectedFiles);
+        }
+      })
+      .catch(error => log.error(error));
   }
 
   onOpenFeedbackForm() {
