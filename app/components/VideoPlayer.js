@@ -5,7 +5,7 @@ import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import { Popup } from 'semantic-ui-react';
 import uuidV4 from 'uuid/v4';
-import log from 'electron-log';
+import log from '../utils/logger';
 import path from 'path';
 import { VideoCaptureProperties } from '../utils/openCVProperties';
 import {
