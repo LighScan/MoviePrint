@@ -42,6 +42,7 @@ jobs:
           node --input-type=module --check < app/utils/bytesToBase64.js
           node --input-type=module --check < app/utils/saveMoviePrint.js
           node --input-type=module --check < app/utils/saveThumb.js
+          node --input-type=module --check < app/utils/utilsForSqlite.js
           node - "$RUNNER_TEMP/movieprint-syntax/node_modules/@babel/parser" <<'NODE'
           const fs = require('node:fs');
           const parser = require(process.argv[2]);
