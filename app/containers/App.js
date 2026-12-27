@@ -21,7 +21,6 @@ import uuidV4 from 'uuid/v4';
 import { Line, defaults } from 'react-chartjs-2';
 import path from 'path';
 import log from 'electron-log';
-import Database from 'better-sqlite3';
 import extract from 'png-chunks-extract';
 import text from 'png-chunk-text';
 import { Zoom, ToastContainer, toast } from 'react-toastify';
@@ -225,13 +224,6 @@ import {
   ZOOM_SCALE,
 } from '../utils/constants';
 import { deleteTableFramelist } from '../utils/utilsForIndexedDB';
-import {
-  deleteTableFrameScanList,
-  deleteTableReduxState,
-  getFaceScanByFileId,
-  getFrameScanByFileId,
-  getFrameScanCount,
-} from '../utils/utilsForSqlite';
 
 import startupImg from '../img/MoviePrint-steps.svg';
 
@@ -242,8 +234,14 @@ const { ipcRenderer } = require('electron');
 const { dialog } = require('electron').remote;
 const opencv = require('opencv4nodejs');
 
-const moviePrintDB = new Database(FRAMESDB_PATH, { verbose: console.log });
-moviePrintDB.pragma('journal_mode = WAL');
+const moviePrintDB = platformRuntime.kind === 'native'
+  ? undefined
+  : (() => {
+      const Database = require('better-sqlite3');
+      const database = new Database(FRAMESDB_PATH, { verbose: console.log });
+      database.pragma('journal_mode = WAL');
+      return database;
+    })();
 
 // const DEV_OPENCV_SCENE_DETECTION = process.env.DEV_OPENCV_SCENE_DETECTION === 'true';
 
@@ -460,10 +458,10 @@ class App extends Component {
 
     // moving ipcRenderer into constructor so it gets executed even when
     // the component can not mount and the ErrorBoundary kicks in
-    ipcRenderer.on('delete-all-tables', () => {
+    platformRuntime.subscribe('delete-all-tables', () => {
       log.debug('delete-all-tables');
-      deleteTableFrameScanList();
-      deleteTableReduxState();
+      platformRuntime.deleteFrameScanTables().catch(error => log.error(error));
+      platformRuntime.deleteReduxState().catch(error => log.error(error));
       deleteTableFramelist();
     });
   }
@@ -1295,15 +1293,18 @@ class App extends Component {
 
     window.removeEventListener('resize', this.updatecontainerWidthAndHeight);
 
-    // close the database connection
-    moviePrintDB.close(err => {
-      if (err) {
-        log.error(err.message);
-        return console.error(err.message);
-      }
-      console.log('Close the database connection.');
-      log.debug('Close the database connection.');
-    });
+    // The native database connection is owned by the Swift host. Electron keeps
+    // the original renderer connection and closes it when this component unmounts.
+    if (moviePrintDB) {
+      moviePrintDB.close(err => {
+        if (err) {
+          log.error(err.message);
+          return console.error(err.message);
+        }
+        console.log('Close the database connection.');
+        log.debug('Close the database connection.');
+      });
+    }
   }
 
   handleKeyPress(event) {
