@@ -17,7 +17,7 @@ import {
 
 const randomColor = require('randomcolor');
 const platformRuntime = resolveRendererRuntimeAdapter();
-const fsR = platformRuntime.kind === 'electron' ? require('fs') : undefined;
+const fsR = platformRuntime.kind === 'electron' ? window.require('fs') : undefined;
 export const doesFileFolderExist = fileName => {
   if (fsR) {
     return fsR.existsSync(fileName);
