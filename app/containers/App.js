@@ -33,6 +33,7 @@ import FileList from './FileList';
 import SettingsList from './SettingsList';
 import SortedVisibleThumbGrid from './VisibleThumbGrid';
 import SortedVisibleSceneGrid from './VisibleSceneGrid';
+import WorkerApp from './WorkerApp';
 import Conditional from '../components/Conditional';
 import HeaderComponent from '../components/HeaderComponent';
 import EditTransformModal from '../components/EditTransformModal';
@@ -380,6 +381,7 @@ class App extends Component {
       emptyColorsArray,
       scaleValueObject: undefined,
       savingMoviePrint: false,
+      nativeExportData: undefined,
       selectedThumbsArray: [],
       jumpToFrameNumber: undefined,
       // file match needs to be in sync with addMoviesToList(), onReplaceMovieListItemClick() and onDrop() !!!
@@ -3013,10 +3015,21 @@ class App extends Component {
       dataToEmbed,
     };
     // log.debug(dataToSend);
-    this.setState(
-      { savingMoviePrint: true },
-      ipcRenderer.send('message-from-mainWindow-to-workerWindow', 'action-save-MoviePrint', dataToSend),
-    );
+    if (platformRuntime.kind === 'native') {
+      this.setState({
+        savingMoviePrint: true,
+        nativeExportData: dataToSend,
+      });
+    } else {
+      this.setState(
+        { savingMoviePrint: true },
+        () => ipcRenderer.send(
+          'message-from-mainWindow-to-workerWindow',
+          'action-save-MoviePrint',
+          dataToSend,
+        ),
+      );
+    }
   }
 
   onSaveAllMoviePrints() {
@@ -5166,6 +5179,25 @@ ${exportObject}`;
                       }`}
                     </div>
                   </div>
+                </div>
+              )}
+
+              {platformRuntime.kind === 'native' && this.state.nativeExportData && (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'fixed',
+                    left: '-32000px',
+                    top: 0,
+                    zIndex: -1,
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <WorkerApp
+                    key={this.state.nativeExportData.sheetId}
+                    sentData={this.state.nativeExportData}
+                    onComplete={() => this.setState({ nativeExportData: undefined })}
+                  />
                 </div>
               )}
             </div>
