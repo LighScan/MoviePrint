@@ -162,8 +162,21 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     weak var webView: WKWebView?
     private var securityScopedURLs: [URL] = []
 
-    static let bootstrapScript = """
-    (() => {
+    static var bootstrapScript: String {
+        let fileManager = FileManager.default
+        let desktopURL = fileManager.urls(for: .desktopDirectory, in: .userDomainMask).first
+            ?? fileManager.homeDirectoryForCurrentUser.appendingPathComponent("Desktop", isDirectory: true)
+        let supportURL = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? fileManager.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
+        let userDataURL = supportURL.appendingPathComponent("MoviePrint_v004", isDirectory: true)
+        try? fileManager.createDirectory(at: userDataURL, withIntermediateDirectories: true)
+        let paths = ["desktop": desktopURL.path, "userData": userDataURL.path]
+        let jsonData = try! JSONSerialization.data(withJSONObject: paths, options: [.sortedKeys])
+        let pathsJSON = String(data: jsonData, encoding: .utf8)!
+
+        return """
+        window.MoviePrintNativePaths = Object.freeze(\(pathsJSON));
+        (() => {
       const pending = new Map();
       const listeners = new Map();
       let nextRequestId = 0;
@@ -210,6 +223,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
       });
     })();
     """
+    }
 
     func userContentController(
         _ userContentController: WKUserContentController,
@@ -252,8 +266,6 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             ]
 
         case "app.dataDirectory":
-            // Keep the legacy Electron product name so the new host uses the
-            // same Application Support folder as the existing MoviePrint app.
             let supportDirectory = try FileManager.default.url(
                 for: .applicationSupportDirectory,
                 in: .userDomainMask,
