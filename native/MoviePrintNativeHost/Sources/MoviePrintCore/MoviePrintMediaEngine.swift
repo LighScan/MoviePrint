@@ -197,11 +197,13 @@ public actor MoviePrintMediaEngine {
     public func scanScenes(
         fileId: String,
         filePath: String,
+        sheetId: String,
         useRatio: Bool,
         threshold: Double,
         transform: MoviePrintTransform,
         detectionMethod: MoviePrintShotDetectionMethod,
-        progress: (@Sendable (Double) async -> Void)? = nil
+        progress: (@Sendable (Double) async -> Void)? = nil,
+        previewScenes: (@Sendable ([MoviePrintScene]) async -> Void)? = nil
     ) async throws -> MoviePrintSceneScanResult {
         // A scene scan may be the first native media operation after importing
         // a saved MoviePrint. Open the source if thumbnails have not opened it.
@@ -240,6 +242,12 @@ public actor MoviePrintMediaEngine {
         var records: [MoviePrintFrameScanRecord] = []
         records.reserveCapacity(session.metadata.frameCount)
         var frameNumber = 0
+        var lastSceneCut: Int?
+        var lastSceneColorArray = [128, 128, 128]
+        // The original worker prepends scenes and removes batches from the end.
+        // Keep the same reverse queue order because the React listener reverses
+        // each incoming batch before dispatching it to Redux.
+        var previewQueue: [MoviePrintScene] = []
 
         while let sampleBuffer = output.copyNextSampleBuffer() {
             if cancelledSceneScans.contains(fileId) {
@@ -275,6 +283,28 @@ public actor MoviePrintMediaEngine {
                         differenceValue: analysis.differenceValue,
                         meanColor: analysis.meanColorJSON
                     )
+                    lastSceneColorArray = analysis.colorArray
+                    if lastSceneCut == nil {
+                        lastSceneCut = frameNumber
+                    }
+                    if analysis.isCut,
+                       let sceneStart = lastSceneCut,
+                       frameNumber - sceneStart >= 15,
+                       let scene = try? MoviePrintScene(
+                        fileId: fileId,
+                        sheetId: sheetId,
+                        start: sceneStart,
+                        length: frameNumber - sceneStart,
+                        colorArray: analysis.colorArray
+                       ) {
+                        previewQueue.insert(scene, at: 0)
+                        lastSceneCut = frameNumber
+                        if previewQueue.count >= 10 {
+                            let batch = Array(previewQueue.suffix(10))
+                            previewQueue.removeLast(10)
+                            await previewScenes?(batch)
+                        }
+                    }
                 }
             }
 
@@ -303,6 +333,19 @@ public actor MoviePrintMediaEngine {
             throw MoviePrintMediaEngineError.frameUnavailable(
                 reader.error?.localizedDescription ?? "AVFoundation failed while scanning the video."
             )
+        }
+        if let sceneStart = lastSceneCut, frameNumber > sceneStart,
+           let finalScene = try? MoviePrintScene(
+            fileId: fileId,
+            sheetId: sheetId,
+            start: sceneStart,
+            length: frameNumber - sceneStart,
+            colorArray: lastSceneColorArray
+           ) {
+            previewQueue.insert(finalScene, at: 0)
+        }
+        if !previewQueue.isEmpty {
+            await previewScenes?(previewQueue.reversed())
         }
         return MoviePrintSceneScanResult(frameCount: frameNumber, records: records, cancelled: false)
     }
