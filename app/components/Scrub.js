@@ -17,8 +17,10 @@ import { getCropRect, transformMat } from '../utils/utilsForOpencv';
 import transparent from '../img/Thumb_TRANSPARENT.png';
 import { RotateFlags } from '../utils/openCVProperties';
 import { MENU_FOOTER_HEIGHT, MENU_HEADER_HEIGHT, SHEET_TYPE, TRANSFORMOBJECT_INIT } from '../utils/constants';
+import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
-const opencv = require('opencv4nodejs');
+const platformRuntime = resolveRendererRuntimeAdapter();
+const opencv = platformRuntime.kind === 'electron' ? require('opencv4nodejs') : undefined;
 
 class Scrub extends Component {
   constructor(props) {
@@ -38,6 +40,7 @@ class Scrub extends Component {
       timeLineScrubThumb: undefined,
     };
 
+    this.nativeFrameRequestId = 0;
     this.onScrubMouseMoveWithStop = this.onScrubMouseMoveWithStop.bind(this);
     this.onScrubCancel = this.onScrubCancel.bind(this);
     this.onScrubClickWithStop = this.onScrubClickWithStop.bind(this);
@@ -178,6 +181,49 @@ class Scrub extends Component {
     const { file, opencvVideo, scaleValueObject } = this.props;
     const { cropRect, thisTransformObject = TRANSFORMOBJECT_INIT } = this.state;
 
+    if (platformRuntime.kind === 'native') {
+      const requestId = (this.nativeFrameRequestId || 0) + 1;
+      this.nativeFrameRequestId = requestId;
+      const frameSize = Math.max(
+        1,
+        Math.ceil(
+          scaleValueObject.aspectRatioInv < 1
+            ? scaleValueObject.scrubMovieWidth
+            : scaleValueObject.scrubMovieHeight,
+        ),
+      );
+      platformRuntime
+        .readMediaFrame(file.id, currentFrame, {
+          useRatio: file.useRatio,
+          frameSize,
+          imageFormat: 'jpg',
+          jpegQuality: 90,
+          transformObject: thisTransformObject,
+        })
+        .then(frame => {
+          if (requestId !== this.nativeFrameRequestId || !frame || !frame.base64) {
+            return;
+          }
+          const image = new Image();
+          image.onload = () => {
+            if (requestId !== this.nativeFrameRequestId || !this.opencvVideoCanvasRef) {
+              return;
+            }
+            const canvas = this.opencvVideoCanvasRef;
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            const context = canvas.getContext('2d');
+            if (context) {
+              context.clearRect(0, 0, canvas.width, canvas.height);
+              context.drawImage(image, 0, 0);
+            }
+          };
+          image.onerror = error => log.error('Could not render the native scrub frame:', error);
+          image.src = `data:${frame.mimeType || 'image/jpeg'};base64,${frame.base64}`;
+        })
+        .catch(error => log.error('Native scrub frame request failed:', error));
+      return;
+    }
     setPosition(opencvVideo, currentFrame, file.useRatio);
     const mat = opencvVideo.read();
 
@@ -198,6 +244,10 @@ class Scrub extends Component {
       const ctx = this.opencvVideoCanvasRef.getContext('2d');
       ctx.putImageData(imgData, 0, 0);
     }
+  }
+
+  componentWillUnmount() {
+    this.nativeFrameRequestId += 1;
   }
 
   render() {
