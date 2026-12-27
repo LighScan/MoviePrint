@@ -455,6 +455,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                     "width": captured.width,
                     "height": captured.height,
                     "mimeType": captured.mimeType,
+                    "colorArray": captured.colorArray,
                     "base64": captured.data.base64EncodedString()
                 ])
             }
