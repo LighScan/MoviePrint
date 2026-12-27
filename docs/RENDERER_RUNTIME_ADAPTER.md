@@ -19,7 +19,7 @@ The Electron adapter uses Electron's asynchronous dialog API and maps its result
 
 ## First integrated UI operation
 
-The existing App.js Finder action now calls openInFinder(path, isFolder) through the shared adapter, and its “What’s new” link calls openExternal(url). This preserves the original distinction: opening an output folder versus selecting a movie file in Finder. Electron continues to use its original shell operations; the native host uses NSWorkspace for Finder and external URL operations. Errors are logged instead of silently ignored.
+The existing App.js Finder action now calls openInFinder(path, isFolder) through the shared adapter, its “What’s new” link calls openExternal(url), and the output-folder setting uses chooseExportDirectory(). This preserves the original distinction: opening an output folder versus selecting a movie file in Finder. Electron continues to use its original shell operations; the native host uses NSWorkspace for Finder and external URL operations. Choosing an output folder now uses asynchronous native/Electron dialogs; cancelling preserves the existing preference. Errors are logged instead of silently ignored.
 
 ## Explicitly not migrated yet
 
