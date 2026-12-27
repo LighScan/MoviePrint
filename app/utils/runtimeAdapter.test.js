@@ -112,6 +112,21 @@ describe('runtimeAdapter', () => {
     });
   });
 
+  it('calls the native fade detector with the original threshold and search length', async () => {
+    const bridge = {
+      request: jest.fn().mockResolvedValue({ fadeInPoint: 18, fadeOutPoint: 921 }),
+      subscribe: jest.fn(),
+    };
+    const runtime = createNativeRuntimeAdapter(bridge);
+    await expect(runtime.detectInOutPoints('file-1', true, { searchLength: 300, threshold: 20 })).resolves.toEqual({
+      fadeInPoint: 18,
+      fadeOutPoint: 921,
+    });
+    expect(bridge.request).toHaveBeenCalledWith('media.detectInOutPoints', {
+      fileId: 'file-1', useRatio: true, searchLength: 300, threshold: 20,
+    });
+  });
+
   it('opens native media sessions and returns decoded-frame descriptors', async () => {
     const bridge = {
       request: jest.fn().mockResolvedValue({
