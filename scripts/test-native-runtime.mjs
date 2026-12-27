@@ -379,3 +379,48 @@ test('runtime path helper keeps native and Electron data folders compatible', ()
   assert.equal(electronPaths.source, 'electron');
   assert.equal(electronPaths.desktop, native.desktop);
 });
+
+
+test('native scene scan preserves the selected shot-detection method and options', async () => {
+  const calls = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      calls.push({ method, parameters });
+      if (method === 'media.scanScenes') {
+        return { cancelled: false, frameCount: 900, savedFrameMetrics: 900 };
+      }
+      return { cancelled: true };
+    },
+    subscribe: () => () => {},
+  });
+
+  assert.deepEqual(await runtime.scanScenes(
+    'file-1',
+    '/Movies/Example.mov',
+    true,
+    6,
+    'sheet-1',
+    { rotationFlag: 3, cropTop: 4 },
+    'histogram',
+  ), {
+    cancelled: false,
+    frameCount: 900,
+    savedFrameMetrics: 900,
+  });
+  assert.deepEqual(await runtime.cancelSceneScan('file-1'), { cancelled: true });
+  assert.deepEqual(calls, [
+    {
+      method: 'media.scanScenes',
+      parameters: {
+        fileId: 'file-1',
+        filePath: '/Movies/Example.mov',
+        useRatio: true,
+        threshold: 6,
+        sheetId: 'sheet-1',
+        transformObject: { rotationFlag: 3, cropTop: 4 },
+        detectionMethod: 'histogram',
+      },
+    },
+    { method: 'media.cancelSceneScan', parameters: { fileId: 'file-1' } },
+  ]);
+});
