@@ -2,8 +2,12 @@ import React, { Component } from 'react';
 import { Button, Divider } from 'semantic-ui-react';
 import log from '../utils/logger';
 import styles from './ErrorBoundary.css';
+import imageDB from '../utils/db';
+import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
-const { ipcRenderer } = require('electron');
+const platformRuntime = resolveRendererRuntimeAdapter();
+const electron = platformRuntime.kind === 'electron' ? window.require('electron') : undefined;
+const ipcRenderer = electron ? electron.ipcRenderer : undefined;
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -24,11 +28,31 @@ class ErrorBoundary extends Component {
 
   onReloadClick() {
     log.info('reloadclick');
+    if (platformRuntime.kind === 'native') {
+      window.location.reload();
+      return;
+    }
     ipcRenderer.send('reload-application');
   }
 
   onResetClick() {
     log.info('resetclick');
+    if (platformRuntime.kind === 'native') {
+      Promise.all([
+        imageDB.delete(),
+        platformRuntime.deleteReduxState(),
+        platformRuntime.deleteFrameScanTables(),
+      ])
+        .then(() => {
+          window.localStorage.clear();
+          window.sessionStorage.clear();
+          window.location.reload();
+        })
+        .catch(error => {
+          log.error('Could not reset MoviePrint in the native runtime:', error);
+        });
+      return;
+    }
     ipcRenderer.send('reset-application');
   }
 
