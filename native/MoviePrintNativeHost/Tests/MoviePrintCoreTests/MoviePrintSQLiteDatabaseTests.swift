@@ -123,7 +123,7 @@ final class MoviePrintSQLiteDatabaseTests: XCTestCase {
         XCTAssertEqual(database.schemaVersion, 2)
         XCTAssertEqual(try database.getFrameScanByFileId("movie-one").first?.frameNumber, 1)
         XCTAssertEqual(try database.getFrameScanByFileId("movie-two").first?.frameNumber, 2)
-        XCTAssertFalse(try database.tableExistsForTesting("frameScanList"))
+        XCTAssertFalse(try database.containsTable(named: "frameScanList"))
     }
 
     func testRejectsUnsafeMovieIdentifiers() throws {
