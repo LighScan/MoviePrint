@@ -112,6 +112,31 @@ describe('runtimeAdapter', () => {
     });
   });
 
+  it('opens native media sessions and returns decoded-frame descriptors', async () => {
+    const bridge = {
+      request: jest.fn().mockResolvedValue({
+        requestedFrameNumber: 40,
+        frameNumber: 40,
+        width: 640,
+        height: 360,
+        base64: 'ZGF0YQ==',
+        mimeType: 'image/jpeg',
+      }),
+      subscribe: jest.fn(),
+    };
+    const runtime = createNativeRuntimeAdapter(bridge);
+    await runtime.openMediaSession('file-1', '/Movies/film.mp4');
+    await runtime.readMediaFrame('file-1', 40, { frameSize: 640, useRatio: false });
+    await runtime.closeMediaSession('file-1');
+    expect(bridge.request).toHaveBeenNthCalledWith(1, 'media.openSession', {
+      fileId: 'file-1', filePath: '/Movies/film.mp4',
+    });
+    expect(bridge.request).toHaveBeenNthCalledWith(2, 'media.readFrame', {
+      fileId: 'file-1', frameNumber: 40, frameSize: 640, useRatio: false,
+    });
+    expect(bridge.request).toHaveBeenNthCalledWith(3, 'media.closeSession', { fileId: 'file-1' });
+  });
+
   it('exposes native SQLite state, scan and face-query operations', async () => {
     const bridge = {
       request: jest.fn().mockResolvedValue([{ frameNumber: 12, differenceValue: 2.5 }]),
