@@ -39,6 +39,8 @@ export const nativePlatform = Object.freeze({
   dataDirectory: () => nativeRequest('app.dataDirectory'),
   chooseVideos: () => nativeRequest('files.chooseVideos'),
   chooseExportDirectory: () => nativeRequest('files.chooseExportDirectory'),
+  saveTextFile: (id, defaultPath, text) =>
+    nativeRequest('files.saveTextFile', { id, defaultPath, text }),
   startFileAccess: path => nativeRequest('files.startAccess', { path }),
   stopFileAccess: path => nativeRequest('files.stopAccess', { path }),
   revealInFinder: path => nativeRequest('files.revealInFinder', { path }),
