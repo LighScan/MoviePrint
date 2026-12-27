@@ -17,6 +17,35 @@ test('runtime selection prefers the Swift bridge when both environments are pres
   assert.equal(runtime.capabilities.legacyIPC, false);
 });
 
+test('native SQLite operations keep the database bridge method contract', async () => {
+  const calls = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      calls.push({ method, parameters });
+      return method === 'database.getFrameScanCount' ? 42 : { saved: true };
+    },
+    subscribe: () => () => {},
+  });
+
+  await runtime.saveReduxState('1', '2026-12-27', '{"settings":{}}');
+  await runtime.insertFrameScanArray('file-1', [{ frameNumber: 7, differenceValue: 3.2 }]);
+  await runtime.insertFaceScanArray('file-1', [{ frameNumber: 7, faceCount: 0 }]);
+  await runtime.getFrameScanByFileId('file-1');
+  await runtime.getFaceScanByFileId('file-1', [7]);
+  assert.equal(await runtime.getFrameScanCount('file-1'), 42);
+  await runtime.deleteFrameScanTables();
+
+  assert.deepEqual(calls, [
+    { method: 'database.saveReduxState', parameters: { stateId: '1', timeStamp: '2026-12-27', state: '{"settings":{}}' } },
+    { method: 'database.insertFrameScanArray', parameters: { fileId: 'file-1', records: [{ frameNumber: 7, differenceValue: 3.2 }] } },
+    { method: 'database.insertFaceScanArray', parameters: { fileId: 'file-1', records: [{ frameNumber: 7, faceCount: 0 }] } },
+    { method: 'database.getFrameScanByFileId', parameters: { fileId: 'file-1' } },
+    { method: 'database.getFaceScanByFileId', parameters: { fileId: 'file-1', frameNumbers: [7] } },
+    { method: 'database.getFrameScanCount', parameters: { fileId: 'file-1' } },
+    { method: 'database.deleteFrameScanTables', parameters: {} },
+  ]);
+});
+
 test('native application metadata follows the legacy app-info contract', async () => {
   const calls = [];
   const runtime = createNativeRuntimeAdapter({
