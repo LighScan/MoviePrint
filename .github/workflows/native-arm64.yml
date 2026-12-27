@@ -49,6 +49,7 @@ jobs:
             'app/actions/index.js',
             'app/store/localStorage.js',
             'app/utils/utilsForIndexedDB.js',
+            'app/utils/utilsForOpencv.js',
             'app/utils/runtimePaths.js',
             'app/utils/runtimeAdapter.js',
             'app/utils/nativeBridge.js',
