@@ -73,6 +73,8 @@ export const createNativeRuntimeAdapter = bridge => {
     chooseExportDirectory: () => bridge.request('files.chooseExportDirectory'),
     saveTextFile: (id, defaultPath, text) =>
       bridge.request('files.saveTextFile', { id, defaultPath, text }),
+    writeBase64File: (id, path, base64, overwrite = false) =>
+      bridge.request('files.writeBase64File', { id, path, base64, overwrite }),
     startFileAccess: path => bridge.request('files.startAccess', { path }),
     stopFileAccess: path => bridge.request('files.stopAccess', { path }),
     revealInFinder: path => bridge.request('files.revealInFinder', { path }),
@@ -167,6 +169,7 @@ export const createElectronRuntimeAdapter = electron => {
       const paths = result && Array.isArray(result.filePaths) ? result.filePaths : [];
       return paths.length > 0 ? { path: paths[0] } : null;
     },
+    writeBase64File: () => unsupported('Electron', 'files.writeBase64File'),
     saveTextFile: async (id, defaultPath, text) => {
       const result = await dialog.showSaveDialog({
         defaultPath,
@@ -239,6 +242,7 @@ export const createUnavailableRuntimeAdapter = () =>
     getFileInfo: () => unsupported('browser', 'files.getFileInfo'),
     chooseExportDirectory: () => unsupported('browser', 'files.chooseExportDirectory'),
     saveTextFile: () => unsupported('browser', 'files.saveTextFile'),
+    writeBase64File: () => unsupported('browser', 'files.writeBase64File'),
     startFileAccess: () => unsupported('browser', 'files.startAccess'),
     stopFileAccess: () => unsupported('browser', 'files.stopAccess'),
     revealInFinder: () => unsupported('browser', 'files.revealInFinder'),
