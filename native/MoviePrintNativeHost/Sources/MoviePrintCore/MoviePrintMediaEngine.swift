@@ -47,6 +47,7 @@ public struct MoviePrintCapturedFrame: Sendable {
     public let height: Int
     public let data: Data
     public let mimeType: String
+    public let colorArray: [Int]
 }
 
 public enum MoviePrintMediaEngineError: Error, Equatable, LocalizedError {
@@ -348,6 +349,7 @@ public actor MoviePrintMediaEngine {
             format: request.imageFormat,
             quality: request.jpegQuality
         )
+        let colorArray = averageHSVColorArray(processedCGImage)
         let actualFrame = Int((actualTime.seconds * session.metadata.fps).rounded())
 
         return MoviePrintCapturedFrame(
@@ -356,7 +358,8 @@ public actor MoviePrintMediaEngine {
             width: processedCGImage.width,
             height: processedCGImage.height,
             data: encoded,
-            mimeType: request.imageFormat == .jpg ? "image/jpeg" : "image/png"
+            mimeType: request.imageFormat == .jpg ? "image/jpeg" : "image/png",
+            colorArray: colorArray
         )
     }
 
@@ -454,6 +457,109 @@ public actor MoviePrintMediaEngine {
         }
 
         return imageContext.createCGImage(image, from: image.extent.integral)
+    }
+
+    /// Reproduces MoviePrint's legacy mean-HSV thumbnail colour:
+    /// resize the transformed output to a 240px maximum, average H/S/V, then
+    /// apply the same HSV-to-RGB conversion used by the original worker.
+    private func averageHSVColorArray(_ image: CGImage) -> [Int] {
+        let factor = min(1.0, 240.0 / Double(max(image.width, image.height)))
+        let width = max(1, Int((Double(image.width) * factor).rounded()))
+        let height = max(1, Int((Double(image.height) * factor).rounded()))
+        let scaledImage = CIImage(cgImage: image).transformed(
+            by: CGAffineTransform(
+                scaleX: CGFloat(width) / CGFloat(image.width),
+                y: CGFloat(height) / CGFloat(image.height)
+            )
+        )
+        guard let resized = imageContext.createCGImage(
+            scaledImage,
+            from: CGRect(x: 0, y: 0, width: width, height: height)
+        ) else {
+            return [0, 0, 0]
+        }
+
+        let rowBytes = width * 4
+        var pixels = [UInt8](repeating: 0, count: rowBytes * height)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        pixels.withUnsafeMutableBytes { buffer in
+            guard let baseAddress = buffer.baseAddress else { return }
+            imageContext.render(
+                CIImage(cgImage: resized),
+                toBitmap: baseAddress,
+                rowBytes: rowBytes,
+                bounds: CGRect(x: 0, y: 0, width: width, height: height),
+                format: .BGRA8,
+                colorSpace: colorSpace
+            )
+        }
+
+        var hueTotal = 0.0
+        var saturationTotal = 0.0
+        var valueTotal = 0.0
+        let pixelCount = width * height
+        for offset in stride(from: 0, to: pixels.count, by: 4) {
+            let blue = Double(pixels[offset]) / 255.0
+            let green = Double(pixels[offset + 1]) / 255.0
+            let red = Double(pixels[offset + 2]) / 255.0
+            let maximum = max(red, green, blue)
+            let minimum = min(red, green, blue)
+            let delta = maximum - minimum
+
+            var hueDegrees = 0.0
+            if delta > 0 {
+                if maximum == red {
+                    hueDegrees = 60.0 * ((green - blue) / delta).truncatingRemainder(dividingBy: 6.0)
+                } else if maximum == green {
+                    hueDegrees = 60.0 * (((blue - red) / delta) + 2.0)
+                } else {
+                    hueDegrees = 60.0 * (((red - green) / delta) + 4.0)
+                }
+                if hueDegrees < 0 {
+                    hueDegrees += 360.0
+                }
+            }
+
+            hueTotal += hueDegrees / 2.0
+            saturationTotal += (maximum == 0 ? 0 : delta / maximum * 255.0)
+            valueTotal += maximum * 255.0
+        }
+
+        let count = Double(max(1, pixelCount))
+        let hue = hueTotal / count
+        let saturation = saturationTotal / count
+        let value = valueTotal / count
+        let sector = floor((hue / 180.0) * 6.0)
+        let fraction = (hue / 180.0) * 6.0 - sector
+        let p = (value / 255.0) * (1.0 - saturation / 255.0)
+        let q = (value / 255.0) * (1.0 - fraction * (saturation / 255.0))
+        let t = (value / 255.0) * (1.0 - (1.0 - fraction) * (saturation / 255.0))
+
+        var red = 0.0
+        var green = 0.0
+        var blue = 0.0
+        switch Int(sector).quotientAndRemainder(dividingBy: 6).remainder {
+        case 0:
+            red = value / 255.0; green = t; blue = p
+        case 1:
+            red = q; green = value / 255.0; blue = p
+        case 2:
+            red = p; green = value / 255.0; blue = t
+        case 3:
+            red = p; green = q; blue = value / 255.0
+        case 4:
+            red = t; green = p; blue = value / 255.0
+        case 5:
+            red = value / 255.0; green = p; blue = q
+        default:
+            break
+        }
+
+        return [
+            Int((red * 255.0).rounded()),
+            Int((green * 255.0).rounded()),
+            Int((blue * 255.0).rounded())
+        ]
     }
 
     private func encode(
