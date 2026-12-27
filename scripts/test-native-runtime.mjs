@@ -16,6 +16,33 @@ test('runtime selection prefers the Swift bridge when both environments are pres
   assert.equal(runtime.capabilities.legacyIPC, false);
 });
 
+test('native application metadata follows the legacy app-info contract', async () => {
+  const calls = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async method => {
+      calls.push(method);
+      return {
+        name: 'MoviePrint_v004',
+        version: '0.3.0',
+        platform: 'darwin',
+        architecture: 'arm64',
+        systemVersion: 'macOS 15.0',
+        bridgeVersion: 1,
+      };
+    },
+    subscribe: () => () => {},
+  });
+  assert.deepEqual(await runtime.appInfo(), {
+    name: 'MoviePrint_v004',
+    version: '0.3.0',
+    platform: 'darwin',
+    architecture: 'arm64',
+    systemVersion: 'macOS 15.0',
+    bridgeVersion: 1,
+  });
+  assert.deepEqual(calls, ['app.info']);
+});
+
 test('native Finder requests preserve folder versus file semantics', async () => {
   const requests = [];
   const bridge = {
