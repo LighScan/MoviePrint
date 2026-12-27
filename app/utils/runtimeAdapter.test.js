@@ -55,7 +55,11 @@ describe('runtimeAdapter', () => {
           getPath: () => '/Users/test/Library/Application Support/MoviePrint_v004',
         },
         dialog,
-        shell: { openExternal: jest.fn(), showItemInFolder: jest.fn() },
+        shell: {
+          openExternal: jest.fn(),
+          openItem: jest.fn().mockReturnValue(true),
+          showItemInFolder: jest.fn(),
+        },
       },
       ipcRenderer,
     };
@@ -65,6 +69,10 @@ describe('runtimeAdapter', () => {
       { name: 'Two.mp4', path: '/Movies/Two.mp4' },
     ]);
     await expect(runtime.chooseExportDirectory()).resolves.toEqual({ path: '/Exports' });
+    await expect(runtime.openInFinder('/Exports', true)).resolves.toBe(true);
+    expect(electron.remote.shell.openItem).toHaveBeenCalledWith('/Exports');
+    await expect(runtime.openInFinder('/Movies/One.mov', false)).resolves.toBeUndefined();
+    expect(electron.remote.shell.showItemInFolder).toHaveBeenCalledWith('/Movies/One.mov');
   });
 
   it('preserves Electron event arguments and provides an unsubscribe function', () => {
