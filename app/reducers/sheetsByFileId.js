@@ -1,4 +1,4 @@
-import log from 'electron-log';
+import log from '../utils/logger';
 import { deleteProperty } from './../utils/utils';
 import {} from '../utils/constants';
 
