@@ -40,7 +40,10 @@ describe('runtimeAdapter', () => {
   it('adapts Electron dialogs to the native bridge result shape', async () => {
     const dialog = {
       showOpenDialog: jest.fn()
-        .mockResolvedValueOnce({ canceled: false, filePaths: ['/Movies/One.mov', '/Movies/Two.mp4'] })
+        .mockResolvedValueOnce({
+          canceled: false,
+          filePaths: ['/Movies/One.mov', '/Movies/Two.mp4'],
+        })
         .mockResolvedValueOnce({ canceled: false, filePaths: ['/Exports'] }),
     };
     const ipcRenderer = { on: jest.fn(), removeListener: jest.fn(), send: jest.fn() };
