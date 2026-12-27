@@ -334,11 +334,13 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         }
     }
 
-    private func chooseVideos() -> [[String: String]] {
+    private func chooseVideos() -> [[String: Any]] {
         let panel = NSOpenPanel()
         panel.title = "Choose Movies"
         panel.message = "Select one or more video files to add to MoviePrint."
-        panel.allowedContentTypes = [.movie]
+        let additionalTypes = ["divx", "mkv", "ogg", "vob"]
+            .compactMap { UTType(filenameExtension: $0) }
+        panel.allowedContentTypes = [.movie, .video] + additionalTypes
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
@@ -350,10 +352,21 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             if didStartAccess {
                 securityScopedURLs.append(url)
             }
+
+            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+            let fileSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+            let modifiedDate = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+            let fileExtension = url.pathExtension.lowercased()
+            let mimeType = UTType(filenameExtension: fileExtension)?.preferredMIMEType
+                ?? "video/\(fileExtension.isEmpty ? "unknown" : fileExtension)"
+
             return [
                 "name": url.lastPathComponent,
                 "path": url.path,
-                "url": url.absoluteString
+                "url": url.absoluteString,
+                "type": mimeType,
+                "size": fileSize,
+                "lastModified": Int64(modifiedDate * 1000)
             ]
         }
     }
