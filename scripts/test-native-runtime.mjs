@@ -102,6 +102,50 @@ test('Electron export-folder selection normalizes selection and cancellation', a
   assert.deepEqual(await runtime.chooseExportDirectory(), { path: '/Users/test/Exports' });
   assert.equal(await runtime.chooseExportDirectory(), null);
 });
+test('Electron text export uses the existing file writer and treats cancellation as no-op', async () => {
+  const sends = [];
+  const dialogResults = [
+    { canceled: false, filePath: '/Exports/MoviePrint.edl' },
+    { canceled: true },
+  ];
+  const runtime = createElectronRuntimeAdapter({
+    remote: {
+      app: {},
+      dialog: { showSaveDialog: async () => dialogResults.shift() },
+      shell: {},
+    },
+    ipcRenderer: { on() {}, send: (...args) => sends.push(args) },
+  });
+  const contents = 'TITLE: Film';
+  assert.deepEqual(
+    await runtime.saveTextFile('sheet-1', '/Exports/MoviePrint.edl', contents),
+    { saved: true, path: '/Exports/MoviePrint.edl', completionHandledByLegacyIPC: true },
+  );
+  assert.deepEqual(sends, [[
+    'send-save-json-to-file', 'sheet-1', '/Exports/MoviePrint.edl', contents,
+  ]]);
+  assert.equal(await runtime.saveTextFile('sheet-1', '/Exports/MoviePrint.edl', contents), null);
+});
+
+test('native text export forwards contents and path to the Swift service', async () => {
+  const requests = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: (method, parameters) => {
+      requests.push({ method, parameters });
+      return Promise.resolve({ saved: true, path: '/Exports/MoviePrint.json' });
+    },
+    subscribe: () => () => {},
+  });
+  const contents = '{"movie":"Film"}';
+  assert.deepEqual(
+    await runtime.saveTextFile('sheet-7', '/Exports/MoviePrint.json', contents),
+    { saved: true, path: '/Exports/MoviePrint.json' },
+  );
+  assert.deepEqual(requests, [{
+    method: 'files.saveTextFile',
+    parameters: { id: 'sheet-7', defaultPath: '/Exports/MoviePrint.json', text: contents },
+  }]);
+});
 test('Electron event subscriptions preserve arguments and detach cleanly', () => {
   const listeners = new Map();
   const ipcRenderer = {
