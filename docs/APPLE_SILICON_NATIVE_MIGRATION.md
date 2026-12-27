@@ -1,6 +1,6 @@
 # Apple Silicon / native macOS migration
 
-**Status:** Architecture decision recorded; implementation not yet migrated  
+**Status:** Native host and bridge scaffolded; selected React actions and native MoviePrint file reading migrated; full renderer/media migration remains in progress  
 **Date:** 2026-12-27  
 **Target branch:** `macos-native-arm64`
 
@@ -91,12 +91,13 @@ The following are release blockers if absent or materially changed:
 - Load a packaged copy of the current React renderer and local assets.
 - Match the existing window size, background, menu, keyboard shortcuts, drag/drop, dialogs and file access.
 - Add a versioned JavaScript-to-Swift bridge and a mock bridge for browser-based UI tests.
+- Integrate the shared runtime adapter into selected React operations while preserving the original components and CSS.
 - Do not restyle/rewrite React components in this stage.
 
 ### Stage 2 — Replace Electron services
 
-- Move file selection, file permissions/security-scoped access, save panels, application paths, shell/open actions, logging, lifecycle and menus to Swift.
-- Replace Electron IPC with bridge commands/events while retaining current application-level message semantics during transition.
+- Move file selection, file permissions/security-scoped access, save panels, application paths, shell/open actions, logging, lifecycle and menus to Swift. Initial native bridges now cover movie selection, MoviePrint PNG/JSON file reading, source-file metadata, export directory and text export.
+- Replace Electron IPC with bridge commands/events while retaining current application-level message semantics during transition. The existing MoviePrint import parser now accepts native PNG tEXt metadata and JSON text, but still depends on the legacy OpenCV worker for the post-import media metadata request.
 - Replace hidden Electron BrowserWindows with controlled native services/work queues; preserve progress, cancellation and ordering.
 - Keep the existing React state and view behaviour until parity is established.
 
