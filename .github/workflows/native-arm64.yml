@@ -19,7 +19,7 @@ permissions:
 jobs:
   renderer-browser:
     name: Build browser renderer for WKWebView
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Check out source
@@ -53,9 +53,9 @@ jobs:
           test ! -e app/dist/worker_opencv.prod.js
           test ! -e app/dist/worker_database.prod.js
 
-  swift-host:
-    name: Build Swift host (arm64)
-    runs-on: macos-26
+  renderer-tests:
+    name: Validate renderer syntax and runtime contracts
+    runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -107,10 +107,17 @@ jobs:
               sourceType: 'module',
               plugins: ['jsx', 'classProperties', 'objectRestSpread', 'optionalChaining'],
             });
-            process.stdout.write(`JSX syntax OK: ${file}\\n`);
+            console.log('JSX syntax OK: ' + file);
           }
           NODE
           node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs
+
+  swift-host:
+    name: Build Swift host (arm64)
+    runs-on: macos-26
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
 
       - name: Verify the runner is Apple Silicon
         run: |

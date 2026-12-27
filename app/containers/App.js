@@ -1887,12 +1887,17 @@ class App extends Component {
       });
 
       const posterObjectUrl = window.URL.createObjectURL(blob);
+      const previousPosterObjectUrl = this.state.objectUrlObjects[posterFrameId];
       this.setState(state => ({
         objectUrlObjects: {
           ...state.objectUrlObjects,
           [posterFrameId]: posterObjectUrl,
         },
-      }));
+      }), () => {
+        if (previousPosterObjectUrl && previousPosterObjectUrl !== posterObjectUrl) {
+          window.URL.revokeObjectURL(previousPosterObjectUrl);
+        }
+      });
 
       // Commit the new source metadata only after the video and poster were decoded.
       dispatch(
