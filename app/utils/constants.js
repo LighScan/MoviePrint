@@ -6,7 +6,7 @@ import { resolveRuntimePaths } from './runtimePaths';
 const nativePaths = typeof window !== 'undefined' ? window.MoviePrintNativePaths : undefined;
 const legacyGetPath = nativePaths
   ? undefined
-  : name => require('electron').remote.app.getPath(name);
+  : name => window.require('electron').remote.app.getPath(name);
 export const APP_PATHS = resolveRuntimePaths({ nativePaths, getPath: legacyGetPath });
 export const DEFAULT_OUTPUT_PATH = APP_PATHS.desktop;
 
