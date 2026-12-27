@@ -35,6 +35,8 @@ bash scripts/package-native-macos.sh
 
 The generated app bundle is unsigned/ad-hoc signed for local development. It is not ready for distribution, notarization or daily use yet.
 
+The required decoder, thumbnail, shot-detection, fade-detection and face-analysis behaviour is mapped in [docs/NATIVE_MEDIA_ENGINE_CONTRACT.md](../../docs/NATIVE_MEDIA_ENGINE_CONTRACT.md). The contract was derived from the current worker and UI call sites; it does not imply that the media engine itself has been ported.
+
 ## Next implementation stages
 
 1. Capture screenshot and interaction baselines for the current interface.
