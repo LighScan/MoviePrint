@@ -164,6 +164,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     static let bootstrapScript = """
     (() => {
       const pending = new Map();
+      const listeners = new Map();
       let nextRequestId = 0;
 
       window.__moviePrintNativeReceive = (message) => {
@@ -174,6 +175,17 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         else request.reject(new Error(message.error || 'Native request failed'));
       };
 
+      window.__moviePrintNativeEmit = (message) => {
+        const eventListeners = listeners.get(message.event);
+        if (!eventListeners || eventListeners.size === 0) return;
+        const args = Array.isArray(message.arguments) ? message.arguments : [];
+        const event = Object.freeze({ type: "movieprint-native-event", name: message.event });
+        Array.from(eventListeners).forEach((listener) => {
+          try { listener(event, ...args); }
+          catch (error) { console.error('MoviePrint native event listener failed:', error); }
+        });
+      };
+
       window.MoviePrintNative = Object.freeze({
         request(method, params = {}) {
           return new Promise((resolve, reject) => {
@@ -181,6 +193,18 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             pending.set(id, { resolve, reject });
             window.webkit.messageHandlers.moviePrint.postMessage({ id, method, params });
           });
+        },
+        subscribe(eventName, listener) {
+          if (typeof eventName !== 'string' || typeof listener !== 'function') {
+            throw new TypeError('A native event name and listener function are required.');
+          }
+          if (!listeners.has(eventName)) listeners.set(eventName, new Set());
+          const eventListeners = listeners.get(eventName);
+          eventListeners.add(listener);
+          return () => {
+            eventListeners.delete(listener);
+            if (eventListeners.size === 0) listeners.delete(eventName);
+          };
         }
       });
     })();
@@ -360,6 +384,24 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         }
 
         webView.evaluateJavaScript("window.__moviePrintNativeReceive(\(json));")
+    }
+
+    // Native services can publish ordered progress/results to the React renderer
+    // without recreating Electron's hidden worker windows.
+    func emit(event: String, arguments: [Any] = []) {
+        guard let webView,
+              let data = try? JSONSerialization.data(
+                withJSONObject: [
+                    "event": event,
+                    "arguments": arguments
+                ],
+                options: [.fragmentsAllowed, .sortedKeys]
+              ),
+              let json = String(data: data, encoding: .utf8) else {
+            return
+        }
+
+        webView.evaluateJavaScript("window.__moviePrintNativeEmit(\(json));")
     }
 
     deinit {
