@@ -31,7 +31,7 @@ final class PNGTextChunkReaderTests: XCTestCase {
 
     func testRejectsAChunkWhoseLengthExceedsTheFile() {
         let signature: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
-        let truncatedChunk: [UInt8] = [0, 0, 0, 12, 116, 69, 88, 116, 1, 2, 3]
+        let truncatedChunk: [UInt8] = [0, 0, 0, 12, 116, 69, 88, 116, 1, 2, 3, 4]
         XCTAssertThrowsError(
             try PNGTextChunkReader.readTextChunks(from: Data(signature + truncatedChunk))
         ) { error in
