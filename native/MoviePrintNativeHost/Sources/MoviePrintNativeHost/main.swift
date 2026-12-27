@@ -1,0 +1,366 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+import WebKit
+
+private let moviePrintBackground = NSColor(
+    calibratedRed: 30.0 / 255.0,
+    green: 30.0 / 255.0,
+    blue: 30.0 / 255.0,
+    alpha: 1.0
+)
+
+@main
+struct MoviePrintNativeHostApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    var body: some Scene {
+        WindowGroup("MoviePrint") {
+            MoviePrintWindow()
+                .frame(minWidth: 960, minHeight: 640)
+                .background(Color(nsColor: moviePrintBackground))
+        }
+        .defaultSize(width: 1366, height: 768)
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About MoviePrint") {
+                    NSApp.orderFrontStandardAboutPanel()
+                }
+            }
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+}
+
+struct MoviePrintWindow: View {
+    var body: some View {
+        MoviePrintWebView()
+            .background(Color(nsColor: moviePrintBackground))
+    }
+}
+
+struct MoviePrintWebView: NSViewRepresentable {
+    func makeNSView(context: Context) -> WKWebView {
+        let contentController = WKUserContentController()
+        let bridge = MoviePrintBridge()
+        contentController.add(bridge, name: "moviePrint")
+        contentController.addUserScript(
+            WKUserScript(
+                source: MoviePrintBridge.bootstrapScript,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+        )
+
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController = contentController
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.navigationDelegate = context.coordinator
+        webView.underPageBackgroundColor = moviePrintBackground
+        webView.setValue(false, forKey: "drawsBackground")
+        bridge.webView = webView
+
+        if let uiDirectory = MoviePrintWebView.uiDirectoryURL(),
+           let indexURL = MoviePrintWebView.indexURL(in: uiDirectory) {
+            webView.loadFileURL(indexURL, allowingReadAccessTo: uiDirectory)
+        } else {
+            webView.loadHTMLString(MoviePrintWebView.missingUIHTML, baseURL: nil)
+        }
+
+        return webView
+    }
+
+    func updateNSView(_ webView: WKWebView, context: Context) {}
+
+    func makeCoordinator() -> NavigationCoordinator {
+        NavigationCoordinator()
+    }
+
+    private static func uiDirectoryURL() -> URL? {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let flagIndex = arguments.firstIndex(of: "--ui-dir"),
+           arguments.indices.contains(flagIndex + 1) {
+            return URL(fileURLWithPath: arguments[flagIndex + 1], isDirectory: true)
+        }
+
+        return Bundle.module.resourceURL?.appendingPathComponent("MoviePrintUI", isDirectory: true)
+    }
+
+    private static func indexURL(in directory: URL) -> URL? {
+        let url = directory.appendingPathComponent("index.html")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    private static let missingUIHTML = """
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>MoviePrint</title>
+      <style>
+        :root { color-scheme: dark; font: -apple-system-body; }
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+               background: #1e1e1e; color: #f2f2f2; }
+        main { max-width: 640px; padding: 32px; line-height: 1.55; }
+        h1 { font-size: 24px; font-weight: 600; }
+        p { color: #c5c5c5; }
+        code { color: #ff9365; }
+      </style>
+    </head>
+    <body>
+      <main>
+        <h1>MoviePrint native host</h1>
+        <p>The Swift/WebKit host is running, but the migrated MoviePrint UI has not
+        been packaged yet. The original Electron application remains unchanged.</p>
+        <p>Build the React renderer and provide its packaged UI directory with
+        <code>--ui-dir</code> when running the host.</p>
+      </main>
+    </body>
+    </html>
+    """
+}
+
+final class NavigationCoordinator: NSObject, WKNavigationDelegate {
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        guard navigationAction.targetFrame?.isMainFrame == true,
+              let url = navigationAction.request.url else {
+            decisionHandler(.allow)
+            return
+        }
+
+        if url.isFileURL || url.scheme == "about" {
+            decisionHandler(.allow)
+            return
+        }
+
+        if url.scheme == "https" || url.scheme == "http" {
+            NSWorkspace.shared.open(url)
+        }
+        decisionHandler(.cancel)
+    }
+}
+
+@MainActor
+final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
+    weak var webView: WKWebView?
+    private var securityScopedURLs: [URL] = []
+
+    static let bootstrapScript = """
+    (() => {
+      const pending = new Map();
+      let nextRequestId = 0;
+
+      window.__moviePrintNativeReceive = (message) => {
+        const request = pending.get(message.id);
+        if (!request) return;
+        pending.delete(message.id);
+        if (message.ok) request.resolve(message.value);
+        else request.reject(new Error(message.error || 'Native request failed'));
+      };
+
+      window.MoviePrintNative = Object.freeze({
+        request(method, params = {}) {
+          return new Promise((resolve, reject) => {
+            const id = String(++nextRequestId);
+            pending.set(id, { resolve, reject });
+            window.webkit.messageHandlers.moviePrint.postMessage({ id, method, params });
+          });
+        }
+      });
+    })();
+    """
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) {
+        guard message.name == "moviePrint",
+              let body = message.body as? [String: Any],
+              let requestID = body["id"] as? String,
+              let method = body["method"] as? String else {
+            return
+        }
+
+        let parameters = body["params"] as? [String: Any] ?? [:]
+
+        Task { @MainActor in
+            do {
+                let value = try self.handle(method: method, parameters: parameters)
+                self.reply(id: requestID, succeeded: true, value: value)
+            } catch {
+                self.reply(id: requestID, succeeded: false, error: error.localizedDescription)
+            }
+        }
+    }
+
+    private func handle(method: String, parameters: [String: Any]) throws -> Any {
+        switch method {
+        case "app.info":
+            #if arch(arm64)
+            let architecture = "arm64"
+            #else
+            let architecture = "unsupported"
+            #endif
+            return [
+                "name": "MoviePrint",
+                "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0",
+                "platform": "macOS",
+                "architecture": architecture,
+                "bridgeVersion": 1
+            ]
+
+        case "files.chooseVideos":
+            return chooseVideos()
+
+        case "files.chooseExportDirectory":
+            return chooseExportDirectory()
+
+        case "files.startAccess":
+            guard let path = parameters["path"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file path is required.")
+            }
+            let url = URL(fileURLWithPath: path)
+            let didStartAccess = url.startAccessingSecurityScopedResource()
+            if didStartAccess {
+                securityScopedURLs.append(url)
+            }
+            return ["path": path, "accessGranted": didStartAccess || !isAppSandboxed]
+
+        case "files.stopAccess":
+            guard let path = parameters["path"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file path is required.")
+            }
+            stopAccess(to: URL(fileURLWithPath: path))
+            return ["stopped": true]
+
+        case "files.revealInFinder":
+            guard let path = parameters["path"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file path is required.")
+            }
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+            return ["opened": true]
+
+        case "app.openExternal":
+            guard let value = parameters["url"] as? String,
+                  let url = URL(string: value),
+                  url.scheme == "https" || url.scheme == "http" else {
+                throw MoviePrintBridgeError.invalidParameters("Only HTTP and HTTPS URLs can be opened.")
+            }
+            NSWorkspace.shared.open(url)
+            return ["opened": true]
+
+        case "app.log":
+            let level = parameters["level"] as? String ?? "info"
+            let message = parameters["message"] as? String ?? ""
+            NSLog("[MoviePrint][%@] %@", level, message)
+            return ["logged": true]
+
+        default:
+            throw MoviePrintBridgeError.notImplemented(method)
+        }
+    }
+
+    private func chooseVideos() -> [[String: String]] {
+        let panel = NSOpenPanel()
+        panel.title = "Choose Movies"
+        panel.message = "Select one or more video files to add to MoviePrint."
+        panel.allowedContentTypes = [.movie]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+
+        guard panel.runModal() == .OK else { return [] }
+
+        return panel.urls.map { url in
+            let didStartAccess = url.startAccessingSecurityScopedResource()
+            if didStartAccess {
+                securityScopedURLs.append(url)
+            }
+            return [
+                "name": url.lastPathComponent,
+                "path": url.path,
+                "url": url.absoluteString
+            ]
+        }
+    }
+
+    private func chooseExportDirectory() -> [String: String]? {
+        let panel = NSOpenPanel()
+        panel.title = "Choose Export Folder"
+        panel.message = "Choose where MoviePrint should save exported images."
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+
+        let didStartAccess = url.startAccessingSecurityScopedResource()
+        if didStartAccess {
+            securityScopedURLs.append(url)
+        }
+        return ["path": url.path, "url": url.absoluteString]
+    }
+
+    private var isAppSandboxed: Bool {
+        ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
+    }
+
+    private func stopAccess(to url: URL) {
+        if let index = securityScopedURLs.firstIndex(of: url) {
+            securityScopedURLs.remove(at: index).stopAccessingSecurityScopedResource()
+        }
+    }
+
+    private func reply(id: String, succeeded: Bool, value: Any? = nil, error: String? = nil) {
+        guard let webView,
+              let data = try? JSONSerialization.data(
+                withJSONObject: [
+                    "id": id,
+                    "ok": succeeded,
+                    "value": value ?? NSNull(),
+                    "error": error ?? NSNull()
+                ],
+                options: [.fragmentsAllowed, .sortedKeys]
+              ),
+              let json = String(data: data, encoding: .utf8) else {
+            return
+        }
+
+        webView.evaluateJavaScript("window.__moviePrintNativeReceive(\(json));")
+    }
+
+    deinit {
+        securityScopedURLs.forEach { $0.stopAccessingSecurityScopedResource() }
+    }
+}
+
+enum MoviePrintBridgeError: LocalizedError {
+    case invalidParameters(String)
+    case notImplemented(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidParameters(let message):
+            return message
+        case .notImplemented(let method):
+            return "The native bridge method '\(method)' has not been migrated yet."
+        }
+    }
+}
