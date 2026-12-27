@@ -25,7 +25,7 @@ fi
 echo "Building the existing React renderer assets..."
 cd "$ROOT_DIR"
 yarn includeInDist
-yarn build-renderer
+yarn build-renderer-native
 
 if [[ ! -f "$ROOT_DIR/app/dist/renderer.prod.js" ]]; then
   echo "The React renderer bundle was not generated." >&2
