@@ -26,6 +26,7 @@ import { Zoom, ToastContainer, toast } from 'react-toastify';
 import axios from 'axios';
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 import imageDB from '../utils/db';
+import { recaptureNativeFrames } from '../utils/nativeThumbnailPipeline';
 
 import '../app.global.css';
 import FileList from './FileList';
@@ -1581,13 +1582,49 @@ class App extends Component {
   }
 
   recaptureAllFrames() {
-    const { files, settings, sheetsByFileId } = this.props;
+    const { files, settings, sheetsByFileId, currentFileId } = this.props;
 
-    // clear objectUrlObjects
-    this.setState({
-      objectUrlObjects: {},
-    });
+    if (platformRuntime.kind === 'native') {
+      const toastId = uuidV4();
+      this.showMessage('Updating frame cache', false, 'info', toastId);
+      recaptureNativeFrames({
+        files,
+        sheetsByFileId,
+        frameSize: settings.defaultCachedFramesSize,
+        platformRuntime,
+        imageDB,
+        activeFileId: currentFileId,
+        defaultTransformObject: TRANSFORMOBJECT_INIT,
+        onProgress: ({ processedFileCount, totalFiles }) => {
+          this.updateMessage(`Updating frame cache (${processedFileCount}/${totalFiles})`, false, 'info', toastId);
+        },
+      })
+        .then(result => {
+          this.setState(state => {
+            const objectUrlObjects = { ...state.objectUrlObjects };
+            Object.entries(result.objectUrlsByFrameId).forEach(([frameId, objectUrl]) => {
+              if (objectUrlObjects[frameId]) {
+                window.URL.revokeObjectURL(objectUrlObjects[frameId]);
+              }
+              objectUrlObjects[frameId] = objectUrl;
+            });
+            return { objectUrlObjects };
+          });
+          const summary = result.failedFiles.length > 0
+            ? `Updated ${result.capturedCount} frame(s); ${result.failedFiles.length} movie(s) could not be refreshed.`
+            : `Finished updating frame cache (${result.capturedCount} frame(s)).`;
+          this.updateMessage(summary, 5000, result.failedFiles.length > 0 ? 'error' : 'success', toastId);
+          result.failedFiles.forEach(item => log.error(`Could not recapture ${item.fileName}: ${item.message}`));
+        })
+        .catch(error => {
+          log.error('Could not recapture the native MoviePrint frame cache:', error);
+          this.updateMessage(error.message || 'Could not update frame cache.', 5000, 'error', toastId);
+        });
+      return;
+    }
 
+    // Keep the original Electron worker behaviour unchanged.
+    this.setState({ objectUrlObjects: {} });
     ipcRenderer.send(
       'message-from-mainWindow-to-opencvWorkerWindow',
       'recapture-frames',
