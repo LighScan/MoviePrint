@@ -36,6 +36,20 @@ export const subscribeNativeEvent = (eventName, listener) => {
 
 export const nativePlatform = Object.freeze({
   appInfo: () => nativeRequest('app.info'),
+  saveReduxState: (stateId, timeStamp, state) =>
+    nativeRequest('database.saveReduxState', { stateId, timeStamp, state }),
+  deleteReduxState: () => nativeRequest('database.deleteReduxState'),
+  deleteFrameScanTables: fileId => nativeRequest('database.deleteFrameScanTables', { fileId }),
+  insertFrameScanArray: (fileId, records) =>
+    nativeRequest('database.insertFrameScanArray', { fileId, records }),
+  insertFaceScanArray: (fileId, records) =>
+    nativeRequest('database.insertFaceScanArray', { fileId, records }),
+  getFrameScanByFileId: fileId =>
+    nativeRequest('database.getFrameScanByFileId', { fileId }),
+  getFaceScanByFileId: (fileId, frameNumbers) =>
+    nativeRequest('database.getFaceScanByFileId', { fileId, frameNumbers }),
+  getFrameScanCount: fileId =>
+    nativeRequest('database.getFrameScanCount', { fileId }),
   dataDirectory: () => nativeRequest('app.dataDirectory'),
   chooseVideos: () => nativeRequest('files.chooseVideos'),
   readMoviePrint: () => nativeRequest('files.readMoviePrint'),
