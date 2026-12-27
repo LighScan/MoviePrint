@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import log from 'electron-log';
+import log from './logger';
 // import FileObject from './fileObject';
 
 // Force debug mode to get async stacks from exceptions.
