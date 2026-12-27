@@ -60,6 +60,11 @@ describe('nativeBridge', () => {
 
     await nativePlatform.appInfo();
     expect(request).toHaveBeenCalledWith('app.info', {});
+    await nativePlatform.sendEvent('update-objectUrl', 'frame-1', 'blob:frame');
+    expect(request).toHaveBeenCalledWith('app.emitEvent', {
+      event: 'update-objectUrl',
+      arguments: ['frame-1', 'blob:frame'],
+    });
 
     await nativePlatform.saveReduxState('1', '2026-12-27', '{"files":[]}');
     expect(request).toHaveBeenCalledWith('database.saveReduxState', {
