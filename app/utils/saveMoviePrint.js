@@ -1,12 +1,13 @@
 import pathR from 'path';
-import fsR from 'fs';
 import html2canvas from 'html2canvas';
-import log from 'electron-log';
+import log from './logger';
 import extract from 'png-chunks-extract';
 import encode from 'png-chunks-encode';
 import text from 'png-chunk-text';
 import { getFilePathObject, getMimeType } from './utils';
 import saveThumb from './saveThumb';
+import { bytesToBase64 } from './bytesToBase64';
+import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 import {
   DEFAULT_MOVIEPRINT_BACKGROUND_COLOR,
   DEFAULT_MOVIEPRINT_NAME,
@@ -16,61 +17,96 @@ import {
   DEFAULT_THUMB_JPG_QUALITY,
 } from './constants';
 
-const { ipcRenderer } = require('electron');
-const { app } = require('electron').remote;
+const platformRuntime = resolveRendererRuntimeAdapter();
+const electron = platformRuntime.kind === 'electron' && typeof window !== 'undefined'
+  ? window.require('electron')
+  : undefined;
+const ipcRenderer = electron && electron.ipcRenderer;
+const app = electron && (electron.remote || electron).app;
+const fsR = electron ? window.require('fs') : undefined;
 
-const saveBlob = (blob, sheetId, fileName, dataToEmbed = undefined) => {
+const blobToBytes = blob => new Promise((resolve, reject) => {
+  if (!blob) {
+    reject(new Error('The MoviePrint canvas did not produce an image.'));
+    return;
+  }
   const reader = new FileReader();
   reader.onload = () => {
-    if (reader.readyState === 2) {
-      const buffer = Buffer.from(reader.result);
-      let chunkBuffer = buffer;
-
-      // if there is data to embed, create chunks and add them in the end
-      if (dataToEmbed !== undefined) {
-        const { filePath, transformObject, columnCount, frameNumberArray, sceneArray } = dataToEmbed;
-        // Create chunks
-        const version = text.encode('version', app.getVersion());
-        const filePathChunk = text.encode('filePath', encodeURIComponent(filePath));
-        const transformObjectChunk = text.encode('transformObject', JSON.stringify(transformObject));
-        const columnCountChunk = text.encode('columnCount', columnCount);
-        const frameNumberArrayChunk = text.encode('frameNumberArray', JSON.stringify(frameNumberArray));
-        const sceneArrayChunk = text.encode('sceneArray', JSON.stringify(sceneArray));
-
-        const chunks = extract(buffer);
-
-        // Add new chunks before the IEND chunk
-        chunks.splice(-1, 0, version);
-        chunks.splice(-1, 0, filePathChunk);
-        chunks.splice(-1, 0, transformObjectChunk);
-        chunks.splice(-1, 0, columnCountChunk);
-        chunks.splice(-1, 0, frameNumberArrayChunk);
-        chunks.splice(-1, 0, sceneArrayChunk);
-
-        chunkBuffer = Buffer.from(encode(chunks));
-      }
-
-      fsR.writeFile(fileName, chunkBuffer, err => {
-        if (err) {
-          console.log(err);
-          ipcRenderer.send('message-from-workerWindow-to-mainWindow', 'received-saved-file-error', err.message);
-          // mainWindow.webContents.send('received-saved-file-error', err.message);
-        } else {
-          ipcRenderer.send('message-from-workerWindow-to-mainWindow', 'received-saved-file', sheetId, fileName);
-          // mainWindow.webContents.send('received-saved-file', sheetId, fileName);
-        }
-        ipcRenderer.send('message-from-workerWindow-to-workerWindow', 'action-saved-MoviePrint-done');
-        // window.webContents.send('action-saved-MoviePrint-done');
-      });
-      // ipcRenderer.send('send-save-file', sheetId, fileName, chunkBuffer, true);
-      log.debug(`Saving ${JSON.stringify({ fileName, size: blob.size })}`);
+    if (reader.readyState !== 2 || !reader.result) {
+      reject(new Error('The MoviePrint image could not be read.'));
+      return;
     }
+    resolve(new Uint8Array(reader.result));
   };
+  reader.onerror = () => reject(reader.error || new Error('The MoviePrint image could not be read.'));
   try {
     reader.readAsArrayBuffer(blob);
-  } catch (e) {
-    ipcRenderer.send('send-save-file-error', true);
+  } catch (error) {
+    reject(error);
   }
+});
+
+const saveBlob = async (blob, sheetId, fileName, overwrite, dataToEmbed = undefined) => {
+  let imageBytes = await blobToBytes(blob);
+
+  // The original PNG tEXt chunks are kept intact; these are the metadata
+  // fields MoviePrint reads again when the user imports the exported sheet.
+  if (dataToEmbed !== undefined) {
+    const { filePath, transformObject, columnCount, frameNumberArray, sceneArray } = dataToEmbed;
+    const appInfo = platformRuntime.kind === 'native'
+      ? await platformRuntime.appInfo()
+      : { version: app.getVersion() };
+
+    const version = text.encode('version', appInfo.version);
+    const filePathChunk = text.encode('filePath', encodeURIComponent(filePath));
+    const transformObjectChunk = text.encode('transformObject', JSON.stringify(transformObject));
+    const columnCountChunk = text.encode('columnCount', columnCount);
+    const frameNumberArrayChunk = text.encode('frameNumberArray', JSON.stringify(frameNumberArray));
+    const sceneArrayChunk = text.encode('sceneArray', JSON.stringify(sceneArray));
+
+    const sourceBuffer = typeof Buffer !== 'undefined' ? Buffer.from(imageBytes) : imageBytes;
+    const chunks = extract(sourceBuffer);
+    chunks.splice(-1, 0, version);
+    chunks.splice(-1, 0, filePathChunk);
+    chunks.splice(-1, 0, transformObjectChunk);
+    chunks.splice(-1, 0, columnCountChunk);
+    chunks.splice(-1, 0, frameNumberArrayChunk);
+    chunks.splice(-1, 0, sceneArrayChunk);
+
+    const encoded = encode(chunks);
+    imageBytes = encoded instanceof Uint8Array ? encoded : Uint8Array.from(encoded);
+  }
+
+  if (platformRuntime.kind === 'native') {
+    // Defer the "sheet saved" event until any requested individual frame
+    // exports have completed. Individual frames report their own events.
+    return platformRuntime.writeBase64File(
+      sheetId,
+      fileName,
+      bytesToBase64(imageBytes),
+      overwrite,
+      false,
+      false,
+    );
+  }
+
+  if (!fsR || !ipcRenderer || typeof Buffer === 'undefined') {
+    throw new Error('The Electron file writer is unavailable in this runtime.');
+  }
+
+  const buffer = Buffer.from(imageBytes);
+  return new Promise((resolve, reject) => {
+    fsR.writeFile(fileName, buffer, error => {
+      if (error) {
+        log.error(error);
+        reject(error);
+        return;
+      }
+      ipcRenderer.send('message-from-workerWindow-to-mainWindow', 'received-saved-file', sheetId, fileName);
+      log.debug(`Saving ${JSON.stringify({ fileName, size: blob.size })}`);
+      resolve({ saved: true, path: fileName });
+    });
+  });
 };
 
 const saveMoviePrint = (
@@ -94,6 +130,10 @@ const saveMoviePrint = (
 ) => {
   log.debug(file);
   const node = document.getElementById(elementId);
+  if (!node) {
+    return Promise.reject(new Error(`The MoviePrint export layout "${elementId}" is not available.`));
+  }
+
   const { name: fileName, fps } = file;
   const frameNumber = undefined;
   const newFilePathObject = getFilePathObject(
@@ -107,60 +147,86 @@ const saveMoviePrint = (
     fps,
   );
   const newFilePathAndName = pathR.join(newFilePathObject.dir, newFilePathObject.base);
+  const qualityArgument = defaultOutputJpgQuality / 100.0;
 
-  const qualityArgument = defaultOutputJpgQuality / 100.0; // only applicable for jpg
-
-  // log.debug(newFilePathAndName);
-  // log.debug(node);
-
-  // only embed data for PNGs
+  // Preserve the original background colour and alpha handling for PNG/JPG.
   const passOnDataToEmbed = outputFormat === 'png' ? dataToEmbed : undefined;
-  const backgroundColorDependentOnFormat =
-    outputFormat === 'png' // set alpha only for PNG
-      ? `rgba(${backgroundColor.r}, ${backgroundColor.g}, ${backgroundColor.b}, ${backgroundColor.a})`
-      : `rgb(${backgroundColor.r}, ${backgroundColor.g}, ${backgroundColor.b})`;
+  const backgroundColorDependentOnFormat = outputFormat === 'png'
+    ? `rgba(${backgroundColor.r}, ${backgroundColor.g}, ${backgroundColor.b}, ${backgroundColor.a})`
+    : `rgb(${backgroundColor.r}, ${backgroundColor.g}, ${backgroundColor.b})`;
 
-  html2canvas(node, {
+  return html2canvas(node, {
     backgroundColor: backgroundColorDependentOnFormat,
     allowTaint: true,
     foreignObjectRendering: true,
     scale,
   })
-    .then(canvas => {
-      canvas.toBlob(
-        blob => {
-          saveBlob(blob, sheetId, newFilePathAndName, passOnDataToEmbed);
-        },
-        getMimeType(outputFormat),
-        qualityArgument,
+    .then(canvas => new Promise((resolve, reject) => {
+      try {
+        canvas.toBlob(blob => {
+          saveBlob(blob, sheetId, newFilePathAndName, overwrite, passOnDataToEmbed)
+            .then(resolve)
+            .catch(reject);
+        }, getMimeType(outputFormat), qualityArgument);
+      } catch (error) {
+        reject(error);
+      }
+    }))
+    .then(async savedImage => {
+      const newFilePathAndNameWithoutExtension = pathR.join(
+        newFilePathObject.dir,
+        newFilePathObject.name,
       );
-      return undefined;
+
+      // Keep individual-frame exports sequential in the native host. This
+      // bounds open AVFoundation sessions and preserves the existing naming
+      // template without competing with the large contact-sheet render.
+      if (saveIndividualThumbs && Array.isArray(thumbs)) {
+        for (const thumb of thumbs) {
+          await Promise.resolve(saveThumb(
+            file.path,
+            file.useRatio,
+            fileName,
+            sheetName,
+            thumb.frameNumber,
+            allThumbsName,
+            thumb.frameId,
+            file.transformObject,
+            newFilePathAndNameWithoutExtension,
+            overwrite,
+            defaultThumbFormat,
+            defaultThumbJpgQuality,
+            fps,
+            platformRuntime.kind === 'native',
+          ));
+        }
+      }
+
+      if (platformRuntime.kind === 'native') {
+        await platformRuntime.sendEvent(
+          'received-saved-file',
+          sheetId,
+          savedImage.path || newFilePathAndName,
+          false,
+        );
+      } else {
+        ipcRenderer.send('message-from-workerWindow-to-workerWindow', 'action-saved-MoviePrint-done');
+      }
+
+      return savedImage;
     })
-    .catch(err => {
-      log.error(err);
+    .catch(error => {
+      log.error('Could not export MoviePrint:', error);
+      if (platformRuntime.kind === 'electron' && ipcRenderer) {
+        ipcRenderer.send(
+          'message-from-workerWindow-to-mainWindow',
+          'received-saved-file-error',
+          error && error.message ? error.message : String(error),
+        );
+        ipcRenderer.send('message-from-workerWindow-to-workerWindow', 'action-saved-MoviePrint-done');
+      }
+      throw error;
     });
-
-  const newFilePathAndNameWithoutExtension = pathR.join(newFilePathObject.dir, newFilePathObject.name);
-
-  if (saveIndividualThumbs) {
-    thumbs.map(thumb => {
-      saveThumb(
-        file.path,
-        file.useRatio,
-        fileName,
-        sheetName,
-        thumb.frameNumber,
-        allThumbsName,
-        thumb.frameId,
-        file.transformObject,
-        newFilePathAndNameWithoutExtension,
-        overwrite,
-        defaultThumbFormat,
-        defaultThumbJpgQuality,
-        fps,
-      );
-    });
-  }
 };
 
 export default saveMoviePrint;
