@@ -27,6 +27,7 @@ import extract from 'png-chunks-extract';
 import text from 'png-chunk-text';
 import { Zoom, ToastContainer, toast } from 'react-toastify';
 import axios from 'axios';
+import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
 import '../app.global.css';
 import FileList from './FileList';
@@ -236,6 +237,7 @@ import {
 import startupImg from '../img/MoviePrint-steps.svg';
 
 const compareVersions = require('compare-versions');
+const platformRuntime = resolveRendererRuntimeAdapter();
 
 const { ipcRenderer } = require('electron');
 const { dialog, app, shell } = require('electron').remote;
@@ -3669,7 +3671,7 @@ ${exportObject}`;
     } else {
       path = value;
     }
-    ipcRenderer.send('open-file-explorer', path, isFolder);
+    platformRuntime.openInFinder(path, isFolder).catch(error => log.error(error));
   };
 
   onClearMovieList = () => {
