@@ -61,6 +61,34 @@ test('native movie picker passes selected file descriptors to the existing impor
   assert.equal(typeof files[0].size, 'number');
   assert.equal(typeof files[0].lastModified, 'number');
 });
+test('native MoviePrint import uses the structured PNG/JSON reader contract', async () => {
+  const calls = [];
+  const file = {
+    path: '/Exports/MoviePrint.png',
+    fileExtension: 'png',
+    textChunks: [{ keyword: 'filePath', text: '%2FMovies%2FExample.mov' }],
+  };
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      calls.push({ method, parameters });
+      if (method === 'files.readMoviePrint') return file;
+      if (method === 'files.getFileInfo') return { size: 1234, lastModified: 1700000000000 };
+      return null;
+    },
+    subscribe: () => () => {},
+  });
+
+  assert.deepEqual(await runtime.readMoviePrint(), file);
+  assert.deepEqual(await runtime.getFileInfo('/Movies/Example.mov'), {
+    size: 1234,
+    lastModified: 1700000000000,
+  });
+  assert.deepEqual(calls, [
+    { method: 'files.readMoviePrint', parameters: {} },
+    { method: 'files.getFileInfo', parameters: { path: '/Movies/Example.mov' } },
+  ]);
+});
+
 test('Electron Finder adapter keeps the original shell behaviour', async () => {
   const calls = [];
   const shell = {
