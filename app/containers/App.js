@@ -3197,7 +3197,7 @@ ${exportObject}`;
                       overflow: visibilitySettings.defaultView === VIEW.PLAYERVIEW ? 'visible' : 'hidden',
                     }}
                   >
-                    {opencvVideo !== undefined && file && (
+                    {(platformRuntime.kind === 'native' || opencvVideo !== undefined) && file && (
                       <VideoPlayer
                         ref={this.videoPlayer}
                         settings={settings}
@@ -3529,7 +3529,7 @@ ${exportObject}`;
                   defaultView={visibilitySettings.defaultView}
                 />
               </div>
-              {opencvVideo !== undefined && showScrubWindow && (
+              {(platformRuntime.kind === 'native' || opencvVideo !== undefined) && showScrubWindow && (
                 <Scrub
                   opencvVideo={opencvVideo}
                   file={file}
