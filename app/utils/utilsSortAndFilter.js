@@ -1,4 +1,4 @@
-import log from 'electron-log';
+import log from './logger';
 import * as faceapi from 'face-api.js';
 
 import { areOneOrMoreFiltersEnabled, limitRange, roundNumber, mapRange } from './utils';
