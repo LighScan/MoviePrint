@@ -1068,7 +1068,11 @@ class App extends Component {
 
     ipcRenderer.on('received-saved-file-error', (event, message) => {
       this.showMessage(message, 5000, 'error');
-      setTimeout(this.setState({ savingMoviePrint: false }), 1000); // adding timeout to prevent clicking multiple times
+      this.setState({
+        savingMoviePrint: false,
+        savingAllMoviePrints: false,
+        ...(platformRuntime.kind === 'native' && { nativeExportData: undefined }),
+      });
       log.error(`Saved file error: ${message}`);
     });
 
