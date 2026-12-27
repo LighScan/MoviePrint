@@ -66,6 +66,13 @@ describe('nativeBridge', () => {
       url: 'https://movieprint.org/changelog',
     });
 
+    await nativePlatform.saveTextFile('sheet-1', '/Exports/MoviePrint.edl', 'TITLE: Film');
+    expect(request).toHaveBeenCalledWith('files.saveTextFile', {
+      id: 'sheet-1',
+      defaultPath: '/Exports/MoviePrint.edl',
+      text: 'TITLE: Film',
+    });
+
     await nativePlatform.openInFinder('/Exports', true);
     expect(request).toHaveBeenCalledWith('files.openInFinder', {
       path: '/Exports',
