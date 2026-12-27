@@ -43,8 +43,8 @@ import stylesPop from './Popup.css';
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
-const pathModule = require('path');
-const opencv = platformRuntime.kind === 'electron' ? require('opencv4nodejs') : undefined;
+const pathModule = path;
+const opencv = platformRuntime.kind === 'electron' ? window.require('opencv4nodejs') : undefined;
 
 class VideoPlayer extends Component {
   constructor(props) {
