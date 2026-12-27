@@ -44,8 +44,12 @@ class ErrorBoundary extends Component {
         platformRuntime.deleteFrameScanTables(),
       ])
         .then(() => {
-          window.localStorage.clear();
-          window.sessionStorage.clear();
+          try {
+            window.localStorage.clear();
+            window.sessionStorage.clear();
+          } catch (storageError) {
+            log.warn('Could not clear browser storage during reset:', storageError);
+          }
           window.location.reload();
         })
         .catch(error => {
