@@ -233,6 +233,85 @@ import startupImg from '../img/MoviePrint-steps.svg';
 const compareVersions = require('compare-versions');
 const platformRuntime = resolveRendererRuntimeAdapter();
 
+// Native runtime equivalent of the legacy 3-centre OpenCV chart estimate.
+// The manually selected scene threshold remains the value used to create scenes;
+// this estimate is only the green reference line in the existing detection chart.
+const calculateNativeSceneThreshold = differenceValues => {
+  const histogram = Array(256).fill(0);
+  differenceValues.forEach(value => {
+    const numericValue = Number(value);
+    const bucket = Math.max(0, Math.min(255, Math.round(Number.isFinite(numericValue) ? numericValue : 0)));
+    histogram[bucket] += 1;
+  });
+  const points = histogram.map((count, x) => ({ x, y: count }));
+  const initialSets = [
+    [0, 127, 255],
+    [42, 127, 212],
+    [85, 170, 255],
+    [0, 85, 170],
+    [64, 128, 192],
+  ];
+  let bestCenters = initialSets[0].map(index => ({ ...points[index] }));
+  let bestCompactness = Number.POSITIVE_INFINITY;
+
+  initialSets.forEach(initialSet => {
+    let centers = initialSet.map(index => ({ ...points[index] }));
+    for (let iteration = 0; iteration < 10; iteration += 1) {
+      const clusters = [[], [], []];
+      points.forEach(point => {
+        let closestIndex = 0;
+        let closestDistance = Number.POSITIVE_INFINITY;
+        centers.forEach((center, index) => {
+          const dx = point.x - center.x;
+          const dy = point.y - center.y;
+          const distance = dx * dx + dy * dy;
+          if (distance < closestDistance) {
+            closestDistance = distance;
+            closestIndex = index;
+          }
+        });
+        clusters[closestIndex].push(point);
+      });
+
+      let maximumShift = 0;
+      centers = centers.map((center, index) => {
+        const cluster = clusters[index];
+        if (cluster.length === 0) return center;
+        const nextCenter = {
+          x: cluster.reduce((sum, point) => sum + point.x, 0) / cluster.length,
+          y: cluster.reduce((sum, point) => sum + point.y, 0) / cluster.length,
+        };
+        maximumShift = Math.max(
+          maximumShift,
+          Math.hypot(nextCenter.x - center.x, nextCenter.y - center.y),
+        );
+        return nextCenter;
+      });
+      if (maximumShift <= 0.1) break;
+    }
+
+    let compactness = 0;
+    points.forEach(point => {
+      const distance = Math.min(...centers.map(center => {
+        const dx = point.x - center.x;
+        const dy = point.y - center.y;
+        return dx * dx + dy * dy;
+      }));
+      compactness += distance;
+    });
+    if (compactness < bestCompactness) {
+      bestCompactness = compactness;
+      bestCenters = centers;
+    }
+  });
+
+  const mainCenter = bestCenters.reduce((best, center) =>
+    center.y > best.y ? center : best,
+  );
+  return Math.round(mainCenter.x) * 2 + 1;
+};
+
+
 const electronRuntime = platformRuntime.kind === 'electron' && typeof window.require === 'function'
   ? window.require('electron')
   : undefined;
@@ -2244,7 +2323,7 @@ class App extends Component {
     );
   }
 
-  runSceneDetection(
+  async runSceneDetection(
     fileId,
     filePath,
     useRatio,
@@ -2257,7 +2336,16 @@ class App extends Component {
     const { defaultShotDetectionMethod = SHOT_DETECTION_METHOD.MEAN } = settings;
     const { fileScanRunning } = this.state;
     const timeBeforeGetFrameScanByFileId = Date.now();
-    const arrayOfFrameScanData = getFrameScanByFileId(fileId);
+    let arrayOfFrameScanData;
+    try {
+      arrayOfFrameScanData = platformRuntime.kind === 'native'
+        ? await platformRuntime.getFrameScanByFileId(fileId)
+        : getFrameScanByFileId(fileId);
+    } catch (error) {
+      log.error('Could not load MoviePrint frame-scan data:', error);
+      this.showMessage(error.message || 'Could not load frame-scan data.', 5000, 'error');
+      return false;
+    }
 
     const timeAfterGetFrameScanByFileId = Date.now();
     log.debug(`getFrameScanByFileId duration: ${timeAfterGetFrameScanByFileId - timeBeforeGetFrameScanByFileId}`);
@@ -2300,20 +2388,49 @@ class App extends Component {
             closeOnClick: false,
           },
         );
-        ipcRenderer.send(
-          'message-from-mainWindow-to-opencvWorkerWindow',
-          'send-get-file-scan',
-          fileId,
-          filePath,
-          useRatio,
-          threshold,
-          sheetId,
-          transformObject || TRANSFORMOBJECT_INIT, // need INIT value as undefined is translated to null via IPC
-          defaultShotDetectionMethod,
-        );
+        if (platformRuntime.kind === 'native') {
+          platformRuntime
+            .scanScenes(
+              fileId,
+              filePath,
+              useRatio,
+              threshold,
+              sheetId,
+              transformObject || TRANSFORMOBJECT_INIT,
+              defaultShotDetectionMethod,
+            )
+            .catch(error => {
+              this.setState({ fileScanRunning: false });
+              toast.dismiss(fileId);
+              log.error('Native shot detection failed:', error);
+              this.showMessage(error.message || 'Shot detection failed.', 5000, 'error');
+            });
+        } else {
+          ipcRenderer.send(
+            'message-from-mainWindow-to-opencvWorkerWindow',
+            'send-get-file-scan',
+            fileId,
+            filePath,
+            useRatio,
+            threshold,
+            sheetId,
+            transformObject || TRANSFORMOBJECT_INIT, // need INIT value as undefined is translated to null via IPC
+            defaultShotDetectionMethod,
+          );
+        }
       } else {
         // console.log(meanColorArray);
-        this.calculateSceneList(fileId, arrayOfFrameScanData, threshold, sheetId);
+        let frameScanCount;
+        try {
+          frameScanCount = platformRuntime.kind === 'native'
+            ? await platformRuntime.getFrameScanCount(fileId)
+            : getFrameScanCount(fileId);
+        } catch (error) {
+          log.error('Could not count MoviePrint frame-scan records:', error);
+          this.showMessage(error.message || 'Could not read frame-scan status.', 5000, 'error');
+          return false;
+        }
+        this.calculateSceneList(fileId, arrayOfFrameScanData, threshold, sheetId, frameScanCount);
       }
     } else {
       this.showMessage('Sorry, only one shot detection at a time.', 3000, 'error');
@@ -2323,6 +2440,7 @@ class App extends Component {
   }
 
   pullScenesFromOpencvWorker(deadline) {
+    if (platformRuntime.kind === 'native') return;
     // this is used to show a scene detection preview
     // it pulls scenes from worker_opencv sceneQueue during idle time
     log.debug('now I am not busy - requestIdleCallbackForScenes');
@@ -2338,14 +2456,17 @@ class App extends Component {
     arrayOfFrameScanData,
     threshold = this.props.settings.defaultSceneDetectionThreshold,
     sheetId,
+    frameScanDataLengthOverride,
   ) {
     const { dispatch } = this.props;
     const { files, settings } = this.props;
 
     // check if frameScanData is complete
     const frameCount = getFrameCount(files, fileId);
-    const frameScanDataLength = getFrameScanCount(fileId);
-    console.log(getFrameScanCount(fileId));
+    const frameScanDataLength = frameScanDataLengthOverride === undefined || frameScanDataLengthOverride === null
+      ? getFrameScanCount(fileId)
+      : frameScanDataLengthOverride;
+    console.log(frameScanDataLength);
     if (frameScanDataLength / frameCount < 0.9) {
       // consider less than 90% as incomplete
       // frameScanData is not complete
@@ -2357,9 +2478,14 @@ class App extends Component {
     const differenceValueArray = arrayOfFrameScanData.map(frame => frame.differenceValue);
     const meanColorArray = arrayOfFrameScanData.map(frame => JSON.parse(frame.meanColor));
 
-    // calculate threshold with kmeans
-    // convert differenceValueArray into histogram
-    const matFromArray = new opencv.Mat([differenceValueArray], opencv.CV_8UC1);
+    // calculate threshold with kmeans (the native chart estimate is implemented
+    // in JavaScript; the manually selected threshold still controls scene creation).
+    let calcThreshold;
+    if (platformRuntime.kind === 'native') {
+      calcThreshold = calculateNativeSceneThreshold(differenceValueArray);
+    } else {
+      // convert differenceValueArray into histogram
+      const matFromArray = new opencv.Mat([differenceValueArray], opencv.CV_8UC1);
     const vHist = opencv
       .calcHist(matFromArray, [
         {
@@ -2387,8 +2513,9 @@ class App extends Component {
     const centersYArray = centers.map(center => center.y);
     // get index of max value
     const mainCenterIndex = centersYArray.indexOf(Math.max(...centersYArray));
-    // double to get boundary + 1 to compensate for starting with 0
-    const calcThreshold = Math.round(centers[mainCenterIndex].x) * 2 + 1;
+      // double to get boundary + 1 to compensate for starting with 0
+      calcThreshold = Math.round(centers[mainCenterIndex].x) * 2 + 1;
+    }
     console.log(calcThreshold);
 
     const sceneList = calculateSceneListFromDifferenceArray(fileId, differenceValueArray, meanColorArray, threshold);
@@ -2477,7 +2604,13 @@ class App extends Component {
     });
     log.debug('now I cancelIdleCallback');
 
-    ipcRenderer.send('message-from-mainWindow-to-opencvWorkerWindow', 'cancelFileScan', fileId);
+    if (platformRuntime.kind === 'native') {
+      platformRuntime.cancelSceneScan(fileId).catch(error => {
+        log.error('Could not cancel native shot detection:', error);
+      });
+    } else {
+      ipcRenderer.send('message-from-mainWindow-to-opencvWorkerWindow', 'cancelFileScan', fileId);
+    }
 
     this.setState({
       fileScanRunning: false,
