@@ -451,6 +451,36 @@ test('native frame export writes the requested image path and preserves overwrit
       path: '/Users/test/Desktop/Frame.jpg',
       base64: 'aGVsbG8=',
       overwrite: true,
+      isSingleThumb: true,
+    },
+  }]);
+});
+
+
+test('native MoviePrint sheet writes are not marked as individual thumbnails', async () => {
+  const requests = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      requests.push({ method, parameters });
+      return { saved: true, path: parameters.path };
+    },
+    subscribe: () => () => {},
+  });
+  await runtime.writeBase64File(
+    'sheet-1',
+    '/Exports/MoviePrint.png',
+    'cG5n',
+    false,
+    false,
+  );
+  assert.deepEqual(requests, [{
+    method: 'files.writeBase64File',
+    parameters: {
+      id: 'sheet-1',
+      path: '/Exports/MoviePrint.png',
+      base64: 'cG5n',
+      overwrite: false,
+      isSingleThumb: false,
     },
   }]);
 });
