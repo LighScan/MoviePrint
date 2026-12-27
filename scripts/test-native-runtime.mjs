@@ -17,6 +17,22 @@ test('runtime selection prefers the Swift bridge when both environments are pres
   assert.equal(runtime.capabilities.legacyIPC, false);
 });
 
+test('native event relay preserves legacy event names and positional arguments', async () => {
+  const calls = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      calls.push({ method, parameters });
+      return { emitted: true };
+    },
+    subscribe: () => () => {},
+  });
+  await runtime.sendEvent('update-objectUrl', 'frame-1', 'blob:frame');
+  assert.deepEqual(calls, [{
+    method: 'app.emitEvent',
+    parameters: { event: 'update-objectUrl', arguments: ['frame-1', 'blob:frame'] },
+  }]);
+});
+
 test('native SQLite operations keep the database bridge method contract', async () => {
   const calls = [];
   const runtime = createNativeRuntimeAdapter({
