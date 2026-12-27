@@ -76,8 +76,10 @@ export const nativePlatform = Object.freeze({
   chooseExportDirectory: () => nativeRequest('files.chooseExportDirectory'),
   saveTextFile: (id, defaultPath, text) =>
     nativeRequest('files.saveTextFile', { id, defaultPath, text }),
-  writeBase64File: (id, path, base64, overwrite = false, isSingleThumb = true) =>
-    nativeRequest('files.writeBase64File', { id, path, base64, overwrite, isSingleThumb }),
+  writeBase64File: (id, path, base64, overwrite = false, isSingleThumb = true, emitSavedEvent = true) =>
+    nativeRequest('files.writeBase64File', {
+      id, path, base64, overwrite, isSingleThumb, emitSavedEvent,
+    }),
   startFileAccess: path => nativeRequest('files.startAccess', { path }),
   stopFileAccess: path => nativeRequest('files.stopAccess', { path }),
   revealInFinder: path => nativeRequest('files.revealInFinder', { path }),
