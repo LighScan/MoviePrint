@@ -37,6 +37,8 @@ export const createNativeRuntimeAdapter = bridge => {
     startFileAccess: path => bridge.request('files.startAccess', { path }),
     stopFileAccess: path => bridge.request('files.stopAccess', { path }),
     revealInFinder: path => bridge.request('files.revealInFinder', { path }),
+    openInFinder: (path, isFolder = false) =>
+      bridge.request('files.openInFinder', { path, isFolder }),
     openExternal: url => bridge.request('app.openExternal', { url }),
     log: (level, message) => bridge.request('app.log', { level, message }),
     subscribe: (eventName, listener) => bridge.subscribe(eventName, listener),
@@ -89,6 +91,10 @@ export const createElectronRuntimeAdapter = electron => {
     startFileAccess: path => Promise.resolve({ path, accessGranted: true }),
     stopFileAccess: path => Promise.resolve({ path, stopped: true }),
     revealInFinder: path => Promise.resolve(shell.showItemInFolder(path)),
+    openInFinder: (path, isFolder = false) =>
+      Promise.resolve().then(() =>
+        isFolder ? shell.openItem(path) : shell.showItemInFolder(path),
+      ),
     openExternal: url => Promise.resolve(shell.openExternal(url)),
     log: (level, message) => {
       const logger = console[level] || console.log;
@@ -123,6 +129,7 @@ export const createUnavailableRuntimeAdapter = () =>
     startFileAccess: () => unsupported('browser', 'files.startAccess'),
     stopFileAccess: () => unsupported('browser', 'files.stopAccess'),
     revealInFinder: () => unsupported('browser', 'files.revealInFinder'),
+    openInFinder: () => unsupported('browser', 'files.openInFinder'),
     openExternal: () => unsupported('browser', 'app.openExternal'),
     log: () => unsupported('browser', 'app.log'),
     subscribe: () => {
