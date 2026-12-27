@@ -1,4 +1,4 @@
-import log from 'electron-log';
+import log from './logger';
 import {
   DEFAULT_COLUMN_COUNT,
   DEFAULT_MIN_MOVIEPRINTWIDTH_MARGIN,
