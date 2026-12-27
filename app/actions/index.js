@@ -11,7 +11,11 @@ const platformRuntime = resolveRendererRuntimeAdapter();
 const ipcRenderer = platformRuntime.kind === 'electron'
   ? window.require('electron').ipcRenderer
   : {
-      send: (channel, ...args) => platformRuntime.sendIPC(channel, ...args),
+      send: (channel, ...args) => {
+        platformRuntime.sendIPC(channel, ...args).catch(error => {
+          log.error('The native host has not migrated this IPC channel yet:', channel, error);
+        });
+      },
       on: (channel, listener) => platformRuntime.subscribe(channel, listener),
     };
 
