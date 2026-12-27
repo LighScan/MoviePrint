@@ -1,0 +1,80 @@
+import {
+  createElectronRuntimeAdapter,
+  createNativeRuntimeAdapter,
+  createRendererRuntimeAdapter,
+} from './runtimeAdapter';
+
+describe('runtimeAdapter', () => {
+  it('prefers the native bridge when both runtimes are supplied', () => {
+    const nativeBridge = { request: jest.fn(), subscribe: jest.fn() };
+    const electron = {
+      remote: { app: {}, dialog: {}, shell: {} },
+      ipcRenderer: { on: jest.fn(), send: jest.fn() },
+    };
+    const runtime = createRendererRuntimeAdapter({ nativeBridge, electron });
+    expect(runtime.kind).toBe('native');
+    expect(runtime.capabilities.legacyIPC).toBe(false);
+  });
+
+  it('routes native requests and event subscriptions to the injected bridge', async () => {
+    const unsubscribe = jest.fn();
+    const bridge = {
+      request: jest.fn().mockResolvedValue({ path: '/Movies' }),
+      subscribe: jest.fn().mockReturnValue(unsubscribe),
+    };
+    const runtime = createNativeRuntimeAdapter(bridge);
+    const listener = jest.fn();
+    await expect(runtime.dataDirectory()).resolves.toEqual({ path: '/Movies' });
+    expect(bridge.request).toHaveBeenCalledWith('app.dataDirectory');
+    expect(runtime.subscribe('progress', listener)).toBe(unsubscribe);
+    expect(bridge.subscribe).toHaveBeenCalledWith('progress', listener);
+  });
+
+  it('does not pretend that unimplemented legacy IPC works in the native host', async () => {
+    const runtime = createNativeRuntimeAdapter({ request: jest.fn(), subscribe: jest.fn() });
+    await expect(runtime.sendIPC('message-from-mainWindow-to-opencvWorkerWindow')).rejects.toThrow(
+      'legacy IPC channel: message-from-mainWindow-to-opencvWorkerWindow',
+    );
+  });
+
+  it('adapts Electron dialogs to the native bridge result shape', async () => {
+    const dialog = {
+      showOpenDialog: jest.fn()
+        .mockResolvedValueOnce({ canceled: false, filePaths: ['/Movies/One.mov', '/Movies/Two.mp4'] })
+        .mockResolvedValueOnce({ canceled: false, filePaths: ['/Exports'] }),
+    };
+    const ipcRenderer = { on: jest.fn(), removeListener: jest.fn(), send: jest.fn() };
+    const electron = {
+      remote: {
+        app: {
+          getName: () => 'MoviePrint',
+          getVersion: () => '0.2.23',
+          getPath: () => '/Users/test/Library/Application Support/MoviePrint_v004',
+        },
+        dialog,
+        shell: { openExternal: jest.fn(), showItemInFolder: jest.fn() },
+      },
+      ipcRenderer,
+    };
+    const runtime = createElectronRuntimeAdapter(electron);
+    await expect(runtime.chooseVideos()).resolves.toEqual([
+      { name: 'One.mov', path: '/Movies/One.mov' },
+      { name: 'Two.mp4', path: '/Movies/Two.mp4' },
+    ]);
+    await expect(runtime.chooseExportDirectory()).resolves.toEqual({ path: '/Exports' });
+  });
+
+  it('preserves Electron event arguments and provides an unsubscribe function', () => {
+    const ipcRenderer = { on: jest.fn(), removeListener: jest.fn(), send: jest.fn() };
+    const electron = { remote: { app: {}, dialog: {}, shell: {} }, ipcRenderer };
+    const runtime = createElectronRuntimeAdapter(electron);
+    const listener = jest.fn();
+    const unsubscribe = runtime.subscribe('progress', listener);
+    const wrappedListener = ipcRenderer.on.mock.calls[0][1];
+    const event = { sender: 'test' };
+    wrappedListener(event, 'file-1', 42);
+    expect(listener).toHaveBeenCalledWith(event, 'file-1', 42);
+    unsubscribe();
+    expect(ipcRenderer.removeListener).toHaveBeenCalledWith('progress', wrappedListener);
+  });
+});
