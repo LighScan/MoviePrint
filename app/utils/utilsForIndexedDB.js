@@ -1,7 +1,8 @@
 import log from 'electron-log';
 import imageDB from './db';
+import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 
-const { ipcRenderer } = require('electron');
+const platformRuntime = resolveRendererRuntimeAdapter();
 
 export const openDBConnection = () => {
   // dexie documentation:
@@ -97,7 +98,9 @@ export const updateFrameInIndexedDB = (frameId, outBase64, objectUrlQueue, fastT
       if (frame !== undefined) {
         const objectUrl = window.URL.createObjectURL(frame.data);
         if (fastTrack) {
-          ipcRenderer.send('message-from-databaseWorkerWindow-to-mainWindow', 'update-objectUrl', frameId, objectUrl);
+          platformRuntime.sendEvent('update-objectUrl', frameId, objectUrl).catch(error => {
+            log.error('Could not relay the cached frame URL to the renderer:', error);
+          });
         } else {
           objectUrlQueue.add({
             frameId,
