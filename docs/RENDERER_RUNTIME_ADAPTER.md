@@ -17,6 +17,8 @@ The Swift bridge also exposes subscribe(eventName, listener). Native-to-renderer
 
 The Electron adapter uses Electron's asynchronous dialog API and maps its results into the same result shape returned by the Swift bridge. It is constructed lazily; importing it in WKWebView does not import the Electron package.
 
+The Swift host opens the existing `moviePrint_frames.db` through Apple's system SQLite library. It preserves the legacy `reduxstate`, `movielist` and per-file `frameScan_*` schemas, runs the existing 0-to-1 and 1-to-2 data migrations transactionally, and exposes Redux/scan/face database operations through the bridge. The saved Redux state is read before WKWebView starts and injected as `window.MoviePrintPersistedReduxState`; subsequent Redux saves are written through the native database service. The Electron path remains a lazy fallback to `better-sqlite3`.
+
 The Swift host injects `window.MoviePrintNativePaths` at document start with the user's Desktop and the original `MoviePrint_v004` Application Support directory. `runtimePaths.js` resolves these synchronously for modules that initialise before React mounts. The Electron fallback continues to use `app.getPath('desktop')` and `app.getPath('userData')`. The output-folder default and SQLite database path therefore remain the same for each runtime.
 
 ## First integrated UI operation
@@ -35,7 +37,7 @@ The native file descriptors include the fields consumed by the existing import a
 - The generic Electron worker-window message relay has not been replaced by native media/database services.
 - The native adapter rejects sendIPC for legacy channels until a native service handles the operation. It does not report false success.
 - Movie replacement still uses its synchronous Electron dialog; image export remains on the existing worker-based path. The native MoviePrint import reader is in place, but the imported project still requests movie metadata from the legacy OpenCV worker.
-- Direct Node fs/path/Buffer, opencv4nodejs, better-sqlite3, worker windows, IndexedDB and face-analysis dependencies remain in the renderer or workers.
+- Direct Node fs/path/Buffer, opencv4nodejs, better-sqlite3, worker windows, IndexedDB and face-analysis dependencies remain in other renderer modules/workers. The Redux state and SQLite scan/face persistence APIs are implemented natively but their remaining App.js/action call sites still need to be switched over.
 
 This means the full React screen is **not yet runnable** in the Swift host. This change is the transport/API foundation, not a feature-complete migration.
 
