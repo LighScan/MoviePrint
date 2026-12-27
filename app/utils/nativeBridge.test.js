@@ -1,4 +1,4 @@
-import { isNativeBridgeAvailable, nativePlatform, nativeRequest } from './nativeBridge';
+import { isNativeBridgeAvailable, nativePlatform, nativeRequest, subscribeNativeEvent } from './nativeBridge';
 
 describe('nativeBridge', () => {
   let originalBridgeDescriptor;
@@ -37,6 +37,16 @@ describe('nativeBridge', () => {
     await expect(nativeRequest('media.extractFrame', { frame: 10 })).rejects.toThrow(
       'MoviePrint native service "media.extractFrame" is not available in this runtime.',
     );
+  });
+
+  it('subscribes to native events and returns the bridge unsubscribe function', () => {
+    const unsubscribe = jest.fn();
+    const subscribe = jest.fn().mockReturnValue(unsubscribe);
+    window.MoviePrintNative = { request: jest.fn(), subscribe };
+    const listener = jest.fn();
+
+    expect(subscribeNativeEvent('progress', listener)).toBe(unsubscribe);
+    expect(subscribe).toHaveBeenCalledWith('progress', listener);
   });
 
   it('exposes convenience methods with stable bridge method names', async () => {
