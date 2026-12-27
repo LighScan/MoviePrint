@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import CoreMedia
+import CoreVideo
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -27,6 +28,20 @@ public struct MoviePrintProbedMedia: Codable, Equatable, Sendable {
         self.fps = fps
         self.fourCC = fourCC
         self.duration = duration
+    }
+}
+
+
+
+public struct MoviePrintSceneScanResult: Sendable {
+    public let frameCount: Int
+    public let records: [MoviePrintFrameScanRecord]
+    public let cancelled: Bool
+
+    public init(frameCount: Int, records: [MoviePrintFrameScanRecord], cancelled: Bool) {
+        self.frameCount = frameCount
+        self.records = records
+        self.cancelled = cancelled
     }
 }
 
@@ -90,6 +105,7 @@ public actor MoviePrintMediaEngine {
     }
 
     private var sessions: [String: Session] = [:]
+    private var cancelledSceneScans = Set<String>()
     private let imageContext = CIContext(options: [.useSoftwareRenderer: false])
 
     public init() {}
@@ -175,6 +191,142 @@ public actor MoviePrintMediaEngine {
         }
         sessions.removeAll()
     }
+
+    /// Reads the movie sequentially and records the legacy per-frame metrics
+    /// used by MoviePrint's existing scene-list and chart logic.
+    public func scanScenes(
+        fileId: String,
+        useRatio: Bool,
+        threshold: Double,
+        transform: MoviePrintTransform,
+        detectionMethod: MoviePrintShotDetectionMethod,
+        progress: (@Sendable (Double) async -> Void)? = nil
+    ) async throws -> MoviePrintSceneScanResult {
+        guard let session = sessions[fileId] else {
+            throw MoviePrintMediaEngineError.sessionNotFound
+        }
+        guard threshold.isFinite else {
+            throw MoviePrintSceneDetectorError.invalidPixelBuffer
+        }
+
+        cancelledSceneScans.remove(fileId)
+        defer { cancelledSceneScans.remove(fileId) }
+
+        let reader = try AVAssetReader(asset: session.asset)
+        let output = AVAssetReaderTrackOutput(
+            track: session.track,
+            outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA)
+            ]
+        )
+        output.alwaysCopiesSampleData = false
+        guard reader.canAdd(output) else {
+            throw MoviePrintMediaEngineError.frameUnavailable("AVFoundation cannot create a frame-scan reader for this video.")
+        }
+        reader.add(output)
+        guard reader.startReading() else {
+            throw MoviePrintMediaEngineError.frameUnavailable(
+                reader.error?.localizedDescription ?? "AVFoundation could not start reading this video."
+            )
+        }
+
+        var detector = MoviePrintSceneDetector()
+        var records: [MoviePrintFrameScanRecord] = []
+        records.reserveCapacity(session.metadata.frameCount)
+        var frameNumber = 0
+
+        while let sampleBuffer = output.copyNextSampleBuffer() {
+            if cancelledSceneScans.contains(fileId) {
+                reader.cancelReading()
+                return MoviePrintSceneScanResult(frameCount: frameNumber, records: records, cancelled: true)
+            }
+
+            var record = MoviePrintFrameScanRecord(
+                frameNumber: frameNumber,
+                differenceValue: nil,
+                meanColor: nil
+            )
+
+            if let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) {
+                let sourceImage = CIImage(cvPixelBuffer: pixelBuffer)
+                if let sourceCGImage = imageContext.createCGImage(sourceImage, from: sourceImage.extent),
+                   let transformedImage = process(
+                    sourceCGImage,
+                    transform: transform,
+                    frameSize: 240,
+                    useAspectRatio: false
+                   ) {
+                    let pixels = try bgraPixels(from: transformedImage)
+                    let analysis = try detector.analyze(
+                        bgraPixels: pixels,
+                        width: transformedImage.width,
+                        height: transformedImage.height,
+                        method: detectionMethod,
+                        threshold: threshold
+                    )
+                    record = MoviePrintFrameScanRecord(
+                        frameNumber: frameNumber,
+                        differenceValue: analysis.differenceValue,
+                        meanColor: analysis.meanColorJSON
+                    )
+                }
+            }
+
+            records.append(record)
+            frameNumber += 1
+
+            if frameNumber == 1 || frameNumber % 100 == 0 {
+                let percentage = min(
+                    99.0,
+                    Double(frameNumber) / Double(max(1, session.metadata.frameCount)) * 100.0
+                )
+                await progress?(percentage)
+            }
+
+            // Yield periodically so a cancel request can enter this actor and
+            // stop the sequential reader without blocking the WebKit UI.
+            if frameNumber % 8 == 0 {
+                await Task.yield()
+            }
+        }
+
+        if cancelledSceneScans.contains(fileId) || reader.status == .cancelled {
+            return MoviePrintSceneScanResult(frameCount: frameNumber, records: records, cancelled: true)
+        }
+        if reader.status == .failed {
+            throw MoviePrintMediaEngineError.frameUnavailable(
+                reader.error?.localizedDescription ?? "AVFoundation failed while scanning the video."
+            )
+        }
+        return MoviePrintSceneScanResult(frameCount: frameNumber, records: records, cancelled: false)
+    }
+
+    public func cancelSceneScan(fileId: String) {
+        cancelledSceneScans.insert(fileId)
+    }
+
+    private func bgraPixels(from image: CGImage) throws -> [UInt8] {
+        let rowBytes = image.width * 4
+        var pixels = [UInt8](repeating: 0, count: rowBytes * image.height)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let rendered = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let baseAddress = buffer.baseAddress else { return false }
+            imageContext.render(
+                CIImage(cgImage: image),
+                toBitmap: baseAddress,
+                rowBytes: rowBytes,
+                bounds: CGRect(x: 0, y: 0, width: image.width, height: image.height),
+                format: .BGRA8,
+                colorSpace: colorSpace
+            )
+            return true
+        }
+        guard rendered else {
+            throw MoviePrintMediaEngineError.frameEncodingFailed
+        }
+        return pixels
+    }
+
 
     public func detectInOutPoints(
         fileId: String,
