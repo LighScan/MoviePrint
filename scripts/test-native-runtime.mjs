@@ -62,6 +62,39 @@ test('native SQLite operations keep the database bridge method contract', async 
   ]);
 });
 
+test('native batch frame request preserves ordering and render options', async () => {
+  const calls = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      calls.push({ method, parameters });
+      return parameters.frameNumbers.map(frameNumber => ({
+        requestedFrameNumber: frameNumber,
+        frameNumber,
+        width: 640,
+        height: 360,
+        base64: 'ZGF0YQ==',
+      }));
+    },
+    subscribe: () => () => {},
+  });
+  const result = await runtime.readMediaFrames('file-1', [3, 5, 7], {
+    frameSize: 640,
+    transformObject: { rotationFlag: 3 },
+    useRatio: false,
+  });
+  assert.deepEqual(result.map(frame => frame.requestedFrameNumber), [3, 5, 7]);
+  assert.deepEqual(calls, [{
+    method: 'media.readFrames',
+    parameters: {
+      fileId: 'file-1',
+      frameNumbers: [3, 5, 7],
+      frameSize: 640,
+      transformObject: { rotationFlag: 3 },
+      useRatio: false,
+    },
+  }]);
+});
+
 test('native video session and frame requests preserve their payloads', async () => {
   const calls = [];
   const runtime = createNativeRuntimeAdapter({
