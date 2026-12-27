@@ -7,6 +7,7 @@ import {
   createRendererRuntimeAdapter,
   createUnavailableRuntimeAdapter,
 } from '../app/utils/runtimeAdapter.js';
+import { resolveRuntimePaths } from '../app/utils/runtimePaths.js';
 
 test('runtime selection prefers the Swift bridge when both environments are present', () => {
   const nativeBridge = { request() {}, subscribe() {} };
@@ -226,4 +227,19 @@ test('Electron event subscriptions preserve arguments and detach cleanly', () =>
 test('unimplemented browser operations fail explicitly', async () => {
   const runtime = createUnavailableRuntimeAdapter();
   await assert.rejects(runtime.openInFinder('/Exports', true), /files\.openInFinder/);
+});
+
+test('runtime path helper keeps native and Electron data folders compatible', () => {
+  const native = resolveRuntimePaths({
+    nativePaths: { desktop: '/Users/test/Desktop', userData: '/Users/test/Library/Application Support/MoviePrint_v004' },
+    getPath: () => { throw new Error('Electron lookup must not run for native paths'); },
+  });
+  assert.equal(native.source, 'native');
+  assert.equal(native.userData, '/Users/test/Library/Application Support/MoviePrint_v004');
+
+  const electronPaths = resolveRuntimePaths({
+    getPath: name => name === 'desktop' ? '/Users/test/Desktop' : '/Users/test/Library/Application Support/MoviePrint_v004',
+  });
+  assert.equal(electronPaths.source, 'electron');
+  assert.equal(electronPaths.desktop, native.desktop);
 });
