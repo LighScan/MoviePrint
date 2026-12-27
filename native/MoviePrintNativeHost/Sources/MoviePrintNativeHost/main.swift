@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
+import MoviePrintCore
 import WebKit
 
 private let moviePrintBackground = NSColor(
@@ -381,7 +382,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             return [
                 "path": url.path,
                 "fileExtension": fileExtension,
-                "textChunks": try pngTextChunks(from: data)
+                "textChunks": try PNGTextChunkReader.readTextChunks(from: data)
             ]
         }
 
@@ -395,50 +396,6 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             "fileExtension": fileExtension,
             "jsonText": jsonText
         ]
-    }
-
-    private func pngTextChunks(from data: Data) throws -> [[String: String]] {
-        let bytes = [UInt8](data)
-        let pngSignature: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
-        guard bytes.count >= pngSignature.count,
-              Array(bytes.prefix(pngSignature.count)) == pngSignature else {
-            throw MoviePrintBridgeError.operationFailed("The selected file is not a valid PNG image.")
-        }
-
-        var chunks: [[String: String]] = []
-        var offset = pngSignature.count
-
-        while offset + 12 <= bytes.count {
-            let length = (Int(bytes[offset]) << 24)
-                | (Int(bytes[offset + 1]) << 16)
-                | (Int(bytes[offset + 2]) << 8)
-                | Int(bytes[offset + 3])
-            let type = String(bytes: bytes[offset + 4 ..< offset + 8], encoding: .ascii) ?? ""
-            let payloadStart = offset + 8
-            let payloadEnd = payloadStart + length
-            guard length >= 0, payloadEnd <= bytes.count - 4 else {
-                throw MoviePrintBridgeError.operationFailed("The selected PNG contains an invalid chunk length.")
-            }
-
-            if type == "tEXt" {
-                let payload = Array(bytes[payloadStart ..< payloadEnd])
-                if let separator = payload.firstIndex(of: 0),
-                   let keyword = String(bytes: payload[..<separator], encoding: .isoLatin1),
-                   let value = String(bytes: payload[(separator + 1)...], encoding: .isoLatin1) {
-                    // Preserve the first occurrence, matching the original PNG importer's find() behaviour.
-                    if !chunks.contains(where: { $0["keyword"] == keyword }) {
-                        chunks.append(["keyword": keyword, "text": value])
-                    }
-                }
-            }
-
-            offset = payloadEnd + 4 // skip the chunk CRC
-            if type == "IEND" {
-                break
-            }
-        }
-
-        return chunks
     }
 
     private func fileInfo(atPath path: String) -> Any {
