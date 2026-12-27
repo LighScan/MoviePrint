@@ -36,6 +36,31 @@ test('native Finder requests preserve folder versus file semantics', async () =>
   ]);
 });
 
+test('native movie picker passes selected file descriptors to the existing import contract', async () => {
+  const selectedFiles = [{
+    name: 'Example.mkv',
+    path: '/Movies/Example.mkv',
+    type: 'video/x-matroska',
+    size: 123456,
+    lastModified: 1700000000000,
+  }];
+  const bridge = {
+    request: (method, parameters = {}) => {
+      assert.equal(method, 'files.chooseVideos');
+      assert.deepEqual(parameters, {});
+      return Promise.resolve(selectedFiles);
+    },
+    subscribe: () => () => {},
+  };
+  const runtime = createNativeRuntimeAdapter(bridge);
+  const files = await runtime.chooseVideos();
+  assert.deepEqual(files, selectedFiles);
+  assert.equal(typeof files[0].name, 'string');
+  assert.equal(typeof files[0].path, 'string');
+  assert.equal(typeof files[0].type, 'string');
+  assert.equal(typeof files[0].size, 'number');
+  assert.equal(typeof files[0].lastModified, 'number');
+});
 test('Electron Finder adapter keeps the original shell behaviour', async () => {
   const calls = [];
   const shell = {
