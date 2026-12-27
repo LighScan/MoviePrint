@@ -30,6 +30,39 @@ describe('runtimeAdapter', () => {
     expect(bridge.subscribe).toHaveBeenCalledWith('progress', listener);
   });
 
+  it('reads MoviePrint files and movie-file metadata through native services', async () => {
+    const bridge = {
+      request: jest.fn(method => {
+        if (method === 'files.readMoviePrint') {
+          return Promise.resolve({
+            path: '/Exports/MoviePrint.png',
+            fileExtension: 'png',
+            textChunks: [{ keyword: 'filePath', text: '%2FMovies%2FExample.mov' }],
+          });
+        }
+        if (method === 'files.getFileInfo') {
+          return Promise.resolve({ size: 1234, lastModified: 1700000000000 });
+        }
+        return Promise.resolve(null);
+      }),
+      subscribe: jest.fn(),
+    };
+    const runtime = createNativeRuntimeAdapter(bridge);
+    await expect(runtime.readMoviePrint()).resolves.toEqual({
+      path: '/Exports/MoviePrint.png',
+      fileExtension: 'png',
+      textChunks: [{ keyword: 'filePath', text: '%2FMovies%2FExample.mov' }],
+    });
+    await expect(runtime.getFileInfo('/Movies/Example.mov')).resolves.toEqual({
+      size: 1234,
+      lastModified: 1700000000000,
+    });
+    expect(bridge.request).toHaveBeenNthCalledWith(1, 'files.readMoviePrint');
+    expect(bridge.request).toHaveBeenNthCalledWith(2, 'files.getFileInfo', {
+      path: '/Movies/Example.mov',
+    });
+  });
+
   it('does not pretend that unimplemented legacy IPC works in the native host', async () => {
     const runtime = createNativeRuntimeAdapter({ request: jest.fn(), subscribe: jest.fn() });
     await expect(runtime.sendIPC('message-from-mainWindow-to-opencvWorkerWindow')).rejects.toThrow(
