@@ -1,4 +1,9 @@
-import { isNativeBridgeAvailable, nativePlatform, nativeRequest, subscribeNativeEvent } from './nativeBridge';
+import {
+  isNativeBridgeAvailable,
+  nativePlatform,
+  nativeRequest,
+  subscribeNativeEvent,
+} from './nativeBridge';
 
 describe('nativeBridge', () => {
   let originalBridgeDescriptor;
