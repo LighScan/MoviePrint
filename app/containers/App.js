@@ -1237,7 +1237,8 @@ class App extends Component {
         // run if there is a file readyForPrinting, but not if there is one already printing
         if (
           sheetsToPrint.findIndex(item => item.status === 'printing') === -1 &&
-          sheetsToPrint.findIndex(item => item.status === 'readyForPrinting') > -1
+          sheetsToPrint.findIndex(item => item.status === 'readyForPrinting') > -1 &&
+          (platformRuntime.kind !== 'native' || this.state.nativeExportData === undefined)
         ) {
           // log.debug(sheetsToPrint);
           const sheetToPrint = sheetsToPrint.find(item => item.status === 'readyForPrinting');
@@ -1310,7 +1311,14 @@ class App extends Component {
           });
           // console.log(filesToUpdateStatus);
           // console.log(dataToSend);
-          ipcRenderer.send('message-from-mainWindow-to-workerWindow', 'action-save-MoviePrint', dataToSend);
+          if (platformRuntime.kind === 'native') {
+            // Batch completion is tracked by the saved-file event. Keep
+            // savingMoviePrint false so that event follows the original
+            // save-all branch and marks this sheet as done.
+            this.setState({ nativeExportData: dataToSend });
+          } else {
+            ipcRenderer.send('message-from-mainWindow-to-workerWindow', 'action-save-MoviePrint', dataToSend);
+          }
         }
 
         // only update sheetsToPrint if there is any update
