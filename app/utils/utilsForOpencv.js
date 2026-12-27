@@ -5,7 +5,7 @@ import { DEFAULT_THUMB_JPG_QUALITY, DEFAULT_THUMB_FORMAT, OUTPUT_FORMAT, SHOT_DE
 import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
-const opencv = platformRuntime.kind === 'electron' ? require('opencv4nodejs') : undefined;
+const opencv = platformRuntime.kind === 'electron' ? window.require('opencv4nodejs') : undefined;
 const ipcRenderer = platformRuntime.kind === 'electron'
   ? window.require('electron').ipcRenderer
   : {
