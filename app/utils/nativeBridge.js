@@ -42,6 +42,8 @@ export const nativePlatform = Object.freeze({
   startFileAccess: path => nativeRequest('files.startAccess', { path }),
   stopFileAccess: path => nativeRequest('files.stopAccess', { path }),
   revealInFinder: path => nativeRequest('files.revealInFinder', { path }),
+  openInFinder: (path, isFolder = false) =>
+    nativeRequest('files.openInFinder', { path, isFolder }),
   openExternal: url => nativeRequest('app.openExternal', { url }),
   log: (level, message) => nativeRequest('app.log', { level, message }),
   subscribe: (eventName, listener) => subscribeNativeEvent(eventName, listener),
