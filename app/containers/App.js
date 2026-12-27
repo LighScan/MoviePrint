@@ -328,13 +328,13 @@ const ipcRenderer = electronRuntime
       },
     };
 const dialog = electronRuntime && electronRuntime.remote ? electronRuntime.remote.dialog : undefined;
-const fs = platformRuntime.kind === 'electron' ? require('fs') : undefined;
-const opencv = platformRuntime.kind === 'electron' ? require('opencv4nodejs') : undefined;
+const fs = platformRuntime.kind === 'electron' ? window.require('fs') : undefined;
+const opencv = platformRuntime.kind === 'electron' ? window.require('opencv4nodejs') : undefined;
 
 const moviePrintDB = platformRuntime.kind === 'native'
   ? undefined
   : (() => {
-      const Database = require('better-sqlite3');
+      const Database = window.require('better-sqlite3');
       const database = new Database(FRAMESDB_PATH, { verbose: console.log });
       database.pragma('journal_mode = WAL');
       return database;
