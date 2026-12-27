@@ -274,6 +274,9 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             }
             return directory
 
+        case "files.saveTextFile":
+            return try saveTextFile(parameters)
+
         case "files.startAccess":
             guard let path = parameters["path"] as? String else {
                 throw MoviePrintBridgeError.invalidParameters("A file path is required.")
@@ -371,6 +374,44 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         }
     }
 
+    private func saveTextFile(_ parameters: [String: Any]) throws -> Any {
+        guard let defaultPath = parameters["defaultPath"] as? String,
+              let text = parameters["text"] as? String else {
+            throw MoviePrintBridgeError.invalidParameters("A default export path and text contents are required.")
+        }
+
+        let defaultURL = URL(fileURLWithPath: defaultPath)
+        let panel = NSSavePanel()
+        panel.title = "Export MoviePrint"
+        panel.prompt = "Export"
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.nameFieldStringValue = defaultURL.lastPathComponent
+        panel.directoryURL = defaultURL.deletingLastPathComponent()
+
+        guard panel.runModal() == .OK, let url = panel.url else {
+            return NSNull()
+        }
+
+        let didStartAccess = url.startAccessingSecurityScopedResource()
+        defer {
+            if didStartAccess {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        do {
+            try Data(text.utf8).write(to: url, options: .atomic)
+        } catch {
+            throw MoviePrintBridgeError.operationFailed(
+                "Could not export file: \\(error.localizedDescription)"
+            )
+        }
+
+        let successMessage = "MoviePrint JSON exported successfully: \\(url.path)"
+        emit(event: "progressMessage", arguments: ["info", successMessage, 3000])
+        return ["saved": true, "path": url.path]
+    }
     private func chooseExportDirectory() -> [String: String]? {
         let panel = NSOpenPanel()
         panel.title = "Choose Export Folder"
