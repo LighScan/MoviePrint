@@ -404,6 +404,71 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 "duration": metadata.duration
             ]
 
+        case "media.scanScenes":
+            guard let fileId = parameters["fileId"] as? String,
+                  let filePath = parameters["filePath"] as? String,
+                  let sheetId = parameters["sheetId"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID, video path and sheet ID are required.")
+            }
+            let transformDictionary = parameters["transformObject"] as? [String: Any] ?? [:]
+            let transformData = try JSONSerialization.data(withJSONObject: transformDictionary)
+            let transform = try JSONDecoder().decode(MoviePrintTransform.self, from: transformData)
+            let detectionMethod = MoviePrintShotDetectionMethod(
+                rawValue: parameters["detectionMethod"] as? String ?? "meanAverage"
+            ) ?? .meanAverage
+            let useRatio = parameters["useRatio"] as? Bool ?? false
+            let threshold = parameters["threshold"] as? Double ?? 6.0
+
+            emit(event: "clearScenes", arguments: [fileId, sheetId])
+            let startedAt = Date()
+            let result = try await mediaEngine.scanScenes(
+                fileId: fileId,
+                useRatio: useRatio,
+                threshold: threshold,
+                transform: transform,
+                detectionMethod: detectionMethod,
+                progress: { [weak self] percentage in
+                    await MainActor.run {
+                        self?.emit(event: "progress", arguments: [fileId, percentage])
+                    }
+                }
+            )
+
+            if result.cancelled {
+                emit(
+                    event: "progressMessage",
+                    arguments: ["error", "File scanning cancelled at frame \\(result.frameCount)", 6000]
+                )
+                return ["cancelled": true, "frameCount": result.frameCount]
+            }
+
+            try databaseInstance().insertFrameScanArray(result.records, fileId: fileId)
+            let elapsed = max(0.001, Date().timeIntervalSince(startedAt))
+            let scanDuration = elapsed > 180
+                ? "\\(Int(elapsed / 60)) minutes"
+                : "\\(Int(elapsed)) seconds"
+            let framesPerSecond = Int(Double(result.frameCount) / elapsed)
+            let message = "File scanning took \\(scanDuration) (\\(framesPerSecond) fps)"
+
+            emit(
+                event: "received-get-file-scan",
+                arguments: [fileId, filePath, useRatio, sheetId]
+            )
+            emit(event: "progress", arguments: [fileId, 100])
+            emit(event: "progressMessage", arguments: ["info", message, 5000])
+            return [
+                "cancelled": false,
+                "frameCount": result.frameCount,
+                "savedFrameMetrics": result.records.count
+            ]
+
+        case "media.cancelSceneScan":
+            guard let fileId = parameters["fileId"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID is required.")
+            }
+            await mediaEngine.cancelSceneScan(fileId: fileId)
+            return ["cancelled": true]
+
         case "media.detectInOutPoints":
             guard let fileId = parameters["fileId"] as? String else {
                 throw MoviePrintBridgeError.invalidParameters("A file ID is required.")
