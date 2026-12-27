@@ -11,11 +11,15 @@ The adapter does not change the existing UI, Redux state, event names, payloads,
 
 ## Implemented contract
 
-Both adapters expose the same method names for the identified platform services: appInfo(), dataDirectory(), chooseVideos(), chooseExportDirectory(), startFileAccess(path), stopFileAccess(path), revealInFinder(path), openExternal(url), log(level, message), and subscribe(eventName, listener).
+Both adapters expose the same method names for the identified platform services: appInfo(), dataDirectory(), chooseVideos(), chooseExportDirectory(), startFileAccess(path), stopFileAccess(path), revealInFinder(path), openInFinder(path, isFolder), openExternal(url), log(level, message), and subscribe(eventName, listener).
 
 The Swift bridge also exposes subscribe(eventName, listener). Native-to-renderer events are dispatched with an event object followed by positional arguments, matching the shape expected by legacy ipcRenderer.on handlers.
 
 The Electron adapter uses Electron's asynchronous dialog API and maps its results into the same result shape returned by the Swift bridge. It is constructed lazily; importing it in WKWebView does not import the Electron package.
+
+## First integrated UI operation
+
+The existing App.js Finder action now calls openInFinder(path, isFolder) through the shared adapter. This preserves the original distinction: opening an output folder versus selecting a movie file in Finder. Electron continues to use its original shell operations; the native host uses NSWorkspace. Errors are logged instead of silently ignored.
 
 ## Explicitly not migrated yet
 
