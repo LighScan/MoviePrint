@@ -1,5 +1,5 @@
 import pathR from 'path';
-import log from 'electron-log';
+import log from './logger';
 import { DEFAULT_THUMB_JPG_QUALITY, DEFAULT_THUMB_FORMAT } from './constants';
 import { ensureDirectoryExistence, getFilePathObject } from './utils';
 import { getBase64Object } from './utilsForOpencv';
