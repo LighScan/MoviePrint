@@ -1,0 +1,158 @@
+/*
+ * Shared runtime boundary for the legacy Electron renderer and native host.
+ * This module is not wired into App.js yet: existing IPC and synchronous dialog
+ * call sites will move only when native equivalents preserve their behaviour.
+ */
+
+const unsupported = (runtimeName, capability) =>
+  Promise.reject(
+    new Error('MoviePrint ' + runtimeName + ' runtime does not implement "' + capability + '" yet.'),
+  );
+
+const fileNameFromPath = filePath => filePath.split(/[\\/]/).pop() || filePath;
+
+export const createNativeRuntimeAdapter = bridge => {
+  if (!bridge || typeof bridge.request !== 'function' || typeof bridge.subscribe !== 'function') {
+    throw new TypeError('The native runtime requires request() and subscribe() bridge methods.');
+  }
+
+  return Object.freeze({
+    kind: 'native',
+    capabilities: Object.freeze({
+      appInfo: true,
+      dataDirectory: true,
+      fileDialogs: true,
+      securityScopedFileAccess: true,
+      externalLinks: true,
+      nativeEvents: true,
+      legacyIPC: false,
+    }),
+    appInfo: () => bridge.request('app.info'),
+    dataDirectory: () => bridge.request('app.dataDirectory'),
+    chooseVideos: () => bridge.request('files.chooseVideos'),
+    chooseExportDirectory: () => bridge.request('files.chooseExportDirectory'),
+    startFileAccess: path => bridge.request('files.startAccess', { path }),
+    stopFileAccess: path => bridge.request('files.stopAccess', { path }),
+    revealInFinder: path => bridge.request('files.revealInFinder', { path }),
+    openExternal: url => bridge.request('app.openExternal', { url }),
+    log: (level, message) => bridge.request('app.log', { level, message }),
+    subscribe: (eventName, listener) => bridge.subscribe(eventName, listener),
+    sendIPC: channel => unsupported('native', 'legacy IPC channel: ' + channel),
+  });
+};
+
+export const createElectronRuntimeAdapter = electron => {
+  const remote = electron && (electron.remote || electron);
+  const ipcRenderer = electron && electron.ipcRenderer;
+
+  if (!remote || !remote.app || !remote.dialog || !remote.shell || !ipcRenderer ||
+      typeof ipcRenderer.on !== 'function' || typeof ipcRenderer.send !== 'function') {
+    throw new TypeError('The Electron runtime is missing app, dialog, shell, or ipcRenderer APIs.');
+  }
+
+  const app = remote.app;
+  const dialog = remote.dialog;
+  const shell = remote.shell;
+
+  return Object.freeze({
+    kind: 'electron',
+    capabilities: Object.freeze({
+      appInfo: true,
+      dataDirectory: true,
+      fileDialogs: true,
+      securityScopedFileAccess: true,
+      externalLinks: true,
+      nativeEvents: true,
+      legacyIPC: true,
+    }),
+    appInfo: () => Promise.resolve({
+      name: app.getName(),
+      version: app.getVersion(),
+      platform: typeof process !== 'undefined' ? process.platform : 'unknown',
+      architecture: typeof process !== 'undefined' ? process.arch : 'unknown',
+      bridgeVersion: 1,
+    }),
+    dataDirectory: () => Promise.resolve({ path: app.getPath('userData') }),
+    chooseVideos: async () => {
+      const result = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] });
+      const paths = result && Array.isArray(result.filePaths) ? result.filePaths : [];
+      return paths.map(path => ({ name: fileNameFromPath(path), path }));
+    },
+    chooseExportDirectory: async () => {
+      const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
+      const paths = result && Array.isArray(result.filePaths) ? result.filePaths : [];
+      return paths.length > 0 ? { path: paths[0] } : null;
+    },
+    startFileAccess: path => Promise.resolve({ path, accessGranted: true }),
+    stopFileAccess: path => Promise.resolve({ path, stopped: true }),
+    revealInFinder: path => Promise.resolve(shell.showItemInFolder(path)),
+    openExternal: url => Promise.resolve(shell.openExternal(url)),
+    log: (level, message) => {
+      const logger = console[level] || console.log;
+      logger.call(console, message);
+      return Promise.resolve({ logged: true });
+    },
+    subscribe: (channel, listener) => {
+      const wrappedListener = (event, ...args) => listener(event, ...args);
+      ipcRenderer.on(channel, wrappedListener);
+      return () => {
+        if (typeof ipcRenderer.removeListener === 'function') {
+          ipcRenderer.removeListener(channel, wrappedListener);
+        }
+      };
+    },
+    sendIPC: (channel, ...args) => ipcRenderer.send(channel, ...args),
+  });
+};
+
+export const createUnavailableRuntimeAdapter = () =>
+  Object.freeze({
+    kind: 'browser',
+    capabilities: Object.freeze({
+      appInfo: false, dataDirectory: false, fileDialogs: false,
+      securityScopedFileAccess: false, externalLinks: false,
+      nativeEvents: false, legacyIPC: false,
+    }),
+    appInfo: () => unsupported('browser', 'app.info'),
+    dataDirectory: () => unsupported('browser', 'app.dataDirectory'),
+    chooseVideos: () => unsupported('browser', 'files.chooseVideos'),
+    chooseExportDirectory: () => unsupported('browser', 'files.chooseExportDirectory'),
+    startFileAccess: () => unsupported('browser', 'files.startAccess'),
+    stopFileAccess: () => unsupported('browser', 'files.stopAccess'),
+    revealInFinder: () => unsupported('browser', 'files.revealInFinder'),
+    openExternal: () => unsupported('browser', 'app.openExternal'),
+    log: () => unsupported('browser', 'app.log'),
+    subscribe: () => {
+      throw new Error('MoviePrint browser runtime does not implement native events.');
+    },
+    sendIPC: channel => unsupported('browser', 'legacy IPC channel: ' + channel),
+  });
+
+export const createRendererRuntimeAdapter = ({ nativeBridge, electron } = {}) => {
+  if (nativeBridge && typeof nativeBridge.request === 'function' &&
+      typeof nativeBridge.subscribe === 'function') {
+    return createNativeRuntimeAdapter(nativeBridge);
+  }
+  if (electron) return createElectronRuntimeAdapter(electron);
+  return createUnavailableRuntimeAdapter();
+};
+
+export const resolveRendererRuntimeAdapter = () => {
+  if (typeof window === 'undefined') return createUnavailableRuntimeAdapter();
+
+  const nativeBridge = window.MoviePrintNative;
+  if (nativeBridge && typeof nativeBridge.request === 'function' &&
+      typeof nativeBridge.subscribe === 'function') {
+    return createNativeRuntimeAdapter(nativeBridge);
+  }
+
+  // Resolve Electron lazily so importing this module in WKWebView never imports it.
+  if (typeof window.require === 'function') {
+    try {
+      return createElectronRuntimeAdapter(window.require('electron'));
+    } catch (error) {
+      void error;
+    }
+  }
+  return createUnavailableRuntimeAdapter();
+};
