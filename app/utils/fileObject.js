@@ -1,5 +1,5 @@
 // import Dexie from 'dexie';
-import log from 'electron-log';
+import log from './logger';
 import imageDB from './db';
 
 const FileObject = imageDB.frameList.defineClass({
