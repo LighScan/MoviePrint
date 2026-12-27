@@ -38,6 +38,8 @@ export const nativePlatform = Object.freeze({
   appInfo: () => nativeRequest('app.info'),
   openMediaSession: (fileId, filePath) =>
     nativeRequest('media.openSession', { fileId, filePath }),
+  detectInOutPoints: (fileId, useRatio, options = {}) =>
+    nativeRequest('media.detectInOutPoints', { fileId, useRatio, ...options }),
   closeMediaSession: fileId =>
     nativeRequest('media.closeSession', { fileId }),
   closeAllMediaSessions: () =>
