@@ -25,6 +25,7 @@ import text from 'png-chunk-text';
 import { Zoom, ToastContainer, toast } from 'react-toastify';
 import axios from 'axios';
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
+import imageDB from '../utils/db';
 
 import '../app.global.css';
 import FileList from './FileList';
@@ -197,6 +198,8 @@ import {
 import {
   DEFAULT_COLUMN_COUNT,
   DEFAULT_MIN_MOVIEPRINTWIDTH_MARGIN,
+  IN_OUT_POINT_SEARCH_LENGTH,
+  IN_OUT_POINT_SEARCH_THRESHOLD,
   DEFAULT_THUMB_COUNT_MAX,
   DEFAULT_THUMB_COUNT,
   DEFAULT_TIMELINEVIEW_SECONDS_PER_ROW,
@@ -235,7 +238,8 @@ const electronRuntime = platformRuntime.kind === 'electron' && typeof window.req
 const ipcRenderer = electronRuntime
   ? electronRuntime.ipcRenderer
   : {
-      on: (channel, listener) => platformRuntime.subscribe(channel, listener),
+      on: (channel, listener) =>
+        platformRuntime.subscribe(channel, (...args) => listener({ sender: null }, ...args)),
       send: (channel, ...args) => {
         platformRuntime.sendIPC(channel, ...args).catch(error => {
           log.error('The native host has not migrated this IPC channel yet:', channel, error);
@@ -1042,8 +1046,17 @@ class App extends Component {
       }
     }
 
-    // get objecturls from all frames in imagedb
-    ipcRenderer.send('message-from-mainWindow-to-databaseWorkerWindow', 'get-arrayOfObjectUrls');
+    if (platformRuntime.kind === 'native') {
+      this.loadNativeCachedObjectUrls().catch(error => log.error('Could not restore native thumbnail cache:', error));
+      if (file && file.id && file.path) {
+        platformRuntime.openMediaSession(file.id, file.path).catch(error => {
+          log.error('Could not open the active movie in the native media engine:', error);
+        });
+      }
+    } else {
+      // get objecturls from all frames in imagedb
+      ipcRenderer.send('message-from-mainWindow-to-databaseWorkerWindow', 'get-arrayOfObjectUrls');
+    }
   }
 
   componentDidUpdate(prevProps, prevState) {
@@ -1060,13 +1073,32 @@ class App extends Component {
     const { visibilityFilter } = visibilitySettings;
 
     if (filesToLoad.length !== 0 && prevState.filesToLoad.length !== filesToLoad.length) {
-      ipcRenderer.send(
-        'message-from-mainWindow-to-opencvWorkerWindow',
-        'send-get-file-details',
-        filesToLoad[0].id,
-        filesToLoad[0].path,
-        filesToLoad[0].posterFrameId,
-      );
+      if (platformRuntime.kind === 'native') {
+        const firstFile = filesToLoad[0];
+        this.loadNativeMovie(firstFile.id, firstFile.path, firstFile.posterFrameId);
+      } else {
+        ipcRenderer.send(
+          'message-from-mainWindow-to-opencvWorkerWindow',
+          'send-get-file-details',
+          filesToLoad[0].id,
+          filesToLoad[0].path,
+          filesToLoad[0].posterFrameId,
+        );
+      }
+    }
+
+    if (
+      platformRuntime.kind === 'native' &&
+      getObjectProperty(() => file.id) &&
+      getObjectProperty(() => file.path) &&
+      getObjectProperty(() => prevProps.file.id) !== file.id
+    ) {
+      if (getObjectProperty(() => prevProps.file.id)) {
+        platformRuntime.closeMediaSession(prevProps.file.id).catch(error => log.error(error));
+      }
+      platformRuntime.openMediaSession(file.id, file.path).catch(error => {
+        log.error('Could not open the selected movie in the native media engine:', error);
+      });
     }
 
     // check if all files have been initially loaded (have gotten file details like frameCount)
@@ -1311,6 +1343,9 @@ class App extends Component {
   }
 
   componentWillUnmount() {
+    if (platformRuntime.kind === 'native') {
+      platformRuntime.closeAllMediaSessions().catch(error => log.error(error));
+    }
     const { dispatch } = this.props;
 
     document.removeEventListener('keydown', this.handleKeyPress);
@@ -1575,6 +1610,129 @@ class App extends Component {
       });
     }
   }
+
+  loadNativeCachedObjectUrls = async () => {
+    if (!imageDB.isOpen()) {
+      await imageDB.open();
+    }
+
+    const total = await imageDB.frameList.count();
+    const pageSize = 75;
+    for (let offset = 0; offset < total; offset += pageSize) {
+      const frames = await imageDB.frameList.orderBy('frameId').offset(offset).limit(pageSize).toArray();
+      const pageOfUrls = {};
+      frames.forEach(frame => {
+        if (frame.data) {
+          pageOfUrls[frame.frameId] = window.URL.createObjectURL(frame.data);
+        }
+      });
+      if (Object.keys(pageOfUrls).length > 0) {
+        this.setState(state => ({
+          objectUrlObjects: { ...state.objectUrlObjects, ...pageOfUrls },
+        }));
+      }
+      await new Promise(resolve => window.requestAnimationFrame(resolve));
+    }
+  };
+
+  loadNativeMovie = async (fileId, filePath, posterFrameId, onlyReplace = false, onlyImport = false) => {
+    const { dispatch, settings } = this.props;
+    try {
+      const metadata = await platformRuntime.openMediaSession(fileId, filePath);
+      dispatch(
+        updateFileDetails(
+          fileId,
+          metadata.frameCount,
+          metadata.width,
+          metadata.height,
+          metadata.fps,
+          metadata.fourCC,
+        ),
+      );
+
+      const posterFrameNumber = Math.max(0, Math.floor(metadata.frameCount / 2));
+      const posterFrame = await platformRuntime.readMediaFrame(fileId, posterFrameNumber, {
+        useRatio: false,
+        frameSize: 0,
+        imageFormat: 'jpg',
+        jpegQuality: 95,
+        transformObject: TRANSFORMOBJECT_INIT,
+        useAspectRatio: false,
+      });
+
+      if (!posterFrame || !posterFrame.base64) {
+        throw new Error('The native media engine did not return a poster frame.');
+      }
+
+      const binary = window.atob(posterFrame.base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+      }
+      const blob = new Blob([bytes], { type: posterFrame.mimeType || 'image/jpeg' });
+      if (!imageDB.isOpen()) {
+        await imageDB.open();
+      }
+      await imageDB.frameList.put({
+        frameId: posterFrameId,
+        fileId,
+        frameNumber: posterFrame.frameNumber + 1,
+        data: blob,
+      });
+
+      const posterObjectUrl = window.URL.createObjectURL(blob);
+      this.setState(state => ({
+        objectUrlObjects: {
+          ...state.objectUrlObjects,
+          [posterFrameId]: posterObjectUrl,
+        },
+      }));
+
+      const useRatio = posterFrame.frameNumber !== posterFrameNumber;
+      dispatch(updateFileDetailUseRatio(fileId, useRatio));
+
+      if (!onlyReplace && !onlyImport) {
+        let inOutPoints;
+        if (settings.defaultDetectInOutPoint) {
+          inOutPoints = await platformRuntime.detectInOutPoints(fileId, useRatio, {
+            searchLength: IN_OUT_POINT_SEARCH_LENGTH,
+            threshold: IN_OUT_POINT_SEARCH_THRESHOLD,
+          });
+        } else {
+          inOutPoints = {
+            fadeInPoint: 0,
+            fadeOutPoint: metadata.frameCount - 1,
+          };
+        }
+        dispatch(updateInOutPoint(fileId, inOutPoints.fadeInPoint, inOutPoints.fadeOutPoint));
+
+        const queuedFile = this.state.filesToLoad.find(item => item.id === fileId);
+        if (queuedFile) {
+          this.setState(state => ({
+            filesToLoad: state.filesToLoad.filter(item => item.id !== fileId),
+            loadingFirstFile: false,
+          }), () => {
+            if (queuedFile.displayMe) {
+              this.onAddIntervalSheetClick(fileId);
+            }
+          });
+        }
+      }
+    } catch (error) {
+      log.error('Could not load movie through the native media engine:', error);
+      this.showMessage(
+        `Could not load movie: ${error.message || error}`,
+        5000,
+        'error',
+      );
+      await platformRuntime.closeMediaSession(fileId).catch(closeError => log.error(closeError));
+      dispatch(removeMovieListItem(fileId));
+      this.setState(state => ({
+        filesToLoad: state.filesToLoad.filter(item => item.id !== fileId),
+        loadingFirstFile: false,
+      }));
+    }
+  };
 
   onDragEnter() {
     this.setState({
@@ -2405,15 +2563,19 @@ ${exportObject}`;
       dispatch(updateSheetColumnCount(fileId, sheetId, columnCount));
       dispatch(setCurrentFileId(fileId));
 
-      ipcRenderer.send(
-        'message-from-mainWindow-to-opencvWorkerWindow',
-        'send-get-file-details',
-        fileId,
-        newFilePath,
-        posterFrameId,
-        false,
-        true,
-      );
+      if (platformRuntime.kind === 'native') {
+        this.loadNativeMovie(fileId, newFilePath, posterFrameId, false, true);
+      } else {
+        ipcRenderer.send(
+          'message-from-mainWindow-to-opencvWorkerWindow',
+          'send-get-file-details',
+          fileId,
+          newFilePath,
+          posterFrameId,
+          false,
+          true,
+        );
+      }
     } else {
       this.showMessage('No fitting data found or embedded', 3000, 'error');
     }
