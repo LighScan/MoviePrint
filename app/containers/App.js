@@ -3525,13 +3525,29 @@ ${exportObject}`;
   };
 
   onImportMoviePrint = (filePath = undefined) => {
-    const { dispatch } = this.props;
-    const { files, settings } = this.props;
     log.debug('onImportMoviePrint');
+
+    // The Swift host selects and reads the project file itself. It extracts PNG
+    // tEXt chunks natively, so binary image data never has to cross the JS bridge.
+    if (filePath === undefined && platformRuntime.kind === 'native') {
+      platformRuntime
+        .readMoviePrint()
+        .then(importFile => {
+          if (importFile) {
+            return this.importMoviePrintData(importFile.path, importFile);
+          }
+          return undefined;
+        })
+        .catch(error => {
+          log.error(error);
+          this.showMessage(error.message || 'Could not import MoviePrint file.', 5000, 'error');
+        });
+      return;
+    }
 
     let newPath = filePath;
 
-    // skip dialog if filePath already available
+    // Keep the original Electron dialog and file-reading path unchanged.
     if (filePath === undefined) {
       const newPathArray = dialog.showOpenDialogSync({
         filters: [{ name: 'PNG or JSON', extensions: ['png', 'json'] }],
@@ -3546,136 +3562,152 @@ ${exportObject}`;
         if (err) {
           return log.error(err);
         }
-        const fileExtension = path.extname(newPath).toLowerCase();
+        this.importMoviePrintData(newPath, data).catch(error => {
+          log.error(error);
+          this.showMessage(error.message || 'Could not import MoviePrint file.', 5000, 'error');
+        });
+      });
+    }
+  };
 
-        let newFilePath;
-        let transformObject;
-        let columnCount;
-        let frameNumberArray;
-        let sceneArray;
-        let dataAvailable = false;
+  importMoviePrintData = async (newPath, data) => {
+    const { dispatch, files, settings } = this.props;
+    const fileExtension = data && data.fileExtension
+      ? data.fileExtension.toLowerCase()
+      : path.extname(newPath).toLowerCase();
 
-        if (fileExtension === '.png') {
-          const chunks = extract(data);
-          const textChunks = chunks.filter(chunk => chunk.name === 'tEXt').map(chunk => text.decode(chunk.data));
-          log.debug(`The png file ${newPath} has the following data embedded:`);
-          log.debug(textChunks);
+    let newFilePath;
+    let transformObject;
+    let columnCount;
+    let frameNumberArray;
+    let sceneArray;
+    let dataAvailable = false;
 
-          if (textChunks.length !== 0) {
-            newFilePath = decodeURIComponent(textChunks.find(chunk => chunk.keyword === 'filePath').text);
-            const transformObjectString = textChunks.find(chunk => chunk.keyword === 'transformObject').text;
-            transformObject = transformObjectString !== 'undefined' ? JSON.parse(transformObjectString) : undefined;
-            columnCount = Number(textChunks.find(chunk => chunk.keyword === 'columnCount').text);
-            const frameNumberArrayString = textChunks.find(chunk => chunk.keyword === 'frameNumberArray').text;
-            frameNumberArray = frameNumberArrayString !== 'undefined' ? JSON.parse(frameNumberArrayString) : undefined;
-            const sceneArrayString = textChunks.find(chunk => chunk.keyword === 'sceneArray').text;
-            sceneArray = sceneArrayString !== 'undefined' ? JSON.parse(sceneArrayString) : undefined;
-            if (
-              (frameNumberArray !== undefined && frameNumberArray.length > 0) ||
-              (sceneArray !== undefined && sceneArray.length > 0)
-            ) {
-              dataAvailable = true;
-            }
-          }
-        } else {
-          const jsonData = JSON.parse(data);
-          log.debug(`The json file ${newPath} has the following data:`);
-          log.debug(jsonData);
+    if (fileExtension === '.png' || fileExtension === 'png') {
+      const textChunks = Array.isArray(data && data.textChunks)
+        ? data.textChunks
+        : extract(data).filter(chunk => chunk.name === 'tEXt').map(chunk => text.decode(chunk.data));
+      log.debug(`The png file ${newPath} has the following data embedded:`);
+      log.debug(textChunks);
 
-          newFilePath = jsonData.filePath;
-          transformObject = jsonData.transformObject;
-          columnCount = Number(jsonData.columnCount);
-          frameNumberArray = jsonData.frameNumberArray;
-          sceneArray = jsonData.sceneArray;
+      if (textChunks.length !== 0) {
+        const getTextChunk = keyword => textChunks.find(chunk => chunk.keyword === keyword);
+        const filePathChunk = getTextChunk('filePath');
+        const transformObjectChunk = getTextChunk('transformObject');
+        const columnCountChunk = getTextChunk('columnCount');
+        const frameNumberArrayChunk = getTextChunk('frameNumberArray');
+        const sceneArrayChunk = getTextChunk('sceneArray');
+
+        if (filePathChunk && columnCountChunk && frameNumberArrayChunk && sceneArrayChunk) {
+          newFilePath = decodeURIComponent(filePathChunk.text);
+          const transformObjectString = transformObjectChunk ? transformObjectChunk.text : 'undefined';
+          transformObject = transformObjectString !== 'undefined' ? JSON.parse(transformObjectString) : undefined;
+          columnCount = Number(columnCountChunk.text);
+          const frameNumberArrayString = frameNumberArrayChunk.text;
+          frameNumberArray = frameNumberArrayString !== 'undefined' ? JSON.parse(frameNumberArrayString) : undefined;
+          const sceneArrayString = sceneArrayChunk.text;
+          sceneArray = sceneArrayString !== 'undefined' ? JSON.parse(sceneArrayString) : undefined;
           if (
-            newFilePath !== undefined &&
-            columnCount !== undefined &&
+            newFilePath &&
             ((frameNumberArray !== undefined && frameNumberArray.length > 0) ||
               (sceneArray !== undefined && sceneArray.length > 0))
           ) {
             dataAvailable = true;
           }
         }
+      }
+    } else {
+      const jsonText = data && typeof data.jsonText === 'string' ? data.jsonText : data;
+      const jsonData = JSON.parse(jsonText);
+      log.debug(`The json file ${newPath} has the following data:`);
+      log.debug(jsonData);
 
-        if (dataAvailable) {
-          this.showMessage('Data was found! Loading...', 3000, 'success');
-          const fileName = path.basename(newFilePath);
-          const { lastModified, size } = getFileStatsObject(newFilePath) || {};
+      newFilePath = jsonData.filePath;
+      transformObject = jsonData.transformObject;
+      columnCount = Number(jsonData.columnCount);
+      frameNumberArray = jsonData.frameNumberArray;
+      sceneArray = jsonData.sceneArray;
+      if (
+        newFilePath !== undefined &&
+        columnCount !== undefined &&
+        ((frameNumberArray !== undefined && frameNumberArray.length > 0) ||
+          (sceneArray !== undefined && sceneArray.length > 0))
+      ) {
+        dataAvailable = true;
+      }
+    }
 
-          const fileId = uuidV4();
-          const posterFrameId = uuidV4();
-          const sheetId = uuidV4();
+    if (dataAvailable) {
+      this.showMessage('Data was found! Loading...', 3000, 'success');
+      const fileName = path.basename(newFilePath);
+      const fileStats = platformRuntime.kind === 'native'
+        ? await platformRuntime.getFileInfo(newFilePath)
+        : getFileStatsObject(newFilePath);
+      const { lastModified, size } = fileStats || {};
 
-          let transformObjectToAdd;
-          if (transformObject !== undefined) {
-            transformObjectToAdd = {
-              // rotationFlag: transformObject.rotationFlag || RotateFlags.NO_ROTATION,
-              rotationFlag: RotateFlags.NO_ROTATION, // ignoring rotationFlag for now as the capturing in the correct orientation is not yet solved
-              cropTop: transformObject.cropTop || 0,
-              cropBottom: transformObject.cropBottom || 0,
-              cropLeft: transformObject.cropLeft || 0,
-              cropRight: transformObject.cropRight || 0,
-              aspectRatioInv: transformObject.aspectRatioInv || null,
-            };
-          }
+      const fileId = uuidV4();
+      const posterFrameId = uuidV4();
+      const sheetId = uuidV4();
 
-          const fileToAdd = {
-            id: fileId,
-            lastModified,
-            name: fileName,
-            path: newFilePath,
-            size,
-            fileMissingStatus: lastModified === undefined, // if lastModified is undefined than file missing
-            posterFrameId,
-            transformObject: transformObjectToAdd,
-          };
-          dispatch({
-            type: 'ADD_MOVIE_LIST_ITEMS',
-            payload: [fileToAdd],
-          });
+      let transformObjectToAdd;
+      if (transformObject !== undefined) {
+        transformObjectToAdd = {
+          // rotationFlag: transformObject.rotationFlag || RotateFlags.NO_ROTATION,
+          rotationFlag: RotateFlags.NO_ROTATION, // ignoring rotationFlag for now as the capturing in the correct orientation is not yet solved
+          cropTop: transformObject.cropTop || 0,
+          cropBottom: transformObject.cropBottom || 0,
+          cropLeft: transformObject.cropLeft || 0,
+          cropRight: transformObject.cropRight || 0,
+          aspectRatioInv: transformObject.aspectRatioInv || null,
+        };
+      }
 
-          // sceneArray
-          // colorArray: (3) [134, 134, 98]
-          // fileId: "099371a6-5ec7-4a06-8c65-dd853b64df5e"
-          // hidden: false
-          // length: 430
-          // sceneId: "7cba705c-a003-48e4-8b1a-963e6bb9ad3b"
-          // sheetId: "4f545281-815b-4ab2-b8bd-ae2377daabc1"
-          // start: 0
-
-          // make interval sheet if frameNumberArray else shot based sheet
-          if (frameNumberArray !== undefined) {
-            dispatch(addNewThumbsWithOrder(fileToAdd, sheetId, frameNumberArray, settings.defaultCachedFramesSize));
-            dispatch(updateSheetType(fileId, sheetId, SHEET_TYPE.INTERVAL));
-            dispatch(updateSheetView(fileId, sheetId, SHEET_VIEW.GRIDVIEW));
-          } else {
-            const clearOldScenes = true;
-            dispatch(
-              addScenesFromSceneList(fileToAdd, sceneArray, clearOldScenes, settings.defaultCachedFramesSize, sheetId),
-            );
-            dispatch(updateSheetType(fileId, sheetId, SHEET_TYPE.SCENES));
-            dispatch(updateSheetView(fileId, sheetId, SHEET_VIEW.TIMELINEVIEW));
-          }
-
-          dispatch(updateSheetName(fileId, sheetId, getNewSheetName(getSheetCount(files, fileId)))); // set name on file
-          dispatch(updateSheetCounter(fileId));
-          dispatch(setCurrentSheetId(sheetId));
-          dispatch(updateSheetColumnCount(fileId, sheetId, columnCount));
-          dispatch(setCurrentFileId(fileId));
-
-          ipcRenderer.send(
-            'message-from-mainWindow-to-opencvWorkerWindow',
-            'send-get-file-details',
-            fileId,
-            newFilePath,
-            posterFrameId,
-            false,
-            true,
-          );
-        } else {
-          this.showMessage('No fitting data found or embedded', 3000, 'error');
-        }
+      const fileToAdd = {
+        id: fileId,
+        lastModified,
+        name: fileName,
+        path: newFilePath,
+        size,
+        fileMissingStatus: lastModified === undefined, // if lastModified is undefined than the file is missing
+        posterFrameId,
+        transformObject: transformObjectToAdd,
+      };
+      dispatch({
+        type: 'ADD_MOVIE_LIST_ITEMS',
+        payload: [fileToAdd],
       });
+
+      // make interval sheet if frameNumberArray else shot based sheet
+      if (frameNumberArray !== undefined) {
+        dispatch(addNewThumbsWithOrder(fileToAdd, sheetId, frameNumberArray, settings.defaultCachedFramesSize));
+        dispatch(updateSheetType(fileId, sheetId, SHEET_TYPE.INTERVAL));
+        dispatch(updateSheetView(fileId, sheetId, SHEET_VIEW.GRIDVIEW));
+      } else {
+        const clearOldScenes = true;
+        dispatch(
+          addScenesFromSceneList(fileToAdd, sceneArray, clearOldScenes, settings.defaultCachedFramesSize, sheetId),
+        );
+        dispatch(updateSheetType(fileId, sheetId, SHEET_TYPE.SCENES));
+        dispatch(updateSheetView(fileId, sheetId, SHEET_VIEW.TIMELINEVIEW));
+      }
+
+      dispatch(updateSheetName(fileId, sheetId, getNewSheetName(getSheetCount(files, fileId)))); // set name on file
+      dispatch(updateSheetCounter(fileId));
+      dispatch(setCurrentSheetId(sheetId));
+      dispatch(updateSheetColumnCount(fileId, sheetId, columnCount));
+      dispatch(setCurrentFileId(fileId));
+
+      ipcRenderer.send(
+        'message-from-mainWindow-to-opencvWorkerWindow',
+        'send-get-file-details',
+        fileId,
+        newFilePath,
+        posterFrameId,
+        false,
+        true,
+      );
+    } else {
+      this.showMessage('No fitting data found or embedded', 3000, 'error');
     }
   };
 
