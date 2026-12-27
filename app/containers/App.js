@@ -2,7 +2,6 @@ import React, { Component } from 'react';
 import { connect } from 'react-redux';
 import PropTypes from 'prop-types';
 import Dropzone from 'react-dropzone';
-import fs from 'fs';
 import {
   Button,
   Container,
@@ -230,9 +229,22 @@ import startupImg from '../img/MoviePrint-steps.svg';
 const compareVersions = require('compare-versions');
 const platformRuntime = resolveRendererRuntimeAdapter();
 
-const { ipcRenderer } = require('electron');
-const { dialog } = require('electron').remote;
-const opencv = require('opencv4nodejs');
+const electronRuntime = platformRuntime.kind === 'electron' && typeof window.require === 'function'
+  ? window.require('electron')
+  : undefined;
+const ipcRenderer = electronRuntime
+  ? electronRuntime.ipcRenderer
+  : {
+      on: (channel, listener) => platformRuntime.subscribe(channel, listener),
+      send: (channel, ...args) => {
+        platformRuntime.sendIPC(channel, ...args).catch(error => {
+          log.error('The native host has not migrated this IPC channel yet:', channel, error);
+        });
+      },
+    };
+const dialog = electronRuntime && electronRuntime.remote ? electronRuntime.remote.dialog : undefined;
+const fs = platformRuntime.kind === 'electron' ? require('fs') : undefined;
+const opencv = platformRuntime.kind === 'electron' ? require('opencv4nodejs') : undefined;
 
 const moviePrintDB = platformRuntime.kind === 'native'
   ? undefined
@@ -489,7 +501,7 @@ class App extends Component {
         const { columnCountTemp, thumbCountTemp, containerHeight, currentSecondsPerRow } = state;
 
         let opencvVideo;
-        if (getObjectProperty(() => file.path)) {
+        if (getObjectProperty(() => file.path) && platformRuntime.kind === 'electron') {
           try {
             opencvVideo = new opencv.VideoCapture(file.path);
           } catch (e) {
@@ -1010,7 +1022,7 @@ class App extends Component {
     if (getObjectProperty(() => file.path)) {
       try {
         this.setState({
-          opencvVideo: new opencv.VideoCapture(file.path),
+          opencvVideo: platformRuntime.kind === 'electron' ? new opencv.VideoCapture(file.path) : undefined,
         });
       } catch (e) {
         log.error(e);
@@ -2084,7 +2096,7 @@ class App extends Component {
       // change video for videoPlayer to the new one
       try {
         this.setState({
-          opencvVideo: new opencv.VideoCapture(newFilePath),
+          opencvVideo: platformRuntime.kind === 'electron' ? new opencv.VideoCapture(newFilePath) : undefined,
         });
       } catch (e) {
         log.error(e);
