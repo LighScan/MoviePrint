@@ -63,7 +63,7 @@ jobs:
       - name: Set up Node for renderer checks
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 22
 
       - name: Install lightweight JSX parser
         run: npm install --prefix "$RUNNER_TEMP/movieprint-syntax" --no-package-lock --no-save @babel/parser@7
