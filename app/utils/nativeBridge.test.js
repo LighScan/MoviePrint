@@ -60,6 +60,18 @@ describe('nativeBridge', () => {
 
     await nativePlatform.appInfo();
     expect(request).toHaveBeenCalledWith('app.info', {});
+    await nativePlatform.openMediaSession('file-1', '/Movies/film.mp4');
+    expect(request).toHaveBeenCalledWith('media.openSession', {
+      fileId: 'file-1',
+      filePath: '/Movies/film.mp4',
+    });
+    await nativePlatform.readMediaFrame('file-1', 21, { frameSize: 480, imageFormat: 'jpg' });
+    expect(request).toHaveBeenCalledWith('media.readFrame', {
+      fileId: 'file-1',
+      frameNumber: 21,
+      frameSize: 480,
+      imageFormat: 'jpg',
+    });
     await nativePlatform.sendEvent('update-objectUrl', 'frame-1', 'blob:frame');
     expect(request).toHaveBeenCalledWith('app.emitEvent', {
       event: 'update-objectUrl',
