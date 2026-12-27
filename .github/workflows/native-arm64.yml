@@ -54,7 +54,7 @@ jobs:
             process.stdout.write(`JSX syntax OK: ${file}\\n`);
           }
           NODE
-          node --experimental-default-type=module --test scripts/test-native-runtime.mjs
+          node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs
 
       - name: Verify the runner is Apple Silicon
         run: |
