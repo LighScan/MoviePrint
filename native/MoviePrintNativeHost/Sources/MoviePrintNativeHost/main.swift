@@ -162,6 +162,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     weak var webView: WKWebView?
     private var securityScopedURLs: [URL] = []
     private var database: MoviePrintSQLiteDatabase?
+    private let mediaEngine = MoviePrintMediaEngine()
 
     static var bootstrapScript: String {
         let fileManager = FileManager.default
@@ -259,7 +260,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
 
         Task { @MainActor in
             do {
-                let value = try self.handle(method: method, parameters: parameters)
+                let value = try await self.handle(method: method, parameters: parameters)
                 self.reply(id: requestID, succeeded: true, value: value)
             } catch {
                 self.reply(id: requestID, succeeded: false, error: error.localizedDescription)
@@ -267,7 +268,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         }
     }
 
-    private func handle(method: String, parameters: [String: Any]) throws -> Any {
+    private func handle(method: String, parameters: [String: Any]) async throws -> Any {
         switch method {
         case "app.info":
             #if arch(arm64)
@@ -386,6 +387,62 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
 
         case "files.chooseVideos":
             return chooseVideos()
+
+        case "media.openSession":
+            guard let fileId = parameters["fileId"] as? String,
+                  let filePath = parameters["filePath"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID and video path are required.")
+            }
+            let metadata = try await mediaEngine.openSession(fileId: fileId, filePath: filePath)
+            return [
+                "fileId": fileId,
+                "frameCount": metadata.frameCount,
+                "width": metadata.width,
+                "height": metadata.height,
+                "fps": metadata.fps,
+                "fourCC": metadata.fourCC,
+                "duration": metadata.duration
+            ]
+
+        case "media.closeSession":
+            guard let fileId = parameters["fileId"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID is required.")
+            }
+            await mediaEngine.closeSession(fileId: fileId)
+            return ["closed": true]
+
+        case "media.readFrame":
+            guard let fileId = parameters["fileId"] as? String,
+                  let frameNumber = parameters["frameNumber"] as? Int else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID and frame number are required.")
+            }
+            let transformDictionary = parameters["transformObject"] as? [String: Any] ?? [:]
+            let transformData = try JSONSerialization.data(withJSONObject: transformDictionary)
+            let transform = try JSONDecoder().decode(MoviePrintTransform.self, from: transformData)
+            let format = MoviePrintImageFormat(rawValue: parameters["imageFormat"] as? String ?? "jpg") ?? .jpg
+            let request = try MoviePrintFrameCaptureRequest(
+                fileId: fileId,
+                frameNumber: frameNumber,
+                useRatio: parameters["useRatio"] as? Bool ?? false,
+                frameSize: parameters["frameSize"] as? Int ?? 0,
+                imageFormat: format,
+                jpegQuality: parameters["jpegQuality"] as? Int ?? 95,
+                transformObject: transform,
+                useAspectRatio: parameters["useAspectRatio"] as? Bool ?? false
+            )
+            let captured = try await mediaEngine.readFrame(request, transform: transform)
+            return [
+                "requestedFrameNumber": captured.requestedFrameNumber,
+                "frameNumber": captured.actualFrameNumber,
+                "width": captured.width,
+                "height": captured.height,
+                "mimeType": captured.mimeType,
+                "base64": captured.data.base64EncodedString()
+            ]
+
+        case "media.closeAllSessions":
+            await mediaEngine.closeAllSessions()
+            return ["closed": true]
 
         case "files.readMoviePrint":
             return try readMoviePrint()
