@@ -23,6 +23,7 @@ Consequently, the old renderer cannot yet be loaded as a working application in 
 On an Apple Silicon Mac with Xcode Command Line Tools installed:
 
 ```bash
+swift test --package-path native/MoviePrintNativeHost
 swift build --package-path native/MoviePrintNativeHost --configuration release
 ```
 
