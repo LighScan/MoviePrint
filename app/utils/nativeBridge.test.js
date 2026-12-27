@@ -58,6 +58,9 @@ describe('nativeBridge', () => {
     const request = jest.fn().mockResolvedValue([]);
     window.MoviePrintNative = { request };
 
+    await nativePlatform.appInfo();
+    expect(request).toHaveBeenCalledWith('app.info', {});
+
     await nativePlatform.chooseVideos();
     expect(request).toHaveBeenCalledWith('files.chooseVideos', {});
 
