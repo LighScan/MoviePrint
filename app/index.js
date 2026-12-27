@@ -4,18 +4,19 @@ import { AppContainer as ReactHotAppContainer } from 'react-hot-loader';
 import { ActionCreators as UndoActionCreators } from 'redux-undo';
 import Root from './containers/Root';
 import { configureStore, history } from './store/configureStore';
+import { resolveRendererRuntimeAdapter } from './utils/runtimeAdapter';
 
-const { ipcRenderer } = require('electron');
+const platformRuntime = resolveRendererRuntimeAdapter();
 
-ipcRenderer.on('undo', () => {
-  store.dispatch(UndoActionCreators.undo());
-});
-
-ipcRenderer.on('redo', () => {
-  store.dispatch(UndoActionCreators.redo());
-});
 
 const store = configureStore();
+
+platformRuntime.subscribe('undo', () => {
+  store.dispatch(UndoActionCreators.undo());
+});
+platformRuntime.subscribe('redo', () => {
+  store.dispatch(UndoActionCreators.redo());
+});
 
 const AppContainer = process.env.PLAIN_HMR ? Fragment : ReactHotAppContainer;
 
