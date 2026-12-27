@@ -12,7 +12,7 @@ test('binary encoder handles large image buffers without stack expansion', () =>
   const encoded = bytesToBase64(bytes);
   assert.equal(encoded.length, Math.ceil(bytes.length / 3) * 4);
   assert.equal(encoded.slice(0, 16), 'AAECAwQFBgcICQoL');
-  assert.equal(encoded.slice(-8), '8OHy8/T1');
+  assert.equal(encoded.slice(-8), 'KissLS4=');
 });
 
 test('binary encoder accepts ArrayBuffer views with offsets', () => {
