@@ -1,6 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import log from 'electron-log';
+import log from '../utils/logger';
 import { truncatePath, getTextWidth } from '../utils/utils';
 import {
   DEFAULT_MIN_MOVIEPRINTWIDTH_MARGIN
