@@ -67,6 +67,14 @@ The following are release blockers if absent or materially changed:
 - [ ] Existing keyboard shortcuts and macOS window/menu behaviour.
 - [ ] Offline/local processing; no new telemetry or cloud dependency.
 
+## Existing user data and application identity
+
+- Preserve the existing macOS bundle identifier `org.movieprint.movieprint`; changing it can affect app identity, update behaviour and macOS privacy permissions.
+- The native host must continue to use the legacy Electron product's Application Support directory, `~/Library/Application Support/MoviePrint_v004`, for the existing `moviePrint_frames.db` SQLite database. The native bridge exposes this directory explicitly.
+- Do not create a new empty database and silently leave the old one unused. Before release, detect the existing database, back it up, open it in place where safe, and run migrations transactionally.
+- WKWebView has a different browser data store from Electron's Chromium profile. IndexedDB frame blobs/object URLs therefore cannot be assumed to appear automatically in the new host. Inventory the old Electron Chromium cache location and either migrate compatible IndexedDB data or rebuild only regenerable frame-cache entries from source videos after confirming the SQLite metadata and user-created MoviePrint state remain intact.
+- Preserve the existing Redux state and SQLite schema/version. Any necessary storage conversion must be tested with copies of real, non-empty user data before it is attempted on a user's live profile.
+
 ## Migration stages
 
 ### Stage 0 — Baseline and inventory
