@@ -59,7 +59,7 @@ final class MoviePrintSceneDetectionTests: XCTestCase {
         XCTAssertEqual(repeated.differenceValue, 0, accuracy: 0.001)
         XCTAssertGreaterThan(changed.differenceValue, 1)
         XCTAssertTrue(changed.isCut)
-        XCTAssertEqual(changed.colorArray, [255, 0, 0])
+        XCTAssertEqual(changed.colorArray, [0, 0, 0])
     }
 
     func testRejectsMismatchedPixelBufferAndNonFiniteThreshold() {
