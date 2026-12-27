@@ -1,49 +1,65 @@
-# MoviePrint native macOS host prototype
+# MoviePrint native macOS host
 
-This is the first additive step toward the native macOS architecture. It does **not** replace the existing Electron application yet.
+The native branch uses a SwiftUI/AppKit application shell with the existing React interface rendered in WKWebView. The original Electron implementation remains available and unchanged on `master`; development for the native app is isolated on `macos-native-arm64`.
 
-## Current prototype
+## What is in place
 
-- SwiftUI/AppKit owns the macOS application window.
-- WebKit (`WKWebView`) is the planned host for the existing React interface.
-- The initial window size follows the current app's 1366 × 768 default, and the canvas background remains `#1e1e1e`.
-- A versioned `window.MoviePrintNative.request(method, params)` bridge is injected at document start.
-- Native bridge methods cover app information, movie selection, export-folder selection, MoviePrint PNG/JSON reading, source-file metadata, text export, file-access lifetime, Finder reveal, external links and logging.
-- The bridge returns explicit errors for methods that have not been migrated; it must never report an unsupported operation as successful.
-- The package script refuses to run on Intel and checks that its executable contains only `arm64`.
+- A macOS 14+ Swift host with the original MoviePrint bundle identifier, application-support folder and dark window background.
+- A versioned JavaScript bridge injected before the React application starts, including native Desktop and Application Support paths.
+- A browser-targeted Webpack renderer that bundles the React runtime for WKWebView and excludes the Electron worker windows. The regular Electron renderer configuration is kept separately.
+- The original React/CSS screens, controls and print-grid components remain the UI. No SwiftUI redesign has been introduced.
+- Native movie selection, file metadata, MoviePrint PNG/JSON reading, text export, individual thumbnail export, PNG/JPG contact-sheet export, Finder actions and external links.
+- AVFoundation frame decoding, transforms, video preview/scrubbing, thumbnail-cache refresh, fade-point analysis and both existing shot-detection methods.
+- The original scan SQLite table structure is retained; native operations write into it. PNG project exports retain the original MoviePrint `tEXt` metadata fields.
+- Native file operations use atomic writes, and the renderer can report progress and cancellation through the bridge.
+- The packaging script enforces an arm64-only executable and macOS 14 minimum version.
 
-## Important limitation
+## Still incomplete or requiring real-media verification
 
-The current React renderer is still Electron-dependent. For example, the main application uses dozens of `ipcRenderer` calls, and multiple renderer modules directly load `opencv4nodejs`, `better-sqlite3`, TensorFlow Node bindings, Node built-ins and `electron.remote`.
+The native application is not yet a feature-complete replacement for Electron. In particular:
 
-Consequently, the old renderer cannot yet be loaded as a working application in plain WKWebView. The bridge and native host are scaffolding for a staged migration. The existing thumbnail actions now capture in the native engine, store the JPEGs in the existing Dexie cache, and preserve the original frame/order and colour update events. Selected React actions now use the shared runtime adapter, including native movie selection, text export and MoviePrint project-file reading. Project-file reading preserves embedded PNG tEXt metadata, but completing the import still requires the legacy OpenCV worker to be replaced. The existing Electron build remains untouched and is still the only feature-complete runtime at this point.
+- Face detection, face matching, age/gender estimates, face descriptors and face-group workflows still need a native implementation with compatibility tests.
+- Some movie-replacement/import flows and remaining worker/IPC operations still use legacy Electron assumptions.
+- PDF/print workflows and some less common export modes still need native integration.
+- Native frame output, transforms, scene boundaries, image colours, large contact-sheet rendering and PNG metadata need comparison against the original app on representative real videos.
+- The full user workflow—including restart/reopen, missing source media, permission changes and long-running batch jobs—has not yet been validated in a running macOS app.
+- Signing, notarization, updater/distribution and recovery procedures are not configured.
 
-## Build the Swift host
+Do not remove the Electron workers, OpenCV or legacy persistence code until the corresponding native feature is implemented and passes the parity checks.
 
-On an Apple Silicon Mac with Xcode Command Line Tools installed:
+## Build requirements
+
+Use an Apple Silicon Mac with Xcode Command Line Tools and Yarn 1. The native renderer build is browser-targeted and does not need the legacy Electron native bindings to be rebuilt.
+
+Install the existing JavaScript dependencies without executing the old Electron/OpenCV postinstall rebuild:
 
 ```bash
-node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs
+yarn install --ignore-scripts --frozen-lockfile
+yarn --cwd app install --ignore-scripts --no-lockfile
+```
+
+Run the renderer and Swift tests/build:
+
+```bash
+yarn includeInDist
+yarn build-renderer-native
+node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs
 swift test --package-path native/MoviePrintNativeHost
 swift build --package-path native/MoviePrintNativeHost --configuration release
 ```
 
-To assemble a local development app bundle (after installing the existing Yarn dependencies):
+Build the local app bundle:
 
 ```bash
 bash scripts/package-native-macos.sh
 ```
 
-The generated app bundle is unsigned/ad-hoc signed for local development. It is not ready for distribution, notarization or daily use yet.
+The generated app is currently for local development. It is not signed/notarized for distribution and is not ready to replace the existing Electron app.
 
-The required decoder, thumbnail, shot-detection, fade-detection and face-analysis behaviour is mapped in [docs/NATIVE_MEDIA_ENGINE_CONTRACT.md](../../docs/NATIVE_MEDIA_ENGINE_CONTRACT.md). The contract was derived from the current worker and UI call sites; it does not imply that the media engine itself has been ported.
+## Design and verification documents
 
-## Next implementation stages
-
-1. Capture screenshot and interaction baselines for the current interface.
-2. Continue replacing direct Electron app/remote/file APIs with the shared runtime adapter, including movie replacement and the remaining dialogs.
-3. Map the existing IPC channels into bridge requests/events without changing the user workflow.
-4. Move video metadata, frame capture, transforms, image export and shot detection to the arm64 native media engine.
-5. Port face detection/recognition while preserving age/gender, descriptors and face-group data.
-6. Preserve SQLite and IndexedDB data, MoviePrint PNG metadata and export compatibility.
-7. Only then enable the complete React UI in WKWebView and retire the Electron runtime.
+- [Apple Silicon native migration plan](../../docs/APPLE_SILICON_NATIVE_MIGRATION.md)
+- [Native media-engine contract and parity gaps](../../docs/NATIVE_MEDIA_ENGINE_CONTRACT.md)
+- [Renderer runtime adapter status](../../docs/RENDERER_RUNTIME_ADAPTER.md)
+- [UI visual-preservation baseline](../../docs/UI_VISUAL_PRESERVATION.md)
+- [Reference screenshot inventory](../../docs/REFERENCE_SCREENSHOTS.md)
