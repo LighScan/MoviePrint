@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+const Database = window.require('better-sqlite3');
 import log from 'electron-log';
 import { getFrameScanTableName } from './utils';
 import { FRAMESDB_PATH } from './constants';
