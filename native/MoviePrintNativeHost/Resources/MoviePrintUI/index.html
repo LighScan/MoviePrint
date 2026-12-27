@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>MoviePrint</title>
+    <link rel="stylesheet" href="./dist/renderer.css" />
+    <style>
+      html,
+      body,
+      #root {
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
+        margin: 0;
+        overflow: hidden;
+        background: #1e1e1e;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!--
+      This is a local WebKit entry point, not a feature-complete renderer yet.
+      Electron and Node dependencies in the legacy React app must be moved
+      behind MoviePrintNative before the renderer can run without Electron.
+    -->
+    <script src="./dist/renderer.prod.js"></script>
+  </body>
+</html>
