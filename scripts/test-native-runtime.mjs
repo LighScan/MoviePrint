@@ -41,7 +41,7 @@ test('Electron Finder adapter keeps the original shell behaviour', async () => {
   const shell = {
     openItem: path => { calls.push(['openItem', path]); return true; },
     showItemInFolder: path => { calls.push(['showItemInFolder', path]); },
-    openExternal: () => Promise.resolve(),
+    openExternal: url => { calls.push(['openExternal', url]); return Promise.resolve(); },
   };
   const electron = {
     remote: { app: {}, dialog: {}, shell },
@@ -55,6 +55,9 @@ test('Electron Finder adapter keeps the original shell behaviour', async () => {
     ['openItem', '/Exports'],
     ['showItemInFolder', '/Movies/Example.mov'],
   ]);
+
+  await runtime.openExternal('https://movieprint.org/changelog');
+  assert.deepEqual(calls[2], ['openExternal', 'https://movieprint.org/changelog']);
 });
 
 test('Electron event subscriptions preserve arguments and detach cleanly', () => {
