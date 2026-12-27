@@ -62,6 +62,25 @@ test('native SQLite operations keep the database bridge method contract', async 
   ]);
 });
 
+test('native fade detector preserves source settings and result shape', async () => {
+  const calls = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      calls.push({ method, parameters });
+      return { fadeInPoint: 18, fadeOutPoint: 921 };
+    },
+    subscribe: () => () => {},
+  });
+  assert.deepEqual(await runtime.detectInOutPoints('file-1', true, {
+    searchLength: 300,
+    threshold: 20,
+  }), { fadeInPoint: 18, fadeOutPoint: 921 });
+  assert.deepEqual(calls, [{
+    method: 'media.detectInOutPoints',
+    parameters: { fileId: 'file-1', useRatio: true, searchLength: 300, threshold: 20 },
+  }]);
+});
+
 test('native batch frame request preserves ordering and render options', async () => {
   const calls = [];
   const runtime = createNativeRuntimeAdapter({
