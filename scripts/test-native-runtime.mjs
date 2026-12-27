@@ -484,3 +484,29 @@ test('native MoviePrint sheet writes are not marked as individual thumbnails', a
     },
   }]);
 });
+
+
+test('native sheet image writes can defer the saved event until the whole export completes', async () => {
+  const requests = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      requests.push({ method, parameters });
+      return { saved: true, path: parameters.path };
+    },
+    subscribe: () => () => {},
+  });
+  await runtime.writeBase64File(
+    'sheet-2', '/Exports/Print.png', 'cG5n', false, false, false,
+  );
+  assert.deepEqual(requests[0], {
+    method: 'files.writeBase64File',
+    parameters: {
+      id: 'sheet-2',
+      path: '/Exports/Print.png',
+      base64: 'cG5n',
+      overwrite: false,
+      isSingleThumb: false,
+      emitSavedEvent: false,
+    },
+  });
+});
