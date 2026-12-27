@@ -2,12 +2,18 @@ import uuidV4 from 'uuid/v4';
 import log from 'electron-log';
 import imageDB from '../utils/db';
 import { deleteTableFramelist } from '../utils/utilsForIndexedDB';
-import { deleteTableFrameScanList } from '../utils/utilsForSqlite';
+import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 import { limitRange } from '../utils/utils';
 import { getIntervalArray, sortArray } from '../utils/utilsSortAndFilter';
 import { TRANSFORMOBJECT_INIT } from '../utils/constants';
 
-const { ipcRenderer } = require('electron');
+const platformRuntime = resolveRendererRuntimeAdapter();
+const ipcRenderer = platformRuntime.kind === 'electron'
+  ? window.require('electron').ipcRenderer
+  : {
+      send: (channel, ...args) => platformRuntime.sendIPC(channel, ...args),
+      on: (channel, listener) => platformRuntime.subscribe(channel, listener),
+    };
 
 // visibilitySettings
 export const setVisibilityFilter = filter => {
@@ -1230,7 +1236,9 @@ export const removeMovieListItem = fileId => {
     });
 
     // remove frameScan table from sqlite3
-    deleteTableFrameScanList(fileId);
+    platformRuntime.deleteFrameScanTables(fileId).catch(error => {
+      log.error('Could not delete the movie frame-scan table:', error);
+    });
 
     // remove frames from indexedDB
     imageDB.frameList
@@ -1565,7 +1573,9 @@ export const clearMovieList = () => {
     dispatch(deleteSheets());
     log.debug('dispatch: deleteSheets');
 
-    deleteTableFrameScanList();
+    platformRuntime.deleteFrameScanTables().catch(error => {
+      log.error('Could not clear the movie frame-scan tables:', error);
+    });
     log.debug('delete all frameScan tables in sqlite3');
 
     deleteTableFramelist();
