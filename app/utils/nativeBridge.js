@@ -38,6 +38,8 @@ export const nativePlatform = Object.freeze({
   appInfo: () => nativeRequest('app.info'),
   dataDirectory: () => nativeRequest('app.dataDirectory'),
   chooseVideos: () => nativeRequest('files.chooseVideos'),
+  readMoviePrint: () => nativeRequest('files.readMoviePrint'),
+  getFileInfo: path => nativeRequest('files.getFileInfo', { path }),
   chooseExportDirectory: () => nativeRequest('files.chooseExportDirectory'),
   saveTextFile: (id, defaultPath, text) =>
     nativeRequest('files.saveTextFile', { id, defaultPath, text }),
