@@ -17,7 +17,9 @@ The initial native host should display the existing React UI inside WKWebView. D
 
 ## Baseline to capture before UI-related refactoring
 
-Capture screenshots on the current application at a fixed window size of 1366 × 768 and retain the test source videos and application settings used to produce them.
+Use the owner-supplied `Archief.zip` screenshots as the initial visual reference; see [REFERENCE_SCREENSHOTS.md](./REFERENCE_SCREENSHOTS.md) for the full inventory and state descriptions.
+
+The supplied screenshots show a window aspect ratio of approximately 1.35, but their PNG dimensions include a screenshot/display scale and do not reliably establish the logical macOS point size. Do not assume 1366 × 768. On the machine used for baseline capture, record the actual native window frame, display scale and macOS version, then use those same conditions for every native-build comparison. Retain the source video, project settings and generated output alongside the baseline metadata.
 
 Required reference states:
 
@@ -30,11 +32,15 @@ Required reference states:
 7. Settings panel, including grid, output and thumbnail settings.
 8. Scene detection results in scene-grid mode.
 9. Timeline mode with proportional shot widths.
-10. Face-based sheet, face boxes, detected people and face-group controls.
-11. Batch MoviePrint export and progress / completion feedback.
-12. Transform editor (crop, rotate and aspect ratio).
-13. Error and empty-state messages.
-14. Native file-open and export-folder workflows.
+10. Movie list and sheet sidebar open, including interval- and shot-based sheet types.
+11. Output settings: directory, output size/format, background, overwrite, individual thumbs and metadata embedding.
+12. Naming templates, token insertion, experimental controls, detection method and cached-frame controls.
+13. Face-based sheet, face boxes, detected people and face-group controls (not present in the supplied archive; capture from the original app).
+14. Completed scene-detection result screen (not present in the supplied archive; capture from the original app).
+15. Batch MoviePrint export and progress / completion feedback.
+16. Transform editor (crop, rotate and aspect ratio).
+17. Error and empty-state messages.
+18. Native file-open and export-folder workflows.
 
 Use the same sample videos and settings for reference and native builds. Screenshots should be captured at the same display scale and window dimensions.
 
@@ -44,7 +50,8 @@ Use the same sample videos and settings for reference and native builds. Screens
 - Ignore only unavoidable platform-owned chrome (for example the macOS title bar and native open/save panels).
 - Do not broadly mask application content to make diffs pass.
 - Investigate differences in font metrics, WebKit form controls, scrollbars, drag previews, canvas text and image scaling.
-- Maintain the original dark background (#1e1e1e) and application layout.
+- Maintain the original dark canvas (#1e1e1e), medium-dark section headers (#3b3b3b), orange accent (#FF5006), condensed display typography and application layout.
+- Compare exported MoviePrint image output separately from editor-window screenshots; preserve image dimensions, frame order, crop/scale, margins, header, metadata, timecodes and embedded PNG chunks.
 - Any intentional visual difference must be documented and approved before merging.
 
 ## Interaction parity acceptance
