@@ -243,10 +243,11 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             let architecture = "unsupported"
             #endif
             return [
-                "name": "MoviePrint",
+                "name": "MoviePrint_v004",
                 "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0",
-                "platform": "macOS",
+                "platform": "darwin",
                 "architecture": architecture,
+                "systemVersion": ProcessInfo.processInfo.operatingSystemVersionString,
                 "bridgeVersion": 1
             ]
 
