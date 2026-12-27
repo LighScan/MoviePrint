@@ -411,6 +411,40 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             await mediaEngine.closeSession(fileId: fileId)
             return ["closed": true]
 
+        case "media.readFrames":
+            guard let fileId = parameters["fileId"] as? String,
+                  let frameNumbers = parameters["frameNumbers"] as? [Int] else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID and list of frame numbers are required.")
+            }
+            let transformDictionary = parameters["transformObject"] as? [String: Any] ?? [:]
+            let transformData = try JSONSerialization.data(withJSONObject: transformDictionary)
+            let transform = try JSONDecoder().decode(MoviePrintTransform.self, from: transformData)
+            let format = MoviePrintImageFormat(rawValue: parameters["imageFormat"] as? String ?? "jpg") ?? .jpg
+            var capturedFrames: [[String: Any]] = []
+            capturedFrames.reserveCapacity(frameNumbers.count)
+            for frameNumber in frameNumbers {
+                let request = try MoviePrintFrameCaptureRequest(
+                    fileId: fileId,
+                    frameNumber: frameNumber,
+                    useRatio: parameters["useRatio"] as? Bool ?? false,
+                    frameSize: parameters["frameSize"] as? Int ?? 0,
+                    imageFormat: format,
+                    jpegQuality: parameters["jpegQuality"] as? Int ?? 90,
+                    transformObject: transform,
+                    useAspectRatio: parameters["useAspectRatio"] as? Bool ?? false
+                )
+                let captured = try await mediaEngine.readFrame(request, transform: transform)
+                capturedFrames.append([
+                    "requestedFrameNumber": captured.requestedFrameNumber,
+                    "frameNumber": captured.actualFrameNumber,
+                    "width": captured.width,
+                    "height": captured.height,
+                    "mimeType": captured.mimeType,
+                    "base64": captured.data.base64EncodedString()
+                ])
+            }
+            return capturedFrames
+
         case "media.readFrame":
             guard let fileId = parameters["fileId"] as? String,
                   let frameNumber = parameters["frameNumber"] as? Int else {
