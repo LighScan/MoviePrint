@@ -45,6 +45,13 @@ jobs:
             'app/containers/App.js',
             'app/components/VideoPlayer.js',
             'app/components/Scrub.js',
+            'app/index.js',
+            'app/actions/index.js',
+            'app/store/localStorage.js',
+            'app/utils/utilsForIndexedDB.js',
+            'app/utils/runtimePaths.js',
+            'app/utils/runtimeAdapter.js',
+            'app/utils/nativeBridge.js',
           ];
           for (const file of files) {
             parser.parse(fs.readFileSync(file, 'utf8'), {
