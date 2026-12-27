@@ -12,10 +12,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "MoviePrintNativeHost",
-            path: "Sources/MoviePrintNativeHost",
-            resources: [
-                .copy("Resources/MoviePrintUI")
-            ]
+            path: "Sources/MoviePrintNativeHost"
         )
     ]
 )
