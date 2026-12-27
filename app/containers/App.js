@@ -3506,15 +3506,22 @@ ${exportObject}`;
     const filePathDirectory = path.dirname(filePath);
     const outputPath = settings.defaultOutputPathFromMovie ? filePathDirectory : settings.defaultOutputPath;
     const filePathAndName = path.join(outputPath, `${fileName}-${sheetName}.${exportType}`);
-    const newFilePathAndName = dialog.showSaveDialogSync({
-      defaultPath: filePathAndName,
-      buttonLabel: 'Export',
-      showsTagField: false,
-    });
-    if (newFilePathAndName !== undefined) {
-      log.debug(exportObject);
-      ipcRenderer.send('send-save-json-to-file', sheetId, newFilePathAndName, exportObject);
-    }
+    log.debug(exportObject);
+    platformRuntime
+      .saveTextFile(sheetId, filePathAndName, exportObject)
+      .then(result => {
+        if (result && result.saved && !result.completionHandledByLegacyIPC) {
+          this.showMessage(
+            `MoviePrint JSON exported successfully: ${result.path}`,
+            3000,
+            'info',
+          );
+        }
+      })
+      .catch(error => {
+        this.showMessage(error.message, 5000, 'error');
+        log.error(error);
+      });
   };
 
   onImportMoviePrint = (filePath = undefined) => {
