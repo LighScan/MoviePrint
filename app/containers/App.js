@@ -94,6 +94,7 @@ import {
   filterArray,
   getFaceIdArrayFromThumbs,
   getIntervalArray,
+  getOccurrencesOfFace,
   insertFaceOccurrence,
   sortArray,
   sortThumbsArray,
@@ -2824,7 +2825,7 @@ class App extends Component {
     });
   }
 
-  onExpandClick(file, sceneOrThumbId, parentSheetId, sheetType = undefined) {
+  async onExpandClick(file, sceneOrThumbId, parentSheetId, sheetType = undefined) {
     const { dispatch } = this.props;
     const { files, scenes, sheetsArray, sheetsByFileId, settings } = this.props;
     const { defaultFaceUniquenessThreshold } = settings;
@@ -2858,15 +2859,38 @@ class App extends Component {
         const frameNumber = getFrameNumberWithSceneOrThumbId(sheetsByFileId, fileId, parentSheetId, sceneOrThumbId);
         console.log(frameNumber);
 
-        ipcRenderer.send(
-          'message-from-mainWindow-to-databaseWorkerWindow',
-          'send-find-face',
-          fileId,
-          sheetId,
-          parentSheetId,
-          frameNumber,
-          defaultFaceUniquenessThreshold,
-        );
+        if (platformRuntime.kind === 'native') {
+          try {
+            const faceScanArray = await platformRuntime.getFaceScanByFileId(fileId);
+            const { faceIdOfOrigin, foundFrames } = getOccurrencesOfFace(
+              faceScanArray,
+              frameNumber,
+              defaultFaceUniquenessThreshold,
+            );
+            await platformRuntime.sendEvent(
+              'receive-find-face',
+              fileId,
+              sheetId,
+              parentSheetId,
+              frameNumber,
+              faceIdOfOrigin,
+              foundFrames,
+            );
+          } catch (error) {
+            log.error('Could not find occurrences of this face:', error);
+            this.showMessage(error.message || 'Could not find this face in the movie.', 5000, 'error');
+          }
+        } else {
+          ipcRenderer.send(
+            'message-from-mainWindow-to-databaseWorkerWindow',
+            'send-find-face',
+            fileId,
+            sheetId,
+            parentSheetId,
+            frameNumber,
+            defaultFaceUniquenessThreshold,
+          );
+        }
       } else {
         const startFrame = sceneArray[sceneIndex].start;
         const endFrame = startFrame + sceneArray[sceneIndex].length - 1;
@@ -3393,7 +3417,7 @@ class App extends Component {
       }
     } else {
       // no frames to scan, jump directly to finished getting faces
-      this.onFinishedGettingFaces(currentFileId, sheetId, frameArrayToScan, faceSortMethod, updateSheet);
+      await this.onFinishedGettingFaces(currentFileId, sheetId, frameArrayToScan, faceSortMethod, updateSheet);
     }
   }
 
