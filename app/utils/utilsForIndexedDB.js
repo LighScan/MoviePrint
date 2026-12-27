@@ -1,4 +1,4 @@
-import log from 'electron-log';
+import log from './logger';
 import imageDB from './db';
 import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 
