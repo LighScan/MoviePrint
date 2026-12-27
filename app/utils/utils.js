@@ -1,6 +1,6 @@
 import pathR from 'path';
 import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
-import log from 'electron-log';
+import log from './logger';
 import sanitize from 'sanitize-filename';
 import { VideoCaptureProperties } from './openCVProperties';
 import sheetNames from '../img/listOfNames.json';
