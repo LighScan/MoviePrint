@@ -40,6 +40,11 @@ export const nativePlatform = Object.freeze({
     nativeRequest('media.openSession', { fileId, filePath }),
   detectInOutPoints: (fileId, useRatio, options = {}) =>
     nativeRequest('media.detectInOutPoints', { fileId, useRatio, ...options }),
+  scanScenes: (fileId, filePath, useRatio, threshold, sheetId, transformObject, detectionMethod) =>
+    nativeRequest('media.scanScenes', {
+      fileId, filePath, useRatio, threshold, sheetId, transformObject, detectionMethod,
+    }),
+  cancelSceneScan: fileId => nativeRequest('media.cancelSceneScan', { fileId }),
   closeMediaSession: fileId =>
     nativeRequest('media.closeSession', { fileId }),
   closeAllMediaSessions: () =>
