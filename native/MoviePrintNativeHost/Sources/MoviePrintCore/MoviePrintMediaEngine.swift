@@ -529,37 +529,11 @@ public actor MoviePrintMediaEngine {
         let hue = hueTotal / count
         let saturation = saturationTotal / count
         let value = valueTotal / count
-        let sector = floor((hue / 180.0) * 6.0)
-        let fraction = (hue / 180.0) * 6.0 - sector
-        let p = (value / 255.0) * (1.0 - saturation / 255.0)
-        let q = (value / 255.0) * (1.0 - fraction * (saturation / 255.0))
-        let t = (value / 255.0) * (1.0 - (1.0 - fraction) * (saturation / 255.0))
-
-        var red = 0.0
-        var green = 0.0
-        var blue = 0.0
-        switch Int(sector).quotientAndRemainder(dividingBy: 6).remainder {
-        case 0:
-            red = value / 255.0; green = t; blue = p
-        case 1:
-            red = q; green = value / 255.0; blue = p
-        case 2:
-            red = p; green = value / 255.0; blue = t
-        case 3:
-            red = p; green = q; blue = value / 255.0
-        case 4:
-            red = t; green = p; blue = value / 255.0
-        case 5:
-            red = value / 255.0; green = p; blue = q
-        default:
-            break
-        }
-
-        return [
-            Int((red * 255.0).rounded()),
-            Int((green * 255.0).rounded()),
-            Int((blue * 255.0).rounded())
-        ]
+        return MoviePrintLegacyHSVColor.rgb(
+            hue: hue,
+            saturation: saturation,
+            value: value
+        )
     }
 
     private func encode(
