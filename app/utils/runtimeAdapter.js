@@ -35,6 +35,12 @@ export const createNativeRuntimeAdapter = bridge => {
       bridge.request('media.openSession', { fileId, filePath }),
     detectInOutPoints: (fileId, useRatio, options = {}) =>
       bridge.request('media.detectInOutPoints', { fileId, useRatio, ...options }),
+    scanScenes: (fileId, filePath, useRatio, threshold, sheetId, transformObject, detectionMethod) =>
+      bridge.request('media.scanScenes', {
+        fileId, filePath, useRatio, threshold, sheetId, transformObject, detectionMethod,
+      }),
+    cancelSceneScan: fileId =>
+      bridge.request('media.cancelSceneScan', { fileId }),
     closeMediaSession: fileId =>
       bridge.request('media.closeSession', { fileId }),
     closeAllMediaSessions: () =>
@@ -109,6 +115,8 @@ export const createElectronRuntimeAdapter = electron => {
       ),
     openMediaSession: () => unsupported('Electron', 'media.openSession'),
     detectInOutPoints: () => unsupported('Electron', 'media.detectInOutPoints'),
+    scanScenes: () => unsupported('Electron', 'media.scanScenes'),
+    cancelSceneScan: () => unsupported('Electron', 'media.cancelSceneScan'),
     closeMediaSession: () => unsupported('Electron', 'media.closeSession'),
     closeAllMediaSessions: () => unsupported('Electron', 'media.closeAllSessions'),
     readMediaFrame: () => unsupported('Electron', 'media.readFrame'),
@@ -210,6 +218,8 @@ export const createUnavailableRuntimeAdapter = () =>
     appInfo: () => unsupported('browser', 'app.info'),
     openMediaSession: () => unsupported('browser', 'media.openSession'),
     detectInOutPoints: () => unsupported('browser', 'media.detectInOutPoints'),
+    scanScenes: () => unsupported('browser', 'media.scanScenes'),
+    cancelSceneScan: () => unsupported('browser', 'media.cancelSceneScan'),
     closeMediaSession: () => unsupported('browser', 'media.closeSession'),
     closeAllMediaSessions: () => unsupported('browser', 'media.closeAllSessions'),
     readMediaFrame: () => unsupported('browser', 'media.readFrame'),
