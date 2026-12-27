@@ -23,9 +23,9 @@
   <body>
     <div id="root"></div>
     <!--
-      This is a local WebKit entry point, not a feature-complete renderer yet.
-      Electron and Node dependencies in the legacy React app must be moved
-      behind MoviePrintNative before the renderer can run without Electron.
+      The Swift host injects MoviePrintNative and MoviePrintNativePaths before
+      this browser-targeted React bundle is loaded. Native services continue
+      to replace legacy Electron worker operations in feature-preserving stages.
     -->
     <script src="./dist/renderer.prod.js"></script>
   </body>
