@@ -1314,7 +1314,7 @@ export const repairFrameScanData = (arrayOfFrameScanData, frameCount) => {
   // frameScanData is not complete
   // create new array and fill in the blanks
   for (let i = 0; i < frameCount; i += 1) {
-    if (i !== arrayOfFrameScanData[i].frameNumber) {
+    if (!arrayOfFrameScanData[i] || i !== arrayOfFrameScanData[i].frameNumber) {
       // if frame is missing, take previous data,
       // fix framenumber, insert it and decrease i again
       // so it loops through it again to check
