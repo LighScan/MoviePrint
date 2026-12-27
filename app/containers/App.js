@@ -240,7 +240,7 @@ const compareVersions = require('compare-versions');
 const platformRuntime = resolveRendererRuntimeAdapter();
 
 const { ipcRenderer } = require('electron');
-const { dialog, app, shell } = require('electron').remote;
+const { dialog, app } = require('electron').remote;
 const opencv = require('opencv4nodejs');
 
 const moviePrintDB = new Database(FRAMESDB_PATH, { verbose: console.log });
@@ -1637,7 +1637,7 @@ class App extends Component {
                   fluid
                   content="See what's new"
                   onClick={() => {
-                    shell.openExternal(URL_CHANGE_LOG);
+                    platformRuntime.openExternal(URL_CHANGE_LOG).catch(error => log.error(error));
                     closeToast();
                   }}
                 />
