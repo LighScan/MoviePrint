@@ -34,6 +34,8 @@ export const createNativeRuntimeAdapter = bridge => {
     dataDirectory: () => bridge.request('app.dataDirectory'),
     chooseVideos: () => bridge.request('files.chooseVideos'),
     chooseExportDirectory: () => bridge.request('files.chooseExportDirectory'),
+    saveTextFile: (id, defaultPath, text) =>
+      bridge.request('files.saveTextFile', { id, defaultPath, text }),
     startFileAccess: path => bridge.request('files.startAccess', { path }),
     stopFileAccess: path => bridge.request('files.stopAccess', { path }),
     revealInFinder: path => bridge.request('files.revealInFinder', { path }),
@@ -88,6 +90,20 @@ export const createElectronRuntimeAdapter = electron => {
       const paths = result && Array.isArray(result.filePaths) ? result.filePaths : [];
       return paths.length > 0 ? { path: paths[0] } : null;
     },
+    saveTextFile: async (id, defaultPath, text) => {
+      const result = await dialog.showSaveDialog({
+        defaultPath,
+        buttonLabel: 'Export',
+        showsTagField: false,
+      });
+      if (!result || result.canceled || !result.filePath) return null;
+      ipcRenderer.send('send-save-json-to-file', id, result.filePath, text);
+      return {
+        saved: true,
+        path: result.filePath,
+        completionHandledByLegacyIPC: true,
+      };
+    },
     startFileAccess: path => Promise.resolve({ path, accessGranted: true }),
     stopFileAccess: path => Promise.resolve({ path, stopped: true }),
     revealInFinder: path => Promise.resolve(shell.showItemInFolder(path)),
@@ -126,6 +142,7 @@ export const createUnavailableRuntimeAdapter = () =>
     dataDirectory: () => unsupported('browser', 'app.dataDirectory'),
     chooseVideos: () => unsupported('browser', 'files.chooseVideos'),
     chooseExportDirectory: () => unsupported('browser', 'files.chooseExportDirectory'),
+    saveTextFile: () => unsupported('browser', 'files.saveTextFile'),
     startFileAccess: () => unsupported('browser', 'files.startAccess'),
     stopFileAccess: () => unsupported('browser', 'files.stopAccess'),
     revealInFinder: () => unsupported('browser', 'files.revealInFinder'),
