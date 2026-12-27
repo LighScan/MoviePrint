@@ -1,6 +1,6 @@
 import React, { Component } from 'react';
 import { Button, Divider } from 'semantic-ui-react';
-import log from 'electron-log';
+import log from '../utils/logger';
 import styles from './ErrorBoundary.css';
 
 const { ipcRenderer } = require('electron');
