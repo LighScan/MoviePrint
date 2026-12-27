@@ -30,6 +30,16 @@ public struct MoviePrintProbedMedia: Codable, Equatable, Sendable {
     }
 }
 
+public struct MoviePrintFadePoints: Codable, Equatable, Sendable {
+    public let fadeInPoint: Int
+    public let fadeOutPoint: Int
+
+    public init(fadeInPoint: Int, fadeOutPoint: Int) {
+        self.fadeInPoint = fadeInPoint
+        self.fadeOutPoint = fadeOutPoint
+    }
+}
+
 public struct MoviePrintCapturedFrame: Sendable {
     public let requestedFrameNumber: Int
     public let actualFrameNumber: Int
@@ -159,6 +169,133 @@ public actor MoviePrintMediaEngine {
             session.generator.cancelAllCGImageGeneration()
         }
         sessions.removeAll()
+    }
+
+    public func detectInOutPoints(
+        fileId: String,
+        useRatio: Bool,
+        searchLength: Int = 300,
+        threshold: Double = 20
+    ) throws -> MoviePrintFadePoints {
+        guard let session = sessions[fileId] else {
+            throw MoviePrintMediaEngineError.sessionNotFound
+        }
+
+        let videoLength = max(0, session.metadata.frameCount - 1)
+        guard videoLength > 0 else {
+            return MoviePrintFadePoints(fadeInPoint: 0, fadeOutPoint: 0)
+        }
+
+        let effectiveSearchLength = min(max(1, searchLength), videoLength / 2)
+        guard effectiveSearchLength > 0 else {
+            return MoviePrintFadePoints(fadeInPoint: 0, fadeOutPoint: videoLength)
+        }
+
+        // Match the old OpenCV worker: inspect the beginning until its HSV
+        // saturation mean reaches >= 20 or the first 300 frames are exhausted.
+        var fadeInSamples: [(frame: Int, mean: Double)] = []
+        for frameNumber in 0..<effectiveSearchLength {
+            let mean = try meanSaturation(fileId: fileId, frameNumber: frameNumber, useRatio: useRatio)
+            fadeInSamples.append((frameNumber, mean))
+            if mean >= threshold {
+                break
+            }
+        }
+
+        // The legacy worker starts at videoLength - searchLength and walks
+        // forward to the end; its reduceRight logic chooses the latest
+        // above-threshold frame, or the lowest-index maximum on a tie.
+        let outStart = max(0, videoLength - effectiveSearchLength)
+        var fadeOutSamples: [(frame: Int, mean: Double)] = []
+        for frameNumber in outStart...videoLength {
+            let mean = try meanSaturation(fileId: fileId, frameNumber: frameNumber, useRatio: useRatio)
+            fadeOutSamples.append((frameNumber, mean))
+        }
+
+        let fadeInPoint: Int
+        if let thresholdSample = fadeInSamples.first(where: { $0.mean > threshold }) {
+            fadeInPoint = thresholdSample.frame
+        } else {
+            fadeInPoint = fadeInSamples.reduce((frame: 0, mean: -Double.infinity)) { best, sample in
+                sample.mean >= best.mean ? sample : best
+            }.frame
+        }
+
+        let fadeOutPoint: Int
+        if let thresholdSample = fadeOutSamples.reversed().first(where: { $0.mean > threshold }) {
+            fadeOutPoint = thresholdSample.frame
+        } else {
+            fadeOutPoint = fadeOutSamples.reversed().reduce((frame: videoLength, mean: -Double.infinity)) { best, sample in
+                sample.mean >= best.mean ? sample : best
+            }.frame
+        }
+
+        return MoviePrintFadePoints(fadeInPoint: fadeInPoint, fadeOutPoint: fadeOutPoint)
+    }
+
+    private func meanSaturation(
+        fileId: String,
+        frameNumber: Int,
+        useRatio: Bool
+    ) throws -> Double {
+        guard let session = sessions[fileId] else {
+            throw MoviePrintMediaEngineError.sessionNotFound
+        }
+        let lastFrameIndex = max(1, session.metadata.frameCount - 1)
+        let seconds = useRatio
+            ? session.metadata.duration * Double(frameNumber) / Double(lastFrameIndex)
+            : Double(frameNumber) / session.metadata.fps
+        let requestedTime = CMTime(seconds: seconds, preferredTimescale: 60_000)
+        var actualTime = CMTime.zero
+        let cgImage: CGImage
+        do {
+            cgImage = try session.generator.copyCGImage(at: requestedTime, actualTime: &actualTime)
+        } catch {
+            throw MoviePrintMediaEngineError.frameUnavailable(error.localizedDescription)
+        }
+
+        let scaledWidth = max(1, cgImage.width / 4)
+        let scaledHeight = max(1, cgImage.height / 4)
+        let scaledImage = CIImage(cgImage: cgImage).transformed(
+            by: CGAffineTransform(
+                scaleX: CGFloat(scaledWidth) / CGFloat(cgImage.width),
+                y: CGFloat(scaledHeight) / CGFloat(cgImage.height)
+            )
+        )
+        guard let quarterImage = imageContext.createCGImage(
+            scaledImage,
+            from: CGRect(x: 0, y: 0, width: scaledWidth, height: scaledHeight)
+        ) else {
+            throw MoviePrintMediaEngineError.frameEncodingFailed
+        }
+
+        let rowBytes = scaledWidth * 4
+        var pixels = [UInt8](repeating: 0, count: rowBytes * scaledHeight)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        pixels.withUnsafeMutableBytes { buffer in
+            guard let baseAddress = buffer.baseAddress else { return }
+            imageContext.render(
+                CIImage(cgImage: quarterImage),
+                toBitmap: baseAddress,
+                rowBytes: rowBytes,
+                bounds: CGRect(x: 0, y: 0, width: scaledWidth, height: scaledHeight),
+                format: .BGRA8,
+                colorSpace: colorSpace
+            )
+        }
+
+        var totalSaturation = 0.0
+        let pixelCount = scaledWidth * scaledHeight
+        for offset in stride(from: 0, to: pixels.count, by: 4) {
+            let blue = Double(pixels[offset + 0])
+            let green = Double(pixels[offset + 1])
+            let red = Double(pixels[offset + 2])
+            let maximum = max(red, green, blue)
+            let minimum = min(red, green, blue)
+            let saturation = maximum > 0 ? ((maximum - minimum) / maximum) * 255 : 0
+            totalSaturation += saturation
+        }
+        return totalSaturation / Double(max(1, pixelCount))
     }
 
     public func metadata(fileId: String) throws -> MoviePrintProbedMedia {
