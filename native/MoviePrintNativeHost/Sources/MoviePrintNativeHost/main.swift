@@ -362,6 +362,14 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             }
             return NSNull()
 
+        case "app.emitEvent":
+            guard let event = parameters["event"] as? String, !event.isEmpty else {
+                throw MoviePrintBridgeError.invalidParameters("An event name is required.")
+            }
+            let arguments = parameters["arguments"] as? [Any] ?? []
+            emit(event: event, arguments: arguments)
+            return ["emitted": true]
+
         case "app.dataDirectory":
             let supportDirectory = try FileManager.default.url(
                 for: .applicationSupportDirectory,
