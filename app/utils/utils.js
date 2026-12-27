@@ -1,5 +1,5 @@
 import pathR from 'path';
-import fsR from 'fs';
+import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 import log from 'electron-log';
 import sanitize from 'sanitize-filename';
 import { VideoCaptureProperties } from './openCVProperties';
@@ -16,13 +16,23 @@ import {
 } from './constants';
 
 const randomColor = require('randomcolor');
+const platformRuntime = resolveRendererRuntimeAdapter();
+const fsR = platformRuntime.kind === 'electron' ? require('fs') : undefined;
 export const doesFileFolderExist = fileName => {
-  return fsR.existsSync(fileName);
+  if (fsR) {
+    return fsR.existsSync(fileName);
+  }
+  // Synchronous filesystem checks are not available in WKWebView.
+  // Native UI flows use the asynchronous files.getFileInfo service instead.
+  return false;
 };
 
 export const getFileStatsObject = filename => {
   if (doesFileFolderExist(filename) === false) {
     return undefined;
+  }
+  if (!fsR) {
+    throw new Error('Synchronous file metadata is not available in the native runtime.');
   }
   const stats = fsR.statSync(filename);
   const { mtime, size } = stats;
@@ -42,6 +52,9 @@ export const ensureDirectoryExistence = (filePath, isDirectory = true) => {
   // log.debug(dirname);
   if (doesFileFolderExist(dirname)) {
     return true;
+  }
+  if (!fsR) {
+    throw new Error('Directory creation must use a native save panel in the native runtime.');
   }
   ensureDirectoryExistence(dirname, false);
   fsR.mkdirSync(dirname);
