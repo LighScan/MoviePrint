@@ -94,7 +94,7 @@ struct MoviePrintWebView: NSViewRepresentable {
             return URL(fileURLWithPath: arguments[flagIndex + 1], isDirectory: true)
         }
 
-        return Bundle.module.resourceURL?.appendingPathComponent("MoviePrintUI", isDirectory: true)
+        return Bundle.main.resourceURL?.appendingPathComponent("MoviePrintUI", isDirectory: true)
     }
 
     private static func indexURL(in directory: URL) -> URL? {
