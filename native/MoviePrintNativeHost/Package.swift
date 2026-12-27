@@ -10,8 +10,13 @@ let package = Package(
         .executable(name: "MoviePrintNativeHost", targets: ["MoviePrintNativeHost"])
     ],
     targets: [
+        .systemLibrary(
+            name: "CSQLite",
+            path: "Sources/CSQLite"
+        ),
         .target(
             name: "MoviePrintCore",
+            dependencies: ["CSQLite"],
             path: "Sources/MoviePrintCore"
         ),
         .executableTarget(
@@ -21,7 +26,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MoviePrintCoreTests",
-            dependencies: ["MoviePrintCore"],
+            dependencies: ["MoviePrintCore", "CSQLite"],
             path: "Tests/MoviePrintCoreTests"
         )
     ]
