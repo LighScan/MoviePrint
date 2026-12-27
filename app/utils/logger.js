@@ -32,14 +32,20 @@ const write = (level, ...args) => {
     return electronLogger[level](...args);
   }
 
-  if (runtime.kind === 'native' && typeof runtime.log === 'function') {
-    const message = args.map(stringifyArgument).join(' ');
-    runtime.log(level, message).catch(error => {
-      // Logging must never break rendering or user interactions.
-      if (typeof console !== 'undefined' && console.error) {
-        console.error('[MoviePrint logger]', error);
-      }
-    });
+  if (runtime.kind === 'native') {
+    if (typeof console !== 'undefined') {
+      const method = typeof console[level] === 'function' ? console[level] : console.log;
+      if (method) method.apply(console, args);
+    }
+    // Avoid a bridge round-trip for every debug message. Persist only warnings
+    // and errors in the native host log; ordinary diagnostics stay in WebKit.
+    if ((level === 'warn' || level === 'error') && typeof runtime.log === 'function') {
+      runtime.log(level, args.map(stringifyArgument).join(' ')).catch(error => {
+        if (typeof console !== 'undefined' && console.error) {
+          console.error('[MoviePrint logger]', error);
+        }
+      });
+    }
     return undefined;
   }
 
