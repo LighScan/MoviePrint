@@ -2075,6 +2075,14 @@ class App extends Component {
   };
 
   onReplaceMovieListItemClick = fileId => {
+    if (platformRuntime.kind === 'native') {
+      this.showMessage(
+        'Movie replacement will be available when native video decoding has been migrated.',
+        5000,
+        'info',
+      );
+      return;
+    }
     const { dispatch } = this.props;
     const { files, settings, sheetsByFileId } = this.props;
     const file = getFile(files, fileId);
