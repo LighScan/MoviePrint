@@ -53,6 +53,13 @@ final class MoviePrintMediaContractTests: XCTestCase {
         XCTAssertEqual(request.frameSize, 0)
     }
 
+    func testLegacyHSVThumbnailColorConversionMatchesPrimaryColors() {
+        XCTAssertEqual(MoviePrintLegacyHSVColor.rgb(hue: 0, saturation: 255, value: 255), [255, 0, 0])
+        XCTAssertEqual(MoviePrintLegacyHSVColor.rgb(hue: 60, saturation: 255, value: 255), [0, 255, 0])
+        XCTAssertEqual(MoviePrintLegacyHSVColor.rgb(hue: 120, saturation: 255, value: 255), [0, 0, 255])
+        XCTAssertEqual(MoviePrintLegacyHSVColor.rgb(hue: 0, saturation: 0, value: 128), [128, 128, 128])
+    }
+
     func testPreservesSavedShotDetectionMethodNames() {
         XCTAssertEqual(MoviePrintShotDetectionMethod.meanAverage.rawValue, "meanAverage")
         XCTAssertEqual(MoviePrintShotDetectionMethod.histogram.rawValue, "histogram")
