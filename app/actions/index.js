@@ -16,7 +16,8 @@ const ipcRenderer = platformRuntime.kind === 'electron'
           log.error('The native host has not migrated this IPC channel yet:', channel, error);
         });
       },
-      on: (channel, listener) => platformRuntime.subscribe(channel, listener),
+      on: (channel, listener) =>
+        platformRuntime.subscribe(channel, (...args) => listener({ sender: null }, ...args)),
     };
 
 // visibilitySettings
