@@ -79,6 +79,15 @@ export const createElectronRuntimeAdapter = electron => {
       version: app.getVersion(),
       platform: typeof process !== 'undefined' ? process.platform : 'unknown',
       architecture: typeof process !== 'undefined' ? process.arch : 'unknown',
+      systemVersion: (() => {
+        try {
+          return typeof window !== 'undefined' && typeof window.require === 'function'
+            ? window.require('os').release()
+            : 'unknown';
+        } catch (error) {
+          return 'unknown';
+        }
+      })(),
       bridgeVersion: 1,
     }),
     dataDirectory: () => Promise.resolve({ path: app.getPath('userData') }),
