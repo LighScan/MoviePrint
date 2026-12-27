@@ -1,9 +1,14 @@
 import path from 'path';
 import { RotateFlags } from './openCVProperties';
 
-const { app } = require('electron').remote;
-// throws error as it would be packed into main.js where this is can not be required
-// tried it again and it seems to work, lets see
+import { resolveRuntimePaths } from './runtimePaths';
+
+const nativePaths = typeof window !== 'undefined' ? window.MoviePrintNativePaths : undefined;
+const legacyGetPath = nativePaths
+  ? undefined
+  : name => require('electron').remote.app.getPath(name);
+export const APP_PATHS = resolveRuntimePaths({ nativePaths, getPath: legacyGetPath });
+export const DEFAULT_OUTPUT_PATH = APP_PATHS.desktop;
 
 export const URL_CHANGE_LOG = 'https://movieprint.org/download/';
 export const URL_REST_API_CHECK_FOR_UPDATES = 'https://movieprint.org/wp-json/wp/v2/pages/114'; // _Latest_Release page
@@ -205,7 +210,6 @@ export const DEFAULT_SHOW_TIMELINE_IN_HEADER = true;
 export const DEFAULT_ROUNDED_CORNERS = true;
 export const DEFAULT_THUMB_INFO = 'hideInfo';
 export const DEFAULT_THUMB_INFO_RATIO = 0.075;
-// export const DEFAULT_OUTPUT_PATH = app.getPath('desktop'); // throws error see above
 export const DEFAULT_OUTPUT_PATH_FROM_MOVIE = false;
 export const DEFAULT_OUTPUT_FORMAT = OUTPUT_FORMAT.PNG;
 export const DEFAULT_OUTPUT_JPG_QUALITY = 80;
