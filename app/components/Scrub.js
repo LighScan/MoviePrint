@@ -517,7 +517,7 @@ Scrub.propTypes = {
   scrubThumb: PropTypes.object.isRequired,
   scrubThumbLeft: PropTypes.object.isRequired,
   scrubThumbRight: PropTypes.object.isRequired,
-  opencvVideo: PropTypes.object.isRequired,
+  opencvVideo: PropTypes.object,
 };
 
 export default Scrub;
