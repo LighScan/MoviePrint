@@ -366,6 +366,13 @@ public final class MoviePrintSQLiteDatabase {
         return Int(sqlite3_column_int64(statement, 0))
     }
 
+    public func containsTable(named name: String) throws -> Bool {
+        guard Self.isSafeIdentifier(name) else {
+            throw MoviePrintSQLiteError.invalidFileIdentifier
+        }
+        return try tableExists(name)
+    }
+
     // MARK: - Schema migrations
 
     private func migrateIfNeeded() throws {
