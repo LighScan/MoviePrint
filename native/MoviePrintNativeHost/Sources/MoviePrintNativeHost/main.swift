@@ -372,7 +372,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             data = try Data(contentsOf: url, options: [.mappedIfSafe])
         } catch {
             throw MoviePrintBridgeError.operationFailed(
-                "Could not read the selected MoviePrint file: \\(error.localizedDescription)"
+                "Could not read the selected MoviePrint file: \(error.localizedDescription)"
             )
         }
 
@@ -453,7 +453,10 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         if let modified = attributes[.modificationDate] as? Date {
             result["lastModified"] = Int64(modified.timeIntervalSince1970 * 1000)
         }
-        return result.isEmpty ? NSNull() : result
+        if result.isEmpty {
+            return NSNull()
+        }
+        return result
     }
 
     private func chooseVideos() -> [[String: Any]] {
