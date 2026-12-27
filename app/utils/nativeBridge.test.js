@@ -120,6 +120,17 @@ describe('nativeBridge', () => {
       text: 'TITLE: Film',
     });
 
+    await nativePlatform.writeBase64File(
+      'sheet-1', '/Exports/MoviePrint.png', 'cG5n', false, false,
+    );
+    expect(request).toHaveBeenCalledWith('files.writeBase64File', {
+      id: 'sheet-1',
+      path: '/Exports/MoviePrint.png',
+      base64: 'cG5n',
+      overwrite: false,
+      isSingleThumb: false,
+    });
+
     await nativePlatform.openInFinder('/Exports', true);
     expect(request).toHaveBeenCalledWith('files.openInFinder', {
       path: '/Exports',
