@@ -7,7 +7,7 @@ public struct MoviePrintReduxStateRow: Equatable {
     public let state: String
 }
 
-public struct MoviePrintFrameScanRecord: Codable, Equatable {
+public struct MoviePrintFrameScanRecord: Codable, Equatable, Sendable {
     public let frameNumber: Int
     public let differenceValue: Double?
     public let meanColor: String?
