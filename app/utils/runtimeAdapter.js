@@ -31,6 +31,8 @@ export const createNativeRuntimeAdapter = bridge => {
       legacyIPC: false,
     }),
     appInfo: () => bridge.request('app.info'),
+    sendEvent: (event, ...args) =>
+      bridge.request('app.emitEvent', { event, arguments: args }),
     saveReduxState: (stateId, timeStamp, state) =>
       bridge.request('database.saveReduxState', { stateId, timeStamp, state }),
     deleteReduxState: () => bridge.request('database.deleteReduxState'),
@@ -89,6 +91,10 @@ export const createElectronRuntimeAdapter = electron => {
       nativeEvents: true,
       legacyIPC: true,
     }),
+    sendEvent: (event, ...args) =>
+      Promise.resolve().then(() =>
+        ipcRenderer.send('message-from-databaseWorkerWindow-to-mainWindow', event, ...args),
+      ),
     appInfo: () => Promise.resolve({
       name: app.getName(),
       version: app.getVersion(),
@@ -180,6 +186,7 @@ export const createUnavailableRuntimeAdapter = () =>
       nativeEvents: false, legacyIPC: false,
     }),
     appInfo: () => unsupported('browser', 'app.info'),
+    sendEvent: () => unsupported('browser', 'app.emitEvent'),
     dataDirectory: () => unsupported('browser', 'app.dataDirectory'),
     saveReduxState: () => unsupported('browser', 'database.saveReduxState'),
     deleteReduxState: () => unsupported('browser', 'database.deleteReduxState'),
