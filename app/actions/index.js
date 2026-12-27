@@ -3,6 +3,7 @@ import log from 'electron-log';
 import imageDB from '../utils/db';
 import { deleteTableFramelist } from '../utils/utilsForIndexedDB';
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
+import { captureNativeThumbFrames } from '../utils/nativeThumbnailPipeline';
 import { limitRange } from '../utils/utils';
 import { getIntervalArray, sortArray } from '../utils/utilsSortAndFilter';
 import { TRANSFORMOBJECT_INIT } from '../utils/constants';
@@ -1002,100 +1003,6 @@ export const addIntervalSheet = (
   };
 };
 
-const blobFromBase64 = (base64, mimeType = 'image/jpeg') => {
-  const binary = window.atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return new Blob([bytes], { type: mimeType });
-};
-
-// Native counterpart of worker_opencv.js + worker_database.js thumbnail handling.
-// IDs and frame numbers are kept in the same positions as the existing action payload.
-const captureNativeThumbFrames = async (
-  file,
-  sheetId,
-  thumbIdArray,
-  frameIdArray,
-  frameNumberArray,
-  frameSize,
-) => {
-  if (
-    thumbIdArray.length !== frameNumberArray.length ||
-    frameIdArray.length !== frameNumberArray.length
-  ) {
-    throw new Error('MoviePrint thumbnail IDs and frame numbers are not aligned.');
-  }
-
-  if (!imageDB.isOpen()) {
-    await imageDB.open();
-  }
-  await platformRuntime.openMediaSession(file.id, file.path);
-
-  const frameNumberAndColorArray = [];
-  const objectURLsByFrameId = new Map();
-  const batchSize = 6;
-  for (let offset = 0; offset < frameNumberArray.length; offset += batchSize) {
-    const batchFrameNumbers = frameNumberArray.slice(offset, offset + batchSize);
-    const frames = await platformRuntime.readMediaFrames(file.id, batchFrameNumbers, {
-      useRatio: file.useRatio,
-      frameSize,
-      imageFormat: 'jpg',
-      jpegQuality: 90,
-      transformObject: file.transformObject || TRANSFORMOBJECT_INIT,
-      useAspectRatio: false,
-    });
-
-    if (!Array.isArray(frames) || frames.length !== batchFrameNumbers.length) {
-      throw new Error('The native media engine returned an incomplete thumbnail batch.');
-    }
-
-    for (let index = 0; index < frames.length; index += 1) {
-      const frame = frames[index];
-      const position = offset + index;
-      const frameId = frameIdArray[position];
-      const thumbId = thumbIdArray[position];
-      const actualFrameNumber = Number.isInteger(frame.frameNumber)
-        ? frame.frameNumber
-        : batchFrameNumbers[index];
-      const colorArray = Array.isArray(frame.colorArray) && frame.colorArray.length === 3
-        ? frame.colorArray
-        : [0, 0, 0];
-
-      if (frame.base64) {
-        const blob = blobFromBase64(frame.base64, frame.mimeType || 'image/jpeg');
-        await imageDB.frameList.put({
-          frameId,
-          fileId: file.id,
-          frameNumber: actualFrameNumber,
-          data: blob,
-        });
-
-        if (!objectURLsByFrameId.has(frameId)) {
-          objectURLsByFrameId.set(frameId, window.URL.createObjectURL(blob));
-        }
-      }
-
-      frameNumberAndColorArray.push({
-        fileId: file.id,
-        sheetId,
-        thumbId,
-        frameNumber: actualFrameNumber,
-        colorArray,
-      });
-    }
-  }
-
-  for (const [frameId, objectUrl] of objectURLsByFrameId.entries()) {
-    await platformRuntime.sendEvent('update-objectUrl', frameId, objectUrl);
-  }
-  if (frameNumberAndColorArray.length > 0) {
-    await platformRuntime.sendEvent('update-frameNumber-and-colorArray', frameNumberAndColorArray);
-  }
-  await platformRuntime.sendEvent('finished-getting-thumbs', file.id, sheetId);
-};
-
 export const addThumbs = (file, sheetId, frameNumberArray, frameSize = 0, thumbIdArray = undefined) => {
   return dispatch => {
     log.debug('action: addThumbs');
@@ -1163,14 +1070,17 @@ export const addThumbs = (file, sheetId, frameNumberArray, frameSize = 0, thumbI
           }
 
           if (platformRuntime.kind === 'native') {
-            captureNativeThumbFrames(
+            captureNativeThumbFrames({
               file,
               sheetId,
-              notExistingThumbIdsArray,
-              notExistingFrameIdArray,
-              notExistingFrameNumberArray,
+              thumbIdArray: notExistingThumbIdsArray,
+              frameIdArray: notExistingFrameIdArray,
+              frameNumberArray: notExistingFrameNumberArray,
               frameSize,
-            ).catch(error => {
+              transformObject: TRANSFORMOBJECT_INIT,
+              platformRuntime,
+              imageDB,
+            }).catch(error => {
               log.error('Could not capture native MoviePrint thumbnails:', error);
               platformRuntime.sendEvent('progressMessage', 'error', error.message, 5000).catch(log.error);
               platformRuntime.sendEvent('finished-getting-thumbs', file.id, sheetId).catch(log.error);
@@ -1244,14 +1154,17 @@ export const addNewThumbsWithOrder = (file, sheetId, frameNumberArray, frameSize
     );
 
     if (platformRuntime.kind === 'native') {
-      captureNativeThumbFrames(
+      captureNativeThumbFrames({
         file,
         sheetId,
         thumbIdArray,
         frameIdArray,
         frameNumberArray,
         frameSize,
-      ).catch(error => {
+        transformObject: TRANSFORMOBJECT_INIT,
+        platformRuntime,
+        imageDB,
+      }).catch(error => {
         log.error('Could not capture native MoviePrint thumbnails:', error);
         platformRuntime.sendEvent('progressMessage', 'error', error.message, 5000).catch(log.error);
         platformRuntime.sendEvent('finished-getting-thumbs', file.id, sheetId).catch(log.error);
@@ -1303,14 +1216,17 @@ export const changeThumb = (sheetId, file, thumbId, newFrameNumber, frameSize = 
         if (frames.length === 0) {
           log.debug(`frame number: ${newFrameNumber} not yet in database - need(s) to be captured`);
           if (platformRuntime.kind === 'native') {
-            captureNativeThumbFrames(
+            captureNativeThumbFrames({
               file,
               sheetId,
-              [thumbId],
-              [newFrameId],
-              [newFrameNumberWithinBoundaries],
+              thumbIdArray: [thumbId],
+              frameIdArray: [newFrameId],
+              frameNumberArray: [newFrameNumberWithinBoundaries],
               frameSize,
-            ).catch(error => {
+              transformObject: TRANSFORMOBJECT_INIT,
+              platformRuntime,
+              imageDB,
+            }).catch(error => {
               log.error('Could not capture the changed native thumbnail:', error);
               platformRuntime.sendEvent('finished-getting-thumbs', file.id, sheetId).catch(log.error);
             });
