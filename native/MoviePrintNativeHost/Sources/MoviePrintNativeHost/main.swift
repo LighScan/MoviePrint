@@ -161,6 +161,7 @@ final class NavigationCoordinator: NSObject, WKNavigationDelegate {
 final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     weak var webView: WKWebView?
     private var securityScopedURLs: [URL] = []
+    private var database: MoviePrintSQLiteDatabase?
 
     static var bootstrapScript: String {
         let fileManager = FileManager.default
@@ -173,9 +174,27 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         let paths = ["desktop": desktopURL.path, "userData": userDataURL.path]
         let jsonData = try! JSONSerialization.data(withJSONObject: paths, options: [.sortedKeys])
         let pathsJSON = String(data: jsonData, encoding: .utf8)!
+        let databaseURL = userDataURL.appendingPathComponent("moviePrint_frames.db")
+        let initialStateScript: String
+        do {
+            let database = try MoviePrintSQLiteDatabase(path: databaseURL.path)
+            if let row = try database.loadReduxState(),
+               let stateData = row.state.data(using: .utf8),
+               let stateObject = try? JSONSerialization.jsonObject(with: stateData, options: [.fragmentsAllowed]),
+               let safeData = try? JSONSerialization.data(withJSONObject: stateObject, options: [.fragmentsAllowed, .sortedKeys]),
+               let safeJSON = String(data: safeData, encoding: .utf8) {
+                initialStateScript = "window.MoviePrintPersistedReduxState = \(safeJSON);"
+            } else {
+                initialStateScript = ""
+            }
+        } catch {
+            NSLog("MoviePrint could not load its existing SQLite state: \(error.localizedDescription)")
+            initialStateScript = ""
+        }
 
         return """
         window.MoviePrintNativePaths = Object.freeze(\(pathsJSON));
+        \(initialStateScript)
         (() => {
       const pending = new Map();
       const listeners = new Map();
@@ -264,6 +283,84 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 "systemVersion": ProcessInfo.processInfo.operatingSystemVersionString,
                 "bridgeVersion": 1
             ]
+
+        case "database.saveReduxState":
+            guard let timeStamp = parameters["timeStamp"] as? String,
+                  let state = parameters["state"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("Redux state timestamp and serialized state are required.")
+            }
+            try databaseInstance().saveReduxState(
+                id: parameters["stateId"] as? String ?? MoviePrintSQLiteDatabase.reduxStateID,
+                timeStamp: timeStamp,
+                state: state
+            )
+            return ["saved": true]
+
+        case "database.deleteReduxState":
+            try databaseInstance().deleteReduxStateTable()
+            try databaseInstance().createReduxStateTable()
+            return ["saved": true]
+
+        case "database.deleteFrameScanTables":
+            try databaseInstance().deleteFrameScanTables(fileId: parameters["fileId"] as? String)
+            return ["deleted": true]
+
+        case "database.insertFrameScanArray":
+            guard let fileId = parameters["fileId"] as? String,
+                  let input = parameters["records"] as? [[String: Any]] else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID and frame-scan records are required.")
+            }
+            let records = try input.map { item -> MoviePrintFrameScanRecord in
+                guard let frameNumber = item["frameNumber"] as? Int else {
+                    throw MoviePrintBridgeError.invalidParameters("Each frame-scan record requires a frame number.")
+                }
+                let differenceValue = (item["differenceValue"] as? NSNumber)?.doubleValue
+                return MoviePrintFrameScanRecord(
+                    frameNumber: frameNumber,
+                    differenceValue: differenceValue,
+                    meanColor: item["meanColor"] as? String
+                )
+            }
+            try databaseInstance().insertFrameScanArray(records, fileId: fileId)
+            return ["saved": records.count]
+
+        case "database.insertFaceScanArray":
+            guard let fileId = parameters["fileId"] as? String,
+                  let records = parameters["records"] as? [[String: Any]] else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID and face-scan records are required.")
+            }
+            try databaseInstance().insertFaceScanArray(records, fileId: fileId)
+            return ["saved": records.count]
+
+        case "database.getFrameScanByFileId":
+            guard let fileId = parameters["fileId"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID is required.")
+            }
+            return try databaseInstance().getFrameScanByFileId(fileId).map { record in
+                [
+                    "frameNumber": record.frameNumber,
+                    "differenceValue": record.differenceValue.map { $0 as Any } ?? NSNull(),
+                    "meanColor": record.meanColor as Any? ?? NSNull()
+                ]
+            }
+
+        case "database.getFaceScanByFileId":
+            guard let fileId = parameters["fileId"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID is required.")
+            }
+            return try databaseInstance().getFaceScanByFileId(
+                fileId,
+                frameNumbers: parameters["frameNumbers"] as? [Int]
+            )
+
+        case "database.getFrameScanCount":
+            guard let fileId = parameters["fileId"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID is required.")
+            }
+            if let count = try databaseInstance().getFrameScanCount(fileId) {
+                return count
+            }
+            return NSNull()
 
         case "app.dataDirectory":
             let supportDirectory = try FileManager.default.url(
@@ -427,6 +524,25 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             return NSNull()
         }
         return result
+    }
+
+    private func databaseInstance() throws -> MoviePrintSQLiteDatabase {
+        if let database {
+            return database
+        }
+
+        let supportDirectory = try FileManager.default.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        let userDataDirectory = supportDirectory.appendingPathComponent("MoviePrint_v004", isDirectory: true)
+        try FileManager.default.createDirectory(at: userDataDirectory, withIntermediateDirectories: true)
+        let databaseURL = userDataDirectory.appendingPathComponent("moviePrint_frames.db")
+        let database = try MoviePrintSQLiteDatabase(path: databaseURL.path)
+        self.database = database
+        return database
     }
 
     private func chooseVideos() -> [[String: Any]] {
