@@ -573,16 +573,17 @@ public final class MoviePrintSQLiteDatabase {
 
     private func tableNames(withPrefix prefix: String) throws -> [String] {
         let statement = try prepare(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE ? ORDER BY name"
+            "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
         )
         defer { sqlite3_finalize(statement) }
-        try bind(prefix + "%", to: 1, in: statement)
         var names: [String] = []
         while true {
             let result = sqlite3_step(statement)
             if result == SQLITE_DONE { break }
             guard result == SQLITE_ROW else { throw currentStatementError() }
-            if let name = columnText(statement, 0), Self.isSafeIdentifier(name) {
+            if let name = columnText(statement, 0),
+               name.hasPrefix(prefix),
+               Self.isSafeIdentifier(name) {
                 names.append(name)
             }
         }
