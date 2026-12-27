@@ -1,7 +1,7 @@
 /*
  * Shared runtime boundary for the legacy Electron renderer and native host.
- * This module is not wired into App.js yet: existing IPC and synchronous dialog
- * call sites will move only when native equivalents preserve their behaviour.
+ * Selected App.js actions use this module; unported operations keep their legacy
+ * Electron paths until native equivalents preserve their behaviour.
  */
 
 const unsupported = (runtimeName, capability) =>
