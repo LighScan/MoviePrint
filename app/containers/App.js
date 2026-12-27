@@ -19,7 +19,7 @@ import {
 import uuidV4 from 'uuid/v4';
 import { Line, defaults } from 'react-chartjs-2';
 import path from 'path';
-import log from 'electron-log';
+import log from '../utils/logger';
 import extract from 'png-chunks-extract';
 import text from 'png-chunk-text';
 import { Zoom, ToastContainer, toast } from 'react-toastify';
