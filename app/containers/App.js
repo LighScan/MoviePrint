@@ -1855,8 +1855,8 @@ class App extends Component {
 
       const useRatio = posterFrame.frameNumber !== posterFrameNumber;
       let inOutPoints;
-      // Preserve the legacy worker condition: only skip fade analysis when both flags are true.
-      if (!onlyReplace || !onlyImport) {
+      // Match the original worker: skip fade analysis for replacement and import operations.
+      if (!onlyReplace && !onlyImport) {
         if (settings.defaultDetectInOutPoint) {
           inOutPoints = await platformRuntime.detectInOutPoints(fileId, useRatio, {
             searchLength: IN_OUT_POINT_SEARCH_LENGTH,

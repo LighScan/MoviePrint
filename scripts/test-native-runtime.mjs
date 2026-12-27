@@ -478,6 +478,7 @@ test('native frame export writes the requested image path and preserves overwrit
       base64: 'aGVsbG8=',
       overwrite: true,
       isSingleThumb: true,
+      emitSavedEvent: true,
     },
   }]);
 });
@@ -507,6 +508,7 @@ test('native MoviePrint sheet writes are not marked as individual thumbnails', a
       base64: 'cG5n',
       overwrite: false,
       isSingleThumb: false,
+      emitSavedEvent: true,
     },
   }]);
 });

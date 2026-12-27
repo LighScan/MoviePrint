@@ -126,7 +126,9 @@ test('deduplicates cached object URLs while preserving every thumb update', asyn
     createObjectURL: () => `blob:${++urlCount}`,
   });
   assert.equal(result.capturedCount, 2);
-  assert.equal(rows.length, 2);
+  // IndexedDB is keyed by frameId: duplicate requests update one row and share one URL.
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].frameId, 'same-frame');
   assert.equal(urlCount, 1);
   assert.equal(events.filter(item => item.event === 'update-objectUrl').length, 1);
   assert.deepEqual(events.find(item => item.event === 'update-frameNumber-and-colorArray').args[0].map(x => x.thumbId), [
