@@ -424,3 +424,33 @@ test('native scene scan preserves the selected shot-detection method and options
     { method: 'media.cancelSceneScan', parameters: { fileId: 'file-1' } },
   ]);
 });
+
+
+test('native frame export writes the requested image path and preserves overwrite choice', async () => {
+  const calls = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      calls.push({ method, parameters });
+      return { saved: true, path: parameters.path };
+    },
+    subscribe: () => () => {},
+  });
+  assert.deepEqual(await runtime.writeBase64File(
+    'frame-1',
+    '/Users/test/Desktop/Frame.jpg',
+    'aGVsbG8=',
+    true,
+  ), {
+    saved: true,
+    path: '/Users/test/Desktop/Frame.jpg',
+  });
+  assert.deepEqual(calls, [{
+    method: 'files.writeBase64File',
+    parameters: {
+      id: 'frame-1',
+      path: '/Users/test/Desktop/Frame.jpg',
+      base64: 'aGVsbG8=',
+      overwrite: true,
+    },
+  }]);
+});
