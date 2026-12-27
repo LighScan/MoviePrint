@@ -44,7 +44,8 @@ describe('runtimeAdapter', () => {
           canceled: false,
           filePaths: ['/Movies/One.mov', '/Movies/Two.mp4'],
         })
-        .mockResolvedValueOnce({ canceled: false, filePaths: ['/Exports'] }),
+        .mockResolvedValueOnce({ canceled: false, filePaths: ['/Exports'] })
+        .mockResolvedValueOnce({ canceled: true, filePaths: [] }),
     };
     const ipcRenderer = { on: jest.fn(), removeListener: jest.fn(), send: jest.fn() };
     const electron = {
@@ -69,6 +70,7 @@ describe('runtimeAdapter', () => {
       { name: 'Two.mp4', path: '/Movies/Two.mp4' },
     ]);
     await expect(runtime.chooseExportDirectory()).resolves.toEqual({ path: '/Exports' });
+    await expect(runtime.chooseExportDirectory()).resolves.toBeNull();
     await expect(runtime.openExternal('https://movieprint.org/changelog')).resolves.toBeUndefined();
     expect(electron.remote.shell.openExternal).toHaveBeenCalledWith('https://movieprint.org/changelog');
     await expect(runtime.openInFinder('/Exports', true)).resolves.toBe(true);
