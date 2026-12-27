@@ -1,6 +1,6 @@
 # Renderer runtime adapter
 
-**Status:** The shared runtime adapter is integrated into selected React actions; media workers and most legacy IPC call sites are still pending.
+**Status:** Shared adapter integrated into selected React actions; native thumbnail, player/scrubber, cache-recapture, fade detection and scene-scan paths are now connected. Broader IPC and feature migration remains in progress.
 **Branch:** macos-native-arm64
 
 ## Purpose
@@ -11,7 +11,7 @@ The adapter does not change the existing UI, Redux state, event names, payloads,
 
 ## Implemented contract
 
-The adapters expose the common method names for the identified platform services: appInfo() (product name/version, platform, architecture and system version), dataDirectory(), chooseVideos(), chooseExportDirectory(), saveTextFile(id, defaultPath, text), startFileAccess(path), stopFileAccess(path), revealInFinder(path), openInFinder(path, isFolder), openExternal(url), log(level, message), and subscribe(eventName, listener). The native adapter also exposes readMoviePrint() and getFileInfo(path) for the staged MoviePrint import migration.
+The adapters expose common methods for app information, data paths, file dialogs, security-scoped file access, Finder, external links, text export, database access, video sessions, frame capture, fade detection, scene scanning, progress/cancellation events and saved MoviePrint import. The native media methods include `openMediaSession`, `readMediaFrame(s)`, `detectInOutPoints`, `scanScenes` and `cancelSceneScan`.
 
 The Swift bridge also exposes subscribe(eventName, listener). Native-to-renderer events are dispatched with an event object followed by positional arguments, matching the shape expected by legacy ipcRenderer.on handlers.
 
@@ -31,13 +31,20 @@ MoviePrint import now uses a native NSOpenPanel restricted to PNG and JSON files
 
 The native file descriptors include the fields consumed by the existing import action: name, path, MIME type, file size and modification time. The native file panel allows ordinary movie types and the additional divx, mkv, ogg and vob extensions accepted by the original dropzone.
 
+
+## Additional native media integration
+
+The React thumbnail action uses the native AVFoundation frame pipeline when hosted by Swift, but keeps its original Electron worker branch. The VideoPlayer and Scrub components are allowed to mount in native mode without an OpenCV capture object; their layout and React/CSS rendering remain unchanged. The native “Recapture all frames” action refreshes existing IndexedDB cache entries by their original frame IDs and requested frame indices, including the poster frame.
+
+Scene detection is connected through `media.scanScenes` and `media.cancelSceneScan`. The native service sequentially reads frames with AVAssetReader, applies the saved transform, runs the selected `meanAverage` or `histogram` detector, writes metrics to the original per-file SQLite table and emits the same completion/progress event names that the existing React code listens for. The UI then rebuilds the scene list and detection chart through its existing code. The native scan does not yet stream the same in-progress scene preview queue as the Electron worker; this remains a parity item.
+
 ## Explicitly not migrated yet
 
 - App.js still registers and sends legacy IPC channels directly; the selected movies and imported MoviePrint projects still require the native MediaEngine and worker pipeline before media processing can run end-to-end in WKWebView.
 - The generic Electron worker-window message relay has not been replaced by native media/database services.
 - The native adapter rejects sendIPC for legacy channels until a native service handles the operation. It does not report false success.
-- Movie replacement still uses its synchronous Electron dialog; image export remains on the existing worker-based path. The native MoviePrint import reader is in place, but the imported project still requests movie metadata from the legacy OpenCV worker.
-- Direct Node fs/path/Buffer, opencv4nodejs, better-sqlite3, worker windows, IndexedDB and face-analysis dependencies remain in other renderer modules/workers. The Redux state and SQLite scan/face persistence APIs are implemented natively but their remaining App.js/action call sites still need to be switched over.
+- Movie replacement still uses its synchronous Electron dialog; image, PDF and print export remain on the existing worker-based path. The native MoviePrint import reader is in place; imported movie metadata and thumbnail work depend on the native video services.
+- Direct Node fs/path/Buffer, opencv4nodejs, better-sqlite3, worker windows, IndexedDB and face-analysis dependencies remain in other renderer modules/workers. Native SQLite state and scan/face persistence APIs exist, but not every App.js/action call site has been routed through them.
 
 This means the full React screen is **not yet runnable** in the Swift host. This change is the transport/API foundation, not a feature-complete migration.
 
