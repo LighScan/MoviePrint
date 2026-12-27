@@ -63,6 +63,42 @@ describe('runtimeAdapter', () => {
     });
   });
 
+  it('exposes application identity and system metadata through both adapters', async () => {
+    const nativeBridge = {
+      request: jest.fn().mockResolvedValue({
+        name: 'MoviePrint_v004',
+        version: '0.3.0',
+        platform: 'darwin',
+        architecture: 'arm64',
+        systemVersion: 'macOS 15.0',
+        bridgeVersion: 1,
+      }),
+      subscribe: jest.fn(),
+    };
+    await expect(createNativeRuntimeAdapter(nativeBridge).appInfo()).resolves.toMatchObject({
+      name: 'MoviePrint_v004',
+      platform: 'darwin',
+      architecture: 'arm64',
+    });
+
+    const electron = {
+      remote: { app: {
+        getName: () => 'MoviePrint_v004',
+        getVersion: () => '0.2.23',
+        getPath: () => '/Users/test/Library/Application Support/MoviePrint_v004',
+      }, dialog: {}, shell: {} },
+      ipcRenderer: { on: jest.fn(), send: jest.fn() },
+    };
+    const info = await createElectronRuntimeAdapter(electron).appInfo();
+    expect(info).toMatchObject({
+      name: 'MoviePrint_v004',
+      version: '0.2.23',
+      platform: process.platform,
+      architecture: process.arch,
+    });
+    expect(typeof info.systemVersion).toBe('string');
+  });
+
   it('does not pretend that unimplemented legacy IPC works in the native host', async () => {
     const runtime = createNativeRuntimeAdapter({ request: jest.fn(), subscribe: jest.fn() });
     await expect(runtime.sendIPC('message-from-mainWindow-to-opencvWorkerWindow')).rejects.toThrow(
