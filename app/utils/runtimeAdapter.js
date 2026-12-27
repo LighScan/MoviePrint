@@ -73,8 +73,10 @@ export const createNativeRuntimeAdapter = bridge => {
     chooseExportDirectory: () => bridge.request('files.chooseExportDirectory'),
     saveTextFile: (id, defaultPath, text) =>
       bridge.request('files.saveTextFile', { id, defaultPath, text }),
-    writeBase64File: (id, path, base64, overwrite = false, isSingleThumb = true) =>
-      bridge.request('files.writeBase64File', { id, path, base64, overwrite, isSingleThumb }),
+    writeBase64File: (id, path, base64, overwrite = false, isSingleThumb = true, emitSavedEvent = true) =>
+      bridge.request('files.writeBase64File', {
+        id, path, base64, overwrite, isSingleThumb, emitSavedEvent,
+      }),
     startFileAccess: path => bridge.request('files.startAccess', { path }),
     stopFileAccess: path => bridge.request('files.stopAccess', { path }),
     revealInFinder: path => bridge.request('files.revealInFinder', { path }),
