@@ -36,6 +36,14 @@ export const subscribeNativeEvent = (eventName, listener) => {
 
 export const nativePlatform = Object.freeze({
   appInfo: () => nativeRequest('app.info'),
+  openMediaSession: (fileId, filePath) =>
+    nativeRequest('media.openSession', { fileId, filePath }),
+  closeMediaSession: fileId =>
+    nativeRequest('media.closeSession', { fileId }),
+  closeAllMediaSessions: () =>
+    nativeRequest('media.closeAllSessions'),
+  readMediaFrame: (fileId, frameNumber, options = {}) =>
+    nativeRequest('media.readFrame', { fileId, frameNumber, ...options }),
   sendEvent: (event, ...args) =>
     nativeRequest('app.emitEvent', { event, arguments: args }),
   saveReduxState: (stateId, timeStamp, state) =>
