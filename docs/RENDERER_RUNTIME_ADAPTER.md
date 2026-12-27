@@ -17,6 +17,8 @@ The Swift bridge also exposes subscribe(eventName, listener). Native-to-renderer
 
 The Electron adapter uses Electron's asynchronous dialog API and maps its results into the same result shape returned by the Swift bridge. It is constructed lazily; importing it in WKWebView does not import the Electron package.
 
+The Swift host injects `window.MoviePrintNativePaths` at document start with the user's Desktop and the original `MoviePrint_v004` Application Support directory. `runtimePaths.js` resolves these synchronously for modules that initialise before React mounts. The Electron fallback continues to use `app.getPath('desktop')` and `app.getPath('userData')`. The output-folder default and SQLite database path therefore remain the same for each runtime.
+
 ## First integrated UI operation
 
 The existing App.js Finder action now calls openInFinder(path, isFolder) through the shared adapter, its “What’s new” link calls openExternal(url), the output-folder setting uses chooseExportDirectory(), and JSON/EDL export uses saveTextFile(). The native “Add Movies” action uses the Swift file panel and passes file descriptors to the existing onDrop()/Redux import flow. Electron retains the original React dropzone picker and drag-and-drop. This preserves the original distinction: opening an output folder versus selecting a movie file in Finder. Electron continues to use its original shell operations; the native host uses NSWorkspace for Finder and external URL operations. Choosing an output folder now uses asynchronous native/Electron dialogs; cancelling preserves the existing preference. Errors are logged instead of silently ignored.
