@@ -33,6 +33,8 @@ export const createNativeRuntimeAdapter = bridge => {
     appInfo: () => bridge.request('app.info'),
     dataDirectory: () => bridge.request('app.dataDirectory'),
     chooseVideos: () => bridge.request('files.chooseVideos'),
+    readMoviePrint: () => bridge.request('files.readMoviePrint'),
+    getFileInfo: path => bridge.request('files.getFileInfo', { path }),
     chooseExportDirectory: () => bridge.request('files.chooseExportDirectory'),
     saveTextFile: (id, defaultPath, text) =>
       bridge.request('files.saveTextFile', { id, defaultPath, text }),
@@ -141,6 +143,8 @@ export const createUnavailableRuntimeAdapter = () =>
     appInfo: () => unsupported('browser', 'app.info'),
     dataDirectory: () => unsupported('browser', 'app.dataDirectory'),
     chooseVideos: () => unsupported('browser', 'files.chooseVideos'),
+    readMoviePrint: () => unsupported('browser', 'files.readMoviePrint'),
+    getFileInfo: () => unsupported('browser', 'files.getFileInfo'),
     chooseExportDirectory: () => unsupported('browser', 'files.chooseExportDirectory'),
     saveTextFile: () => unsupported('browser', 'files.saveTextFile'),
     startFileAccess: () => unsupported('browser', 'files.startAccess'),
