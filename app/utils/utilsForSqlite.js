@@ -1,5 +1,5 @@
 const Database = window.require('better-sqlite3');
-import log from 'electron-log';
+import log from './logger';
 import { getFrameScanTableName } from './utils';
 import { FRAMESDB_PATH } from './constants';
 
