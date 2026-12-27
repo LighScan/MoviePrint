@@ -865,7 +865,8 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             )
         }
 
-        emit(event: "received-saved-file", arguments: [id, destinationURL.path, true])
+        let isSingleThumb = parameters["isSingleThumb"] as? Bool ?? true
+        emit(event: "received-saved-file", arguments: [id, destinationURL.path, isSingleThumb])
         return ["saved": true, "path": destinationURL.path]
     }
 
