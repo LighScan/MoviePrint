@@ -24,7 +24,9 @@ import extract from 'png-chunks-extract';
 import text from 'png-chunk-text';
 import { Zoom, ToastContainer, toast } from 'react-toastify';
 import axios from 'axios';
+import * as faceapi from 'face-api.js';
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
+import { createNativeFaceScanner } from '../utils/nativeFaceDetection';
 import imageDB from '../utils/db';
 import { recaptureNativeFrames } from '../utils/nativeThumbnailPipeline';
 
@@ -233,6 +235,10 @@ import startupImg from '../img/MoviePrint-steps.svg';
 
 const compareVersions = require('compare-versions');
 const platformRuntime = resolveRendererRuntimeAdapter();
+const nativeFaceScanner = createNativeFaceScanner({
+  faceApi: faceapi,
+  createFaceId: uuidV4,
+});
 
 // Native runtime equivalent of the legacy 3-centre OpenCV chart estimate.
 // The manually selected scene threshold remains the value used to create scenes;
@@ -1625,7 +1631,7 @@ class App extends Component {
         console.log(thumbCount);
       }
 
-      const faceScanArray = this.getFaceData(fileId, sheetId);
+      const faceScanArray = await this.getFaceData(fileId, sheetId);
 
       sheetsToUpdate.push({
         fileId,
@@ -2306,7 +2312,7 @@ class App extends Component {
     }
   }
 
-  onFilterSheet(filters, fileId = undefined, sheetId = undefined, faceUniquenessThreshold = undefined) {
+  async onFilterSheet(filters, fileId = undefined, sheetId = undefined, faceUniquenessThreshold = undefined) {
     const { currentFileId, currentSheetId, dispatch, settings, sheetsByFileId, visibilitySettings } = this.props;
     const { defaultFaceUniquenessThreshold } = settings;
     const { visibilityFilter } = visibilitySettings;
@@ -2329,7 +2335,7 @@ class App extends Component {
         thumbsFrameNumbers = thumbsArray.map(thumb => thumb.frameNumber);
       }
       // for all others get all face scan data
-      baseArray = getFaceScanByFileId(theFileId, thumbsFrameNumbers);
+      baseArray = await platformRuntime.getFaceScanByFileId(theFileId, thumbsFrameNumbers);
 
       // faceGroupNumber and occurrence is not necessary for expanded face sheet
       if (filters[FILTER_METHOD.FACEID] === undefined) {
@@ -2383,13 +2389,13 @@ class App extends Component {
     dispatch(updateSheetFilter(theFileId, theSheetId, newFilter));
   };
 
-  getFaceData(fileId, sheetId) {
+  async getFaceData(fileId, sheetId) {
     const { settings, sheetsByFileId, visibilitySettings } = this.props;
     const { defaultFaceUniquenessThreshold } = settings;
 
     const arrayOfFrameNumbers = getFramenumbersOfSheet(sheetsByFileId, fileId, sheetId, visibilitySettings);
     // console.log(arrayOfFrameNumbers);
-    const faceScanArray = getFaceScanByFileId(fileId, arrayOfFrameNumbers);
+    const faceScanArray = await platformRuntime.getFaceScanByFileId(fileId, arrayOfFrameNumbers);
 
     // calculate occurrences
     const faceScanArrayWithFaceGroupNumber = determineAndInsertFaceGroupNumber(
@@ -2706,6 +2712,7 @@ class App extends Component {
     log.debug('now I cancelIdleCallback');
 
     if (platformRuntime.kind === 'native') {
+      nativeFaceScanner.cancel(fileId);
       platformRuntime.cancelSceneScan(fileId).catch(error => {
         log.error('Could not cancel native shot detection:', error);
       });
@@ -3300,7 +3307,7 @@ class App extends Component {
     // console.log(frameNumberArray);
 
     // these frames are already scanned
-    const faceScanArray = getFaceScanByFileId(currentFileId, frameNumberArray);
+    const faceScanArray = await platformRuntime.getFaceScanByFileId(currentFileId, frameNumberArray);
     // console.log(faceScanArray);
     const extractedFrameNumbers = faceScanArray.map(item => item.frameNumber);
     // console.log(extractedFrameNumbers);
@@ -3348,22 +3355,42 @@ class App extends Component {
         },
       );
 
-      ipcRenderer.send(
-        'message-from-mainWindow-to-opencvWorkerWindow',
-        'send-get-faces',
-        currentFileId,
-        filePath,
-        sheetId,
-        frameArrayToScan,
-        useRatio,
-        settings.defaultCachedFramesSize,
-        transformObject || TRANSFORMOBJECT_INIT, // need INIT value as undefined is translated to null via IPC
-        defaultFaceConfidenceThreshold,
-        defaultFaceSizeThreshold,
-        defaultFaceUniquenessThreshold,
-        faceSortMethod,
-        updateSheet,
-      );
+      if (platformRuntime.kind === 'native') {
+        nativeFaceScanner.scan({
+          file,
+          frameNumbers: frameArrayToScan,
+          platformRuntime,
+          activeFileId: currentFileId,
+          sheetId,
+          faceSortMethod,
+          updateSheet,
+          transformObject: transformObject || TRANSFORMOBJECT_INIT,
+          defaultFaceConfidenceThreshold,
+          defaultFaceSizeThreshold,
+          onProgress: percentage => platformRuntime.sendEvent('progress', currentFileId, percentage),
+        }).catch(error => {
+          log.error('Native face detection failed:', error);
+          this.setState({ fileScanRunning: false });
+          this.showMessage('Face detection failed: ' + (error.message || error), 6000, 'error');
+        });
+      } else {
+        ipcRenderer.send(
+          'message-from-mainWindow-to-opencvWorkerWindow',
+          'send-get-faces',
+          currentFileId,
+          filePath,
+          sheetId,
+          frameArrayToScan,
+          useRatio,
+          settings.defaultCachedFramesSize,
+          transformObject || TRANSFORMOBJECT_INIT, // need INIT value as undefined is translated to null via IPC
+          defaultFaceConfidenceThreshold,
+          defaultFaceSizeThreshold,
+          defaultFaceUniquenessThreshold,
+          faceSortMethod,
+          updateSheet,
+        );
+      }
     } else {
       // no frames to scan, jump directly to finished getting faces
       this.onFinishedGettingFaces(currentFileId, sheetId, frameArrayToScan, faceSortMethod, updateSheet);

@@ -110,7 +110,7 @@ jobs:
             console.log('JSX syntax OK: ' + file);
           }
           NODE
-          node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs
+          node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs
 
   swift-host:
     name: Build Swift host (arm64)
