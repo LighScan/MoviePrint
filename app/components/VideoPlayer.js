@@ -40,13 +40,17 @@ import saveThumb from '../utils/saveThumb';
 import Timeline from './Timeline';
 import styles from './VideoPlayer.css';
 import stylesPop from './Popup.css';
+import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
+const platformRuntime = resolveRendererRuntimeAdapter();
 const pathModule = require('path');
-const opencv = require('opencv4nodejs');
+const opencv = platformRuntime.kind === 'electron' ? require('opencv4nodejs') : undefined;
 
 class VideoPlayer extends Component {
   constructor(props) {
     super(props);
+
+    this.nativeFrameRequestId = 0;
 
     this.state = {
       currentFrame: 0, // in frames
@@ -162,6 +166,7 @@ class VideoPlayer extends Component {
   }
 
   componentWillUnmount() {
+    this.nativeFrameRequestId += 1;
     document.removeEventListener('keydown', this.handleKeyPress);
   }
 
@@ -264,8 +269,115 @@ class VideoPlayer extends Component {
     });
   }
 
+  updateNativeVideoCanvas(currentFrame) {
+    const {
+      arrayOfCuts,
+      containerWidth,
+      defaultSheetView,
+      file,
+      fileHeight,
+      fileWidth,
+      useRatio,
+    } = this.props;
+    const {
+      rescaleFactor,
+      sliceArraySize,
+      sliceWidthArray,
+      thisTransformObject = TRANSFORMOBJECT_INIT,
+      videoHeight,
+    } = this.state;
+    const canvas = this.opencvVideoPlayerCanvasRef;
+    if (!canvas || !file || !file.id || !file.frameCount || !Number.isFinite(rescaleFactor)) {
+      return;
+    }
+
+    const requestId = (this.nativeFrameRequestId || 0) + 1;
+    this.nativeFrameRequestId = requestId;
+
+    let offsetCorrection = 0;
+    if (defaultSheetView === SHEET_VIEW.GRIDVIEW) {
+      offsetCorrection = 1;
+    }
+    const sliceArraySizeHalf = Math.floor(sliceArraySize / 2);
+    const offsetFrameNumber = currentFrame - sliceArraySizeHalf + offsetCorrection;
+    const frameNumbers = Array.from({ length: sliceArraySize }, (_value, index) => offsetFrameNumber + index)
+      .filter(frameNumber => frameNumber >= 0 && frameNumber < file.frameCount);
+
+    const frameSize = Math.max(
+      1,
+      Math.ceil(Math.max(fileWidth * rescaleFactor, fileHeight * rescaleFactor)),
+    );
+    canvas.height = Math.max(1, Math.abs(videoHeight));
+    canvas.width = Math.max(1, containerWidth);
+    const context = canvas.getContext('2d');
+    if (!context) {
+      return;
+    }
+    context.clearRect(0, 0, canvas.width, canvas.height);
+
+    platformRuntime
+      .readMediaFrames(file.id, frameNumbers, {
+        useRatio,
+        frameSize,
+        imageFormat: 'jpg',
+        jpegQuality: 88,
+        transformObject: thisTransformObject,
+      })
+      .then(frames => {
+        if (requestId !== this.nativeFrameRequestId) {
+          return;
+        }
+        const frameByNumber = new Map(frames.map(frame => [frame.requestedFrameNumber, frame]));
+        let canvasXPos = 0;
+
+        for (let index = 0; index < sliceArraySize; index += 1) {
+          const sliceWidth = sliceWidthArray[index];
+          const frameNumber = offsetFrameNumber + index;
+          const frame = frameByNumber.get(frameNumber);
+          const sliceXPosForDisplay = frame
+            ? Math.max(Math.floor(frame.width / 2) - Math.floor(sliceWidth / 2), 0)
+            : 0;
+          const thisFrameIsACut = arrayOfCuts.some(item => item === frameNumber + 1);
+          const destinationX = canvasXPos;
+
+          if (frame && frame.base64) {
+            const image = new Image();
+            image.onload = () => {
+              if (requestId !== this.nativeFrameRequestId) {
+                return;
+              }
+              const drawWidth = Math.min(image.naturalWidth - sliceXPosForDisplay, sliceWidth);
+              const drawHeight = Math.min(image.naturalHeight, Math.abs(videoHeight));
+              if (drawWidth > 0 && drawHeight > 0) {
+                context.drawImage(
+                  image,
+                  sliceXPosForDisplay,
+                  0,
+                  drawWidth,
+                  drawHeight,
+                  destinationX,
+                  0,
+                  drawWidth,
+                  drawHeight,
+                );
+              }
+            };
+            image.onerror = error => log.error('Could not render a native video preview frame:', error);
+            image.src = `data:${frame.mimeType || 'image/jpeg'};base64,${frame.base64}`;
+          }
+
+          canvasXPos += sliceWidth + (thisFrameIsACut ? VIDEOPLAYER_CUTGAP : VIDEOPLAYER_SLICEGAP);
+        }
+      })
+      .catch(error => log.error('Native video preview request failed:', error));
+  }
+
   updateOpencvVideoCanvas(currentFrame) {
     const { arrayOfCuts, fileHeight, fileWidth, containerWidth, useRatio, defaultSheetView, opencvVideo } = this.props;
+    if (platformRuntime.kind === 'native') {
+      this.updateNativeVideoCanvas(currentFrame);
+      return;
+    }
     const { cropRect, rescaleFactor, sliceArraySize, sliceWidthArray, thisTransformObject, videoHeight } = this.state;
     const ctx = this.opencvVideoPlayerCanvasRef.getContext('2d');
 
