@@ -3800,14 +3800,14 @@ ${exportObject}`;
 
   onChangeOutputPathClick = () => {
     const { dispatch } = this.props;
-    const newPathArray = dialog.showOpenDialogSync({
-      properties: ['openDirectory'],
-    });
-    const newPath = newPathArray !== undefined ? newPathArray[0] : undefined;
-    if (newPath) {
-      // log.debug(newPath);
-      dispatch(setDefaultOutputPath(newPath));
-    }
+    platformRuntime
+      .chooseExportDirectory()
+      .then(result => {
+        if (result && result.path) {
+          dispatch(setDefaultOutputPath(result.path));
+        }
+      })
+      .catch(error => log.error(error));
   };
 
   onOutputFormatClick = value => {
