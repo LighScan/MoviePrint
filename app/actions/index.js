@@ -1,5 +1,5 @@
 import uuidV4 from 'uuid/v4';
-import log from 'electron-log';
+import log from '../utils/logger';
 import imageDB from '../utils/db';
 import { deleteTableFramelist } from '../utils/utilsForIndexedDB';
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
