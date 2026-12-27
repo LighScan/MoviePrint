@@ -121,10 +121,13 @@ public struct MoviePrintSceneDetector {
 
             // Store an RGB colour for the timeline. The original histogram
             // branch read the BGR Scalar members in a non-RGB order.
+            // Preserve the original histogram branch's colour tuple:
+            // the legacy code stored OpenCV Scalar.y, Scalar.x and Scalar.w
+            // from a BGR mean (including the zero alpha member).
             colorArray = [
-                Int((redTotal / count).rounded()),
                 Int((greenTotal / count).rounded()),
-                Int((blueTotal / count).rounded())
+                Int((blueTotal / count).rounded()),
+                0
             ]
         }
 
