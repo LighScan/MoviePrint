@@ -68,6 +68,8 @@ export const createNativeRuntimeAdapter = bridge => {
       bridge.request('database.getFrameScanCount', { fileId }),
     dataDirectory: () => bridge.request('app.dataDirectory'),
     chooseVideos: () => bridge.request('files.chooseVideos'),
+    chooseMovieReplacement: defaultPath =>
+      bridge.request('files.chooseMovieReplacement', { defaultPath }),
     readMoviePrint: () => bridge.request('files.readMoviePrint'),
     getFileInfo: path => bridge.request('files.getFileInfo', { path }),
     chooseExportDirectory: () => bridge.request('files.chooseExportDirectory'),
@@ -166,6 +168,24 @@ export const createElectronRuntimeAdapter = electron => {
       const paths = result && Array.isArray(result.filePaths) ? result.filePaths : [];
       return paths.map(path => ({ name: fileNameFromPath(path), path }));
     },
+    chooseMovieReplacement: async defaultPath => {
+      const result = await dialog.showOpenDialog({
+        title: 'Replace movie',
+        defaultPath,
+        buttonLabel: 'Replace with',
+        filters: [{ name: 'All Files', extensions: ['*'] }],
+        properties: ['openFile'],
+      });
+      const selectedPath = result && Array.isArray(result.filePaths) ? result.filePaths[0] : undefined;
+      if (!selectedPath) return null;
+      const stats = window.require('fs').statSync(selectedPath);
+      return {
+        name: fileNameFromPath(selectedPath),
+        path: selectedPath,
+        size: stats.size,
+        lastModified: Date.parse(stats.mtime),
+      };
+    },
     chooseExportDirectory: async () => {
       const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
       const paths = result && Array.isArray(result.filePaths) ? result.filePaths : [];
@@ -240,6 +260,7 @@ export const createUnavailableRuntimeAdapter = () =>
     getFaceScanByFileId: () => unsupported('browser', 'database.getFaceScanByFileId'),
     getFrameScanCount: () => unsupported('browser', 'database.getFrameScanCount'),
     chooseVideos: () => unsupported('browser', 'files.chooseVideos'),
+    chooseMovieReplacement: () => unsupported('browser', 'files.chooseMovieReplacement'),
     readMoviePrint: () => unsupported('browser', 'files.readMoviePrint'),
     getFileInfo: () => unsupported('browser', 'files.getFileInfo'),
     chooseExportDirectory: () => unsupported('browser', 'files.chooseExportDirectory'),

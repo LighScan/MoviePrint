@@ -225,6 +225,32 @@ test('native movie picker passes selected file descriptors to the existing impor
   assert.equal(typeof files[0].size, 'number');
   assert.equal(typeof files[0].lastModified, 'number');
 });
+test('native movie replacement picker returns a file descriptor for the selected source', async () => {
+  const selectedFile = {
+    name: 'Replacement.mov',
+    path: '/Movies/Replacement.mov',
+    type: 'video/quicktime',
+    size: 987654,
+    lastModified: 1700000000000,
+  };
+  const calls = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      calls.push({ method, parameters });
+      assert.equal(method, 'files.chooseMovieReplacement');
+      assert.deepEqual(parameters, { defaultPath: '/Movies/Original.mov' });
+      return selectedFile;
+    },
+    subscribe: () => () => {},
+  });
+
+  assert.deepEqual(await runtime.chooseMovieReplacement('/Movies/Original.mov'), selectedFile);
+  assert.deepEqual(calls, [{
+    method: 'files.chooseMovieReplacement',
+    parameters: { defaultPath: '/Movies/Original.mov' },
+  }]);
+});
+
 test('native MoviePrint import uses the structured PNG/JSON reader contract', async () => {
   const calls = [];
   const file = {

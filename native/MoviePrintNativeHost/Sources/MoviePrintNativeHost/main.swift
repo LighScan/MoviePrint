@@ -388,6 +388,13 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         case "files.chooseVideos":
             return chooseVideos()
 
+        case "files.chooseMovieReplacement":
+            guard let defaultPath = parameters["defaultPath"] as? String,
+                  !defaultPath.isEmpty else {
+                throw MoviePrintBridgeError.invalidParameters("An existing movie path is required to open the replacement dialog.")
+            }
+            return chooseMovieReplacement(defaultPath: defaultPath) ?? NSNull()
+
         case "media.openSession":
             guard let fileId = parameters["fileId"] as? String,
                   let filePath = parameters["filePath"] as? String else {
@@ -746,6 +753,56 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         return database
     }
 
+    private func movieFileDescriptor(for url: URL) -> [String: Any] {
+        let didStartAccess = url.startAccessingSecurityScopedResource()
+        if didStartAccess {
+            securityScopedURLs.append(url)
+        }
+
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        let fileSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+        let modifiedDate = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        let fileExtension = url.pathExtension.lowercased()
+        let mimeType = UTType(filenameExtension: fileExtension)?.preferredMIMEType
+            ?? "video/\(fileExtension.isEmpty ? "unknown" : fileExtension)"
+
+        return [
+            "name": url.lastPathComponent,
+            "path": url.path,
+            "url": url.absoluteString,
+            "type": mimeType,
+            "size": fileSize,
+            "lastModified": Int64(modifiedDate * 1000)
+        ]
+    }
+
+    private func chooseMovieReplacement(defaultPath: String) -> [String: Any]? {
+        let originalURL = URL(fileURLWithPath: defaultPath)
+        let panel = NSOpenPanel()
+        panel.title = "Replace movie"
+        panel.message = "Choose the video file that should replace the selected movie."
+        panel.prompt = "Replace with"
+        let additionalTypes = ["divx", "mkv", "ogg", "vob"]
+            .compactMap { UTType(filenameExtension: $0) }
+        panel.allowedContentTypes = [.movie, .video] + additionalTypes
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+
+        let originalDirectory = originalURL.deletingLastPathComponent()
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: originalDirectory.path, isDirectory: &isDirectory),
+           isDirectory.boolValue {
+            panel.directoryURL = originalDirectory
+        }
+        panel.nameFieldStringValue = originalURL.lastPathComponent
+
+        guard panel.runModal() == .OK, let selectedURL = panel.url else {
+            return nil
+        }
+        return movieFileDescriptor(for: selectedURL)
+    }
+
     private func chooseVideos() -> [[String: Any]] {
         let panel = NSOpenPanel()
         panel.title = "Choose Movies"
@@ -758,29 +815,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         panel.canChooseFiles = true
 
         guard panel.runModal() == .OK else { return [] }
-
-        return panel.urls.map { url in
-            let didStartAccess = url.startAccessingSecurityScopedResource()
-            if didStartAccess {
-                securityScopedURLs.append(url)
-            }
-
-            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
-            let fileSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
-            let modifiedDate = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-            let fileExtension = url.pathExtension.lowercased()
-            let mimeType = UTType(filenameExtension: fileExtension)?.preferredMIMEType
-                ?? "video/\(fileExtension.isEmpty ? "unknown" : fileExtension)"
-
-            return [
-                "name": url.lastPathComponent,
-                "path": url.path,
-                "url": url.absoluteString,
-                "type": mimeType,
-                "size": fileSize,
-                "lastModified": Int64(modifiedDate * 1000)
-            ]
-        }
+        return panel.urls.map { movieFileDescriptor(for: $0) }
     }
 
     private func saveTextFile(_ parameters: [String: Any]) throws -> Any {

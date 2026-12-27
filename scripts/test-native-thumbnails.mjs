@@ -273,3 +273,46 @@ test('native recapture preserves existing frame IDs and requested cache indices'
     rotationFlag: 3,
   });
 });
+
+test('recaptures the poster even when a movie has no sheets', async () => {
+  const { db, rows } = makeImageDB();
+  const calls = [];
+  const runtime = {
+    async openMediaSession(fileId, filePath) {
+      calls.push({ method: 'open', fileId, filePath });
+    },
+    async readMediaFrames() {
+      throw new Error('No thumbnail batches should be requested without sheets.');
+    },
+    async readMediaFrame(fileId, frameNumber, options) {
+      calls.push({ method: 'poster', fileId, frameNumber, options });
+      return { frameNumber, base64: 'cG9zdGVy', mimeType: 'image/jpeg' };
+    },
+    async closeMediaSession(fileId) {
+      calls.push({ method: 'close', fileId });
+    },
+  };
+
+  const result = await recaptureNativeFrames({
+    files: [{
+      id: 'file-without-sheets',
+      name: 'Film.mov',
+      path: '/Movies/Film.mov',
+      frameCount: 20,
+      posterFrameId: 'poster-only',
+    }],
+    sheetsByFileId: { 'file-without-sheets': {} },
+    frameSize: 0,
+    platformRuntime: runtime,
+    imageDB: db,
+    activeFileId: undefined,
+    createObjectURL: () => 'blob:poster-only',
+  });
+
+  assert.equal(result.requestedCount, 1);
+  assert.equal(result.capturedCount, 1);
+  assert.equal(result.processedFileCount, 1);
+  assert.deepEqual(result.failedFiles, []);
+  assert.deepEqual(rows.map(row => [row.frameId, row.frameNumber]), [['poster-only', 11]]);
+  assert.deepEqual(calls.map(call => call.method), ['open', 'poster', 'close']);
+});

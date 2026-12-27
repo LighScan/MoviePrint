@@ -191,7 +191,8 @@ export const recaptureNativeFrames = async ({
       ? Object.values(sheetMap).filter(sheet => sheet && Array.isArray(sheet.thumbsArray))
       : [];
     // The legacy worker refreshes the poster from within the first sheet loop.
-    if (sheets.length === 0) {
+    // Keep poster recapture available for movies that do not have a sheet yet.
+    if (sheets.length === 0 && !file.posterFrameId) {
       continue;
     }
 

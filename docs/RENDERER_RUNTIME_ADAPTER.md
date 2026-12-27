@@ -34,16 +34,16 @@ The native file descriptors include the fields consumed by the existing import a
 
 ## Additional native media integration
 
-The React thumbnail action uses the native AVFoundation frame pipeline when hosted by Swift, but keeps its original Electron worker branch. The VideoPlayer and Scrub components are allowed to mount in native mode without an OpenCV capture object; their layout and React/CSS rendering remain unchanged. The native “Recapture all frames” action refreshes existing IndexedDB cache entries by their original frame IDs and requested frame indices, including the poster frame.
+The React thumbnail action uses the native AVFoundation frame pipeline when hosted by Swift, but keeps its original Electron worker branch. The VideoPlayer and Scrub components are allowed to mount in native mode without an OpenCV capture object; their layout and React/CSS rendering remain unchanged. The native “Recapture all frames” action refreshes existing IndexedDB cache entries by their original frame IDs and requested frame indices, including the poster frame. Transform edits and source-movie replacement now invoke the same native per-file cache refresh rather than sending an unsupported legacy worker message. The poster is also refreshed for a movie that does not yet have a sheet.
 
 Scene detection is connected through `media.scanScenes` and `media.cancelSceneScan`. The native service sequentially reads frames with AVAssetReader, applies the saved transform, runs the selected `meanAverage` or `histogram` detector, writes metrics to the original per-file SQLite table and emits the same completion/progress event names that the existing React code listens for. The UI then rebuilds the scene list and detection chart through its existing code. Native scene batches are streamed to the existing `receive-some-scenes-from-sceneQueue` event in the reverse-queue order expected by the React listener, with the original 15-frame preview minimum.
 
 ## Explicitly not migrated yet
 
-- App.js still registers and sends legacy IPC channels directly; the selected movies and imported MoviePrint projects still require the native MediaEngine and worker pipeline before media processing can run end-to-end in WKWebView.
+- App.js still registers and sends legacy IPC channels directly for features that have not yet been migrated. The migrated import, frame capture, fade detection and scene-scan paths use native services, but unported worker operations remain unavailable in WKWebView.
 - The generic Electron worker-window message relay has not been replaced by native media/database services.
 - The native adapter rejects sendIPC for legacy channels until a native service handles the operation. It does not report false success.
-- Movie replacement still uses its synchronous Electron dialog; image, PDF and print export remain on the existing worker-based path. The native MoviePrint import reader is in place; imported movie metadata and thumbnail work depend on the native video services.
+- Movie replacement now uses a native NSOpenPanel and validates the replacement through the native media engine before committing the new source path; Electron retains its existing synchronous dialog. Image, PDF and print export remain on the existing worker-based path. Face detection and face matching are not yet migrated.
 - Direct Node fs/path/Buffer, opencv4nodejs, better-sqlite3, worker windows, IndexedDB and face-analysis dependencies remain in other renderer modules/workers. Native SQLite state and scan/face persistence APIs exist, but not every App.js/action call site has been routed through them.
 
 This means the full React screen is **not yet runnable** in the Swift host. This change is the transport/API foundation, not a feature-complete migration.

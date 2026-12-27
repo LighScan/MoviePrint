@@ -1401,38 +1401,44 @@ class App extends Component {
       this.updateScaleValue();
     }
 
-    // replace all frames for this fileId -> fileIdToBeRecaptured
+    // Replace cached frames after a transform edit.
     if (
       this.state.fileIdToBeRecaptured !== undefined &&
       prevState.fileIdToBeRecaptured !== this.state.fileIdToBeRecaptured
     ) {
-      ipcRenderer.send(
-        'message-from-mainWindow-to-opencvWorkerWindow',
-        'recapture-frames',
-        files,
-        sheetsByFileId,
-        settings.defaultCachedFramesSize,
-        this.state.fileIdToBeRecaptured,
-      );
-      this.setState({
-        fileIdToBeRecaptured: undefined,
-      });
+      const fileId = this.state.fileIdToBeRecaptured;
+      if (platformRuntime.kind === 'native') {
+        this.recaptureNativeFileCache(fileId);
+      } else {
+        ipcRenderer.send(
+          'message-from-mainWindow-to-opencvWorkerWindow',
+          'recapture-frames',
+          files,
+          sheetsByFileId,
+          settings.defaultCachedFramesSize,
+          fileId,
+        );
+      }
+      this.setState({ fileIdToBeRecaptured: undefined });
     }
 
-    // capture all frames for this fileId -> fileIdToBeCaptured
+    // Capture cache entries after a movie replacement/new source path.
     if (this.state.fileIdToBeCaptured !== undefined && prevState.fileIdToBeCaptured !== this.state.fileIdToBeCaptured) {
-      ipcRenderer.send(
-        'message-from-mainWindow-to-opencvWorkerWindow',
-        'recapture-frames',
-        files,
-        sheetsByFileId,
-        settings.defaultCachedFramesSize,
-        this.state.fileIdToBeCaptured,
-        false, // onlyReplace
-      );
-      this.setState({
-        fileIdToBeCaptured: undefined,
-      });
+      const fileId = this.state.fileIdToBeCaptured;
+      if (platformRuntime.kind === 'native') {
+        this.recaptureNativeFileCache(fileId);
+      } else {
+        ipcRenderer.send(
+          'message-from-mainWindow-to-opencvWorkerWindow',
+          'recapture-frames',
+          files,
+          sheetsByFileId,
+          settings.defaultCachedFramesSize,
+          fileId,
+          false, // onlyReplace
+        );
+      }
+      this.setState({ fileIdToBeCaptured: undefined });
     }
   }
 
@@ -1674,6 +1680,63 @@ class App extends Component {
     });
   }
 
+  recaptureNativeFileCache = async fileId => {
+    const { files, settings, sheetsByFileId, currentFileId } = this.props;
+    const file = files.find(item => item.id === fileId);
+    if (!file) {
+      log.error('Cannot refresh MoviePrint cache for an unknown file:', fileId);
+      return;
+    }
+
+    const toastId = uuidV4();
+    this.showMessage('Updating frame cache', false, 'info', toastId);
+    try {
+      const result = await recaptureNativeFrames({
+        files: [file],
+        sheetsByFileId: { [fileId]: sheetsByFileId[fileId] || {} },
+        frameSize: settings.defaultCachedFramesSize,
+        platformRuntime,
+        imageDB,
+        activeFileId: currentFileId,
+        defaultTransformObject: TRANSFORMOBJECT_INIT,
+      });
+
+      this.setState(state => {
+        const objectUrlObjects = { ...state.objectUrlObjects };
+        Object.entries(result.objectUrlsByFrameId).forEach(([frameId, objectUrl]) => {
+          if (objectUrlObjects[frameId] && objectUrlObjects[frameId] !== objectUrl) {
+            window.URL.revokeObjectURL(objectUrlObjects[frameId]);
+          }
+          objectUrlObjects[frameId] = objectUrl;
+        });
+        return { objectUrlObjects };
+      });
+
+      const summary = result.failedFiles.length > 0
+        ? 'Updated ' + result.capturedCount + ' frame(s); ' + result.failedFiles.length + ' movie(s) could not be refreshed.'
+        : 'Finished updating frame cache (' + result.capturedCount + ' frame(s)).';
+      this.updateMessage(
+        summary,
+        5000,
+        result.failedFiles.length > 0 ? 'error' : 'success',
+        toastId,
+      );
+      result.failedFiles.forEach(item => {
+        log.error('Could not recapture ' + item.fileName + ': ' + item.message);
+      });
+      return result;
+    } catch (error) {
+      log.error('Could not refresh the native MoviePrint frame cache:', error);
+      this.updateMessage(
+        error.message || 'Could not update frame cache.',
+        5000,
+        'error',
+        toastId,
+      );
+      return undefined;
+    }
+  };
+
   recaptureAllFrames() {
     const { files, settings, sheetsByFileId, currentFileId } = this.props;
 
@@ -1765,21 +1828,17 @@ class App extends Component {
     }
   };
 
-  loadNativeMovie = async (fileId, filePath, posterFrameId, onlyReplace = false, onlyImport = false) => {
+  loadNativeMovie = async (
+    fileId,
+    filePath,
+    posterFrameId,
+    onlyReplace = false,
+    onlyImport = false,
+    preserveOnFailure = false,
+  ) => {
     const { dispatch, settings } = this.props;
     try {
       const metadata = await platformRuntime.openMediaSession(fileId, filePath);
-      dispatch(
-        updateFileDetails(
-          fileId,
-          metadata.frameCount,
-          metadata.width,
-          metadata.height,
-          metadata.fps,
-          metadata.fourCC,
-        ),
-      );
-
       const posterFrameNumber = Math.max(0, Math.floor(metadata.frameCount / 2));
       const posterFrame = await platformRuntime.readMediaFrame(fileId, posterFrameNumber, {
         useRatio: false,
@@ -1792,6 +1851,23 @@ class App extends Component {
 
       if (!posterFrame || !posterFrame.base64) {
         throw new Error('The native media engine did not return a poster frame.');
+      }
+
+      const useRatio = posterFrame.frameNumber !== posterFrameNumber;
+      let inOutPoints;
+      // Preserve the legacy worker condition: only skip fade analysis when both flags are true.
+      if (!onlyReplace || !onlyImport) {
+        if (settings.defaultDetectInOutPoint) {
+          inOutPoints = await platformRuntime.detectInOutPoints(fileId, useRatio, {
+            searchLength: IN_OUT_POINT_SEARCH_LENGTH,
+            threshold: IN_OUT_POINT_SEARCH_THRESHOLD,
+          });
+        } else {
+          inOutPoints = {
+            fadeInPoint: 0,
+            fadeOutPoint: metadata.frameCount - 1,
+          };
+        }
       }
 
       const binary = window.atob(posterFrame.base64);
@@ -1818,24 +1894,23 @@ class App extends Component {
         },
       }));
 
-      const useRatio = posterFrame.frameNumber !== posterFrameNumber;
+      // Commit the new source metadata only after the video and poster were decoded.
+      dispatch(
+        updateFileDetails(
+          fileId,
+          metadata.frameCount,
+          metadata.width,
+          metadata.height,
+          metadata.fps,
+          metadata.fourCC,
+        ),
+      );
       dispatch(updateFileDetailUseRatio(fileId, useRatio));
-
-      if (!onlyReplace && !onlyImport) {
-        let inOutPoints;
-        if (settings.defaultDetectInOutPoint) {
-          inOutPoints = await platformRuntime.detectInOutPoints(fileId, useRatio, {
-            searchLength: IN_OUT_POINT_SEARCH_LENGTH,
-            threshold: IN_OUT_POINT_SEARCH_THRESHOLD,
-          });
-        } else {
-          inOutPoints = {
-            fadeInPoint: 0,
-            fadeOutPoint: metadata.frameCount - 1,
-          };
-        }
+      if (inOutPoints) {
         dispatch(updateInOutPoint(fileId, inOutPoints.fadeInPoint, inOutPoints.fadeOutPoint));
+      }
 
+      if (!onlyReplace || !onlyImport) {
         const queuedFile = this.state.filesToLoad.find(item => item.id === fileId);
         if (queuedFile) {
           this.setState(state => ({
@@ -1848,19 +1923,24 @@ class App extends Component {
           });
         }
       }
+      return true;
     } catch (error) {
       log.error('Could not load movie through the native media engine:', error);
       this.showMessage(
-        `Could not load movie: ${error.message || error}`,
+        'Could not load movie: ' + (error.message || error),
         5000,
         'error',
       );
       await platformRuntime.closeMediaSession(fileId).catch(closeError => log.error(closeError));
+      if (preserveOnFailure) {
+        return false;
+      }
       dispatch(removeMovieListItem(fileId));
       this.setState(state => ({
         filesToLoad: state.filesToLoad.filter(item => item.id !== fileId),
         loadingFirstFile: false,
       }));
+      return false;
     }
   };
 
@@ -3771,18 +3851,62 @@ class App extends Component {
     this.runSceneDetection(theFileId, file.path, file.useRatio, undefined, undefined, file.transformObject);
   };
 
-  onReplaceMovieListItemClick = fileId => {
+  onReplaceMovieListItemClick = async fileId => {
+    const { dispatch, files, settings, sheetsByFileId } = this.props;
+    const file = getFile(files, fileId);
+    if (!file) return;
+
     if (platformRuntime.kind === 'native') {
-      this.showMessage(
-        'Movie replacement will be available when native video decoding has been migrated.',
-        5000,
-        'info',
-      );
+      try {
+        const replacement = await platformRuntime.chooseMovieReplacement(file.path);
+        if (!replacement || !replacement.path) return;
+
+        const replacementInfo = await platformRuntime.getFileInfo(replacement.path);
+        if (!replacementInfo) {
+          throw new Error('The selected video file could not be accessed.');
+        }
+
+        const onlyReplace = file.lastModified !== undefined;
+        const loaded = await this.loadNativeMovie(
+          fileId,
+          replacement.path,
+          file.posterFrameId,
+          onlyReplace,
+          false,
+          true,
+        );
+        if (!loaded) {
+          // openSession may have replaced the old decoder before the new file failed.
+          await platformRuntime.openMediaSession(file.id, file.path).catch(restoreError => {
+            log.error('Could not restore the original MoviePrint media session:', restoreError);
+          });
+          return;
+        }
+
+        dispatch(replaceFileDetails(
+          fileId,
+          replacement.path,
+          replacement.name || path.basename(replacement.path),
+          replacementInfo.size !== undefined ? replacementInfo.size : replacement.size,
+          replacementInfo.lastModified !== undefined ? replacementInfo.lastModified : replacement.lastModified,
+        ));
+        dispatch(updateFileMissingStatus(fileId, false));
+
+        if (onlyReplace) {
+          this.setState({ fileIdToBeRecaptured: fileId });
+        } else {
+          this.setState({ fileIdToBeCaptured: fileId });
+        }
+      } catch (error) {
+        log.error('Could not replace the MoviePrint source movie:', error);
+        this.showMessage(
+          'Could not replace movie: ' + (error.message || error),
+          5000,
+          'error',
+        );
+      }
       return;
     }
-    const { dispatch } = this.props;
-    const { files, settings, sheetsByFileId } = this.props;
-    const file = getFile(files, fileId);
     const { path: originalFilePath, lastModified: lastModifiedOfPrevious } = file;
     const newPathArray = dialog.showOpenDialogSync({
       title: 'Replace movie',
