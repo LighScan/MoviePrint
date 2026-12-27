@@ -404,6 +404,21 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 "duration": metadata.duration
             ]
 
+        case "media.detectInOutPoints":
+            guard let fileId = parameters["fileId"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID is required.")
+            }
+            let points = try await mediaEngine.detectInOutPoints(
+                fileId: fileId,
+                useRatio: parameters["useRatio"] as? Bool ?? false,
+                searchLength: parameters["searchLength"] as? Int ?? 300,
+                threshold: parameters["threshold"] as? Double ?? 20
+            )
+            return [
+                "fadeInPoint": points.fadeInPoint,
+                "fadeOutPoint": points.fadeOutPoint
+            ]
+
         case "media.closeSession":
             guard let fileId = parameters["fileId"] as? String else {
                 throw MoviePrintBridgeError.invalidParameters("A file ID is required.")
