@@ -1,10 +1,9 @@
 import pathR from 'path';
 import log from './logger';
-import { DEFAULT_THUMB_JPG_QUALITY, DEFAULT_THUMB_FORMAT } from './constants';
+import { DEFAULT_THUMB_JPG_QUALITY, DEFAULT_THUMB_FORMAT, TRANSFORMOBJECT_INIT } from './constants';
 import { ensureDirectoryExistence, getFilePathObject } from './utils';
 import { getBase64Object } from './utilsForOpencv';
 import uuidV4 from 'uuid/v4';
-import { TRANSFORMOBJECT_INIT } from './constants';
 import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
