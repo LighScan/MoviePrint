@@ -19,11 +19,13 @@ The Electron adapter uses Electron's asynchronous dialog API and maps its result
 
 ## First integrated UI operation
 
-The existing App.js Finder action now calls openInFinder(path, isFolder) through the shared adapter, its “What’s new” link calls openExternal(url), and the output-folder setting uses chooseExportDirectory(). This preserves the original distinction: opening an output folder versus selecting a movie file in Finder. Electron continues to use its original shell operations; the native host uses NSWorkspace for Finder and external URL operations. Choosing an output folder now uses asynchronous native/Electron dialogs; cancelling preserves the existing preference. Errors are logged instead of silently ignored.
+The existing App.js Finder action now calls openInFinder(path, isFolder) through the shared adapter, its “What’s new” link calls openExternal(url), and the output-folder setting uses chooseExportDirectory(). The native “Add Movies” action uses the Swift file panel and passes file descriptors to the existing onDrop()/Redux import flow. Electron retains the original React dropzone picker and drag-and-drop. This preserves the original distinction: opening an output folder versus selecting a movie file in Finder. Electron continues to use its original shell operations; the native host uses NSWorkspace for Finder and external URL operations. Choosing an output folder now uses asynchronous native/Electron dialogs; cancelling preserves the existing preference. Errors are logged instead of silently ignored.
+
+The native file descriptors include the fields consumed by the existing import action: name, path, MIME type, file size and modification time. The native file panel allows ordinary movie types and the additional divx, mkv, ogg and vob extensions accepted by the original dropzone.
 
 ## Explicitly not migrated yet
 
-- App.js still registers and sends legacy IPC channels directly.
+- App.js still registers and sends legacy IPC channels directly; the selected files still require the native MediaEngine and worker pipeline before importing a movie can run end-to-end in WKWebView.
 - The generic Electron worker-window message relay has not been replaced by native media/database services.
 - The native adapter rejects sendIPC for legacy channels until a native service handles the operation. It does not report false success.
 - Synchronous Electron dialogs in existing UI callbacks still need deliberate asynchronous UI refactoring.
