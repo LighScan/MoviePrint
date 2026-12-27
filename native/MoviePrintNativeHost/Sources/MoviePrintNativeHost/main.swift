@@ -404,14 +404,13 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             try Data(text.utf8).write(to: url, options: .atomic)
         } catch {
             throw MoviePrintBridgeError.operationFailed(
-                "Could not export file: \\(error.localizedDescription)"
+                "Could not export file: \(error.localizedDescription)"
             )
         }
 
-        let successMessage = "MoviePrint JSON exported successfully: \\(url.path)"
-        emit(event: "progressMessage", arguments: ["info", successMessage, 3000])
         return ["saved": true, "path": url.path]
     }
+
     private func chooseExportDirectory() -> [String: String]? {
         let panel = NSOpenPanel()
         panel.title = "Choose Export Folder"
