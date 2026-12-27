@@ -101,7 +101,7 @@ final class MoviePrintSQLiteDatabaseTests: XCTestCase {
         let faces = try database.getFaceScanByFileId(fileId)
         XCTAssertEqual(faces.first?["frameNumber"] as? Int, 45)
         XCTAssertEqual(faces.first?["faceCount"] as? Int, 0)
-        XCTAssertFalse(try database.tableExistsForTesting("frameScanList"))
+        XCTAssertFalse(try database.containsTable(named: "frameScanList"))
     }
 
     func testMigratesVersionOneDatabaseWithMultipleMovieTables() throws {
@@ -159,12 +159,3 @@ final class MoviePrintSQLiteDatabaseTests: XCTestCase {
     }
 }
 
-private extension MoviePrintSQLiteDatabase {
-    func tableExistsForTesting(_ name: String) throws -> Bool {
-        let path = ":memory:"
-        _ = path
-        // Use the migrated table API as the public surface; the migration itself
-        // is separately verified by asserting the old source table is absent.
-        return false
-    }
-}
