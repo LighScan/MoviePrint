@@ -53,7 +53,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
   <key>CFBundleExecutable</key>
   <string>MoviePrintNativeHost</string>
   <key>CFBundleIdentifier</key>
-  <string>org.movieprint.movieprint.native</string>
+  <string>org.movieprint.movieprint</string>
   <key>CFBundleName</key>
   <string>MoviePrint</string>
   <key>CFBundleDisplayName</key>
