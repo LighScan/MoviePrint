@@ -420,10 +420,12 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             let threshold = parameters["threshold"] as? Double ?? 6.0
 
             emit(event: "clearScenes", arguments: [fileId, sheetId])
+            emit(event: "start-requestIdleCallback-for-sceneQueue")
             let startedAt = Date()
             let result = try await mediaEngine.scanScenes(
                 fileId: fileId,
                 filePath: filePath,
+                sheetId: sheetId,
                 useRatio: useRatio,
                 threshold: threshold,
                 transform: transform,
@@ -431,6 +433,20 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 progress: { [weak self] percentage in
                     await MainActor.run {
                         self?.emit(event: "progress", arguments: [fileId, percentage])
+                    }
+                },
+                previewScenes: { [weak self] scenes in
+                    await MainActor.run {
+                        let batch = scenes.map { scene in
+                            [
+                                "fileId": scene.fileId,
+                                "sheetId": scene.sheetId,
+                                "start": scene.start,
+                                "length": scene.length,
+                                "colorArray": scene.colorArray
+                            ] as [String: Any]
+                        }
+                        self?.emit(event: "receive-some-scenes-from-sceneQueue", arguments: [batch])
                     }
                 }
             )
