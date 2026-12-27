@@ -36,6 +36,8 @@ export const subscribeNativeEvent = (eventName, listener) => {
 
 export const nativePlatform = Object.freeze({
   appInfo: () => nativeRequest('app.info'),
+  sendEvent: (event, ...args) =>
+    nativeRequest('app.emitEvent', { event, arguments: args }),
   saveReduxState: (stateId, timeStamp, state) =>
     nativeRequest('database.saveReduxState', { stateId, timeStamp, state }),
   deleteReduxState: () => nativeRequest('database.deleteReduxState'),
