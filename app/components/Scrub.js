@@ -3,7 +3,7 @@
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import { Popup } from 'semantic-ui-react';
-import log from 'electron-log';
+import log from '../utils/logger';
 import styles from './Scrub.css';
 import stylesPop from './Popup.css';
 import {
