@@ -50,6 +50,7 @@ jobs:
             'app/store/localStorage.js',
             'app/utils/utilsForIndexedDB.js',
             'app/utils/utilsForOpencv.js',
+            'app/utils/nativeThumbnailPipeline.js',
             'app/utils/runtimePaths.js',
             'app/utils/runtimeAdapter.js',
             'app/utils/nativeBridge.js',
@@ -62,7 +63,7 @@ jobs:
             process.stdout.write(`JSX syntax OK: ${file}\\n`);
           }
           NODE
-          node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs
+          node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs
 
       - name: Verify the runner is Apple Silicon
         run: |
