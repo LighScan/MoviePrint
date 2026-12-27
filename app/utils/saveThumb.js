@@ -25,6 +25,7 @@ const saveThumb = (
   defaultThumbFormat = DEFAULT_THUMB_FORMAT,
   defaultThumbJpgQuality = DEFAULT_THUMB_JPG_QUALITY,
   fps = 25,
+  throwOnError = false,
 ) => {
   // The native runtime writes the captured bytes through the Swift file service;
   // the Electron branch below retains the original OpenCV/IPC implementation.
@@ -75,6 +76,9 @@ const saveThumb = (
       } catch (error) {
         const message = error && error.message ? error.message : String(error);
         log.error('Could not save the selected frame natively:', error);
+        if (throwOnError) {
+          throw error;
+        }
         try {
           await platformRuntime.sendEvent('received-saved-file-error', message);
         } catch (eventError) {
