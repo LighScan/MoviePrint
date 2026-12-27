@@ -99,6 +99,36 @@ describe('runtimeAdapter', () => {
     expect(typeof info.systemVersion).toBe('string');
   });
 
+  it('exposes native SQLite state, scan and face-query operations', async () => {
+    const bridge = {
+      request: jest.fn().mockResolvedValue([{ frameNumber: 12, differenceValue: 2.5 }]),
+      subscribe: jest.fn(),
+    };
+    const runtime = createNativeRuntimeAdapter(bridge);
+
+    await runtime.saveReduxState('1', '2026-12-27', '{"files":[]}');
+    await runtime.deleteReduxState();
+    await runtime.deleteFrameScanTables();
+    await runtime.insertFrameScanArray('file-1', [{ frameNumber: 12, differenceValue: 2.5 }]);
+    await runtime.insertFaceScanArray('file-1', [{ frameNumber: 12, faceCount: 0 }]);
+    await runtime.getFrameScanByFileId('file-1');
+    await runtime.getFaceScanByFileId('file-1', [12]);
+    await runtime.getFrameScanCount('file-1');
+
+    expect(bridge.request).toHaveBeenNthCalledWith(1, 'database.saveReduxState', {
+      stateId: '1', timeStamp: '2026-12-27', state: '{"files":[]}',
+    });
+    expect(bridge.request).toHaveBeenNthCalledWith(2, 'database.deleteReduxState');
+    expect(bridge.request).toHaveBeenNthCalledWith(3, 'database.deleteFrameScanTables', {});
+    expect(bridge.request).toHaveBeenNthCalledWith(4, 'database.insertFrameScanArray', {
+      fileId: 'file-1', records: [{ frameNumber: 12, differenceValue: 2.5 }],
+    });
+    expect(bridge.request).toHaveBeenNthCalledWith(7, 'database.getFaceScanByFileId', {
+      fileId: 'file-1', frameNumbers: [12],
+    });
+    expect(bridge.request).toHaveBeenNthCalledWith(8, 'database.getFrameScanCount', { fileId: 'file-1' });
+  });
+
   it('does not pretend that unimplemented legacy IPC works in the native host', async () => {
     const runtime = createNativeRuntimeAdapter({ request: jest.fn(), subscribe: jest.fn() });
     await expect(runtime.sendIPC('message-from-mainWindow-to-opencvWorkerWindow')).rejects.toThrow(
