@@ -17,6 +17,42 @@ permissions:
   contents: read
 
 jobs:
+  renderer-browser:
+    name: Build browser renderer for WKWebView
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node for legacy Webpack 4
+        uses: actions/setup-node@v7
+        with:
+          node-version: 18
+          cache: yarn
+
+      - name: Install root build dependencies without native postinstall scripts
+        run: yarn install --ignore-scripts --frozen-lockfile --non-interactive --network-timeout 600000
+
+      - name: Install packaged app dependencies without rebuilding Electron native modules
+        run: yarn --cwd app install --ignore-scripts --no-lockfile --non-interactive --network-timeout 600000
+
+      - name: Copy renderer resources
+        run: yarn includeInDist
+
+      - name: Build browser-targeted React renderer
+        env:
+          NODE_OPTIONS: --openssl-legacy-provider
+        run: yarn build-renderer-native
+
+      - name: Verify the native renderer outputs
+        run: |
+          test -s app/dist/renderer.prod.js
+          test -s app/dist/renderer.css
+          test ! -e app/dist/worker.prod.js
+          test ! -e app/dist/worker_opencv.prod.js
+          test ! -e app/dist/worker_database.prod.js
+
   swift-host:
     name: Build Swift host (arm64)
     runs-on: macos-26
