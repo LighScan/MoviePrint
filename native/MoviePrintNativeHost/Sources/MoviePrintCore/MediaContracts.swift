@@ -55,6 +55,46 @@ public struct MoviePrintTransform: Codable, Equatable, Sendable {
 }
 
 /// Keep the exact method identifiers written into user settings.
+/// Converts the legacy OpenCV mean-HSV tuple (H in 0...180, S/V in 0...255)
+/// into the RGB array stored on MoviePrint thumbnails.
+public enum MoviePrintLegacyHSVColor {
+    public static func rgb(hue: Double, saturation: Double, value: Double) -> [Int] {
+        let clampedHue = min(180.0, max(0.0, hue))
+        let clampedSaturation = min(255.0, max(0.0, saturation))
+        let clampedValue = min(255.0, max(0.0, value))
+        let sector = floor((clampedHue / 180.0) * 6.0)
+        let fraction = (clampedHue / 180.0) * 6.0 - sector
+        let p = (clampedValue / 255.0) * (1.0 - clampedSaturation / 255.0)
+        let q = (clampedValue / 255.0) * (1.0 - fraction * (clampedSaturation / 255.0))
+        let t = (clampedValue / 255.0) * (1.0 - (1.0 - fraction) * (clampedSaturation / 255.0))
+
+        let red: Double
+        let green: Double
+        let blue: Double
+        switch Int(sector).quotientAndRemainder(dividingBy: 6).remainder {
+        case 0:
+            red = clampedValue / 255.0; green = t; blue = p
+        case 1:
+            red = q; green = clampedValue / 255.0; blue = p
+        case 2:
+            red = p; green = clampedValue / 255.0; blue = t
+        case 3:
+            red = p; green = q; blue = clampedValue / 255.0
+        case 4:
+            red = t; green = p; blue = clampedValue / 255.0
+        case 5:
+            red = clampedValue / 255.0; green = p; blue = q
+        default:
+            red = 0; green = 0; blue = 0
+        }
+        return [
+            Int((red * 255.0).rounded()),
+            Int((green * 255.0).rounded()),
+            Int((blue * 255.0).rounded())
+        ]
+    }
+}
+
 public enum MoviePrintShotDetectionMethod: String, Codable, Equatable, Sendable {
     case meanAverage
     case histogram
