@@ -56,7 +56,7 @@ export const captureNativeThumbFrames = async ({
       useRatio: file.useRatio,
       frameSize,
       imageFormat: 'jpg',
-      jpegQuality: 90,
+      jpegQuality: 95,
       transformObject: file.transformObject || transformObject,
       useAspectRatio: false,
     });
@@ -118,5 +118,166 @@ export const captureNativeThumbFrames = async ({
     requestedCount: frameNumberArray.length,
     capturedCount,
     emptyCount,
+  };
+};
+
+
+/**
+ * Refreshes the existing MoviePrint frame cache without changing Redux thumb IDs,
+ * frame numbers, sheet membership or poster-frame identity.
+ *
+ * The old worker's recapture operation updates existing cache rows in place.
+ * This native equivalent does the same, retaining the requested frame number
+ * in IndexedDB even when AVFoundation reports a slightly different decoded frame.
+ */
+export const recaptureNativeFrames = async ({
+  files,
+  sheetsByFileId,
+  frameSize,
+  platformRuntime,
+  imageDB,
+  activeFileId,
+  defaultTransformObject = {},
+  createObjectURL = blob => URL.createObjectURL(blob),
+  batchSize = 6,
+  onProgress,
+}) => {
+  if (
+    !Array.isArray(files) ||
+    !sheetsByFileId ||
+    !platformRuntime ||
+    !imageDB ||
+    typeof platformRuntime.openMediaSession !== 'function' ||
+    typeof platformRuntime.readMediaFrames !== 'function' ||
+    typeof platformRuntime.readMediaFrame !== 'function' ||
+    typeof platformRuntime.closeMediaSession !== 'function'
+  ) {
+    throw new Error('MoviePrint cache recapture request is incomplete.');
+  }
+  if (!Number.isInteger(batchSize) || batchSize < 1) {
+    throw new Error('MoviePrint recapture batch size must be a positive integer.');
+  }
+  if (!imageDB.isOpen()) {
+    await imageDB.open();
+  }
+
+  const objectUrlsByFrameId = {};
+  const failedFiles = [];
+  let requestedCount = 0;
+  let capturedCount = 0;
+  let emptyCount = 0;
+  let processedFileCount = 0;
+
+  const cacheFrame = async (frameId, fileId, frameNumber, frame) => {
+    requestedCount += 1;
+    if (!frame || !frame.base64) {
+      emptyCount += 1;
+      return;
+    }
+    const blob = blobFromBase64(frame.base64, frame.mimeType || 'image/jpeg');
+    await imageDB.frameList.put({ frameId, fileId, frameNumber, data: blob });
+    if (!objectUrlsByFrameId[frameId]) {
+      objectUrlsByFrameId[frameId] = createObjectURL(blob);
+    }
+    capturedCount += 1;
+  };
+
+  for (const file of files) {
+    if (!file || !file.id || !file.path) {
+      continue;
+    }
+    const sheetMap = sheetsByFileId[file.id];
+    const sheets = sheetMap
+      ? Object.values(sheetMap).filter(sheet => sheet && Array.isArray(sheet.thumbsArray))
+      : [];
+    // The legacy worker refreshes the poster from within the first sheet loop.
+    if (sheets.length === 0) {
+      continue;
+    }
+
+    try {
+      await platformRuntime.openMediaSession(file.id, file.path);
+      for (const sheet of sheets) {
+        const thumbs = sheet.thumbsArray.filter(
+          thumb => thumb && thumb.frameId && Number.isInteger(thumb.frameNumber),
+        );
+        for (let offset = 0; offset < thumbs.length; offset += batchSize) {
+          const batch = thumbs.slice(offset, offset + batchSize);
+          const frameNumbers = batch.map(thumb => thumb.frameNumber);
+          const frames = await platformRuntime.readMediaFrames(file.id, frameNumbers, {
+            useRatio: file.useRatio,
+            frameSize,
+            imageFormat: 'jpg',
+            jpegQuality: 95,
+            transformObject: file.transformObject || defaultTransformObject,
+            useAspectRatio: false,
+          });
+          if (!Array.isArray(frames) || frames.length !== batch.length) {
+            throw new Error('The native media engine returned an incomplete recapture batch.');
+          }
+          for (let index = 0; index < batch.length; index += 1) {
+            // Keep the existing requested frame number. The legacy recapture
+            // worker replaces image bytes only; it does not rewrite Redux/cache indices.
+            await cacheFrame(
+              batch[index].frameId,
+              file.id,
+              batch[index].frameNumber,
+              frames[index],
+            );
+          }
+        }
+      }
+
+      if (file.posterFrameId && Number.isInteger(file.frameCount) && file.frameCount > 0) {
+        const posterFrameNumber = Math.floor(file.frameCount / 2);
+        const poster = await platformRuntime.readMediaFrame(file.id, posterFrameNumber, {
+          useRatio: file.useRatio,
+          frameSize,
+          imageFormat: 'jpg',
+          jpegQuality: 95,
+          transformObject: defaultTransformObject,
+          useAspectRatio: false,
+        });
+        const existingPoster = typeof imageDB.frameList.get === 'function'
+          ? await imageDB.frameList.get(file.posterFrameId)
+          : undefined;
+        await cacheFrame(
+          file.posterFrameId,
+          file.id,
+          existingPoster && Number.isInteger(existingPoster.frameNumber)
+            ? existingPoster.frameNumber
+            : (poster && Number.isInteger(poster.frameNumber) ? poster.frameNumber + 1 : posterFrameNumber + 1),
+          poster,
+        );
+      }
+
+      processedFileCount += 1;
+      if (typeof onProgress === 'function') {
+        onProgress({ fileId: file.id, processedFileCount, totalFiles: files.length });
+      }
+    } catch (error) {
+      failedFiles.push({
+        fileId: file.id,
+        fileName: file.name || file.path,
+        message: error && error.message ? error.message : String(error),
+      });
+    } finally {
+      if (file.id !== activeFileId) {
+        try {
+          await platformRuntime.closeMediaSession(file.id);
+        } catch (_error) {
+          // A failed cleanup must not hide the recapture result.
+        }
+      }
+    }
+  }
+
+  return {
+    requestedCount,
+    capturedCount,
+    emptyCount,
+    processedFileCount,
+    failedFiles,
+    objectUrlsByFrameId,
   };
 };
