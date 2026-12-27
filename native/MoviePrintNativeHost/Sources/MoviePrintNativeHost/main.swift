@@ -268,6 +268,15 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         case "files.chooseVideos":
             return chooseVideos()
 
+        case "files.readMoviePrint":
+            return try readMoviePrint()
+
+        case "files.getFileInfo":
+            guard let path = parameters["path"] as? String, !path.isEmpty else {
+                throw MoviePrintBridgeError.invalidParameters("A file path is required.")
+            }
+            return fileInfo(atPath: path)
+
         case "files.chooseExportDirectory":
             guard let directory = chooseExportDirectory() else {
                 return NSNull()
@@ -335,6 +344,116 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         default:
             throw MoviePrintBridgeError.notImplemented(method)
         }
+    }
+
+    private func readMoviePrint() throws -> Any {
+        let panel = NSOpenPanel()
+        panel.title = "Import MoviePrint"
+        panel.message = "Select a MoviePrint PNG or JSON file to import."
+        panel.allowedContentTypes = [.png, .json]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.prompt = "Import"
+
+        guard panel.runModal() == .OK, let url = panel.url else {
+            return NSNull()
+        }
+
+        let didStartAccess = url.startAccessingSecurityScopedResource()
+        defer {
+            if didStartAccess {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        let data: Data
+        do {
+            data = try Data(contentsOf: url, options: [.mappedIfSafe])
+        } catch {
+            throw MoviePrintBridgeError.operationFailed(
+                "Could not read the selected MoviePrint file: \\(error.localizedDescription)"
+            )
+        }
+
+        let fileExtension = url.pathExtension.lowercased()
+        if fileExtension == "png" {
+            return [
+                "path": url.path,
+                "fileExtension": fileExtension,
+                "textChunks": try pngTextChunks(from: data)
+            ]
+        }
+
+        guard fileExtension == "json",
+              let jsonText = String(data: data, encoding: .utf8) else {
+            throw MoviePrintBridgeError.operationFailed("The selected MoviePrint file is not valid UTF-8 JSON or PNG.")
+        }
+
+        return [
+            "path": url.path,
+            "fileExtension": fileExtension,
+            "jsonText": jsonText
+        ]
+    }
+
+    private func pngTextChunks(from data: Data) throws -> [[String: String]] {
+        let bytes = [UInt8](data)
+        let pngSignature: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
+        guard bytes.count >= pngSignature.count,
+              Array(bytes.prefix(pngSignature.count)) == pngSignature else {
+            throw MoviePrintBridgeError.operationFailed("The selected file is not a valid PNG image.")
+        }
+
+        var chunks: [[String: String]] = []
+        var offset = pngSignature.count
+
+        while offset + 12 <= bytes.count {
+            let length = (Int(bytes[offset]) << 24)
+                | (Int(bytes[offset + 1]) << 16)
+                | (Int(bytes[offset + 2]) << 8)
+                | Int(bytes[offset + 3])
+            let type = String(bytes: bytes[offset + 4 ..< offset + 8], encoding: .ascii) ?? ""
+            let payloadStart = offset + 8
+            let payloadEnd = payloadStart + length
+            guard length >= 0, payloadEnd <= bytes.count - 4 else {
+                throw MoviePrintBridgeError.operationFailed("The selected PNG contains an invalid chunk length.")
+            }
+
+            if type == "tEXt" {
+                let payload = Array(bytes[payloadStart ..< payloadEnd])
+                if let separator = payload.firstIndex(of: 0),
+                   let keyword = String(bytes: payload[..<separator], encoding: .isoLatin1),
+                   let value = String(bytes: payload[(separator + 1)...], encoding: .isoLatin1) {
+                    // Preserve the first occurrence, matching the original PNG importer's find() behaviour.
+                    if !chunks.contains(where: { $0["keyword"] == keyword }) {
+                        chunks.append(["keyword": keyword, "text": value])
+                    }
+                }
+            }
+
+            offset = payloadEnd + 4 // skip the chunk CRC
+            if type == "IEND" {
+                break
+            }
+        }
+
+        return chunks
+    }
+
+    private func fileInfo(atPath path: String) -> Any {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path) else {
+            return NSNull()
+        }
+
+        var result: [String: Any] = [:]
+        if let size = attributes[.size] as? NSNumber {
+            result["size"] = size.int64Value
+        }
+        if let modified = attributes[.modificationDate] as? Date {
+            result["lastModified"] = Int64(modified.timeIntervalSince1970 * 1000)
+        }
+        return result.isEmpty ? NSNull() : result
     }
 
     private func chooseVideos() -> [[String: Any]] {
