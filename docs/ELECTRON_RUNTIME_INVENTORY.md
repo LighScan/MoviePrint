@@ -1,6 +1,6 @@
 # Electron runtime and native-module inventory
 
-This inventory is the migration boundary between the current Electron application and the Swift/WebKit host. It is based on the checked-in source at the start of the `macos-native-arm64` migration.
+This inventory is the migration boundary between the current Electron application and the Swift/WebKit host. Media decoding, frame analysis, live preview, thumbnail caching, shot detection and face analysis are now specified in [NATIVE_MEDIA_ENGINE_CONTRACT.md](NATIVE_MEDIA_ENGINE_CONTRACT.md). It is based on the checked-in source at the start of the `macos-native-arm64` migration.
 
 The purpose is to make the migration explicit and prevent accidental loss of functionality. Existing components should move to a stable runtime service API in small groups; do not make a blanket text replacement of Electron APIs.
 
