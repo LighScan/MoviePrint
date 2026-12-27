@@ -1,10 +1,32 @@
 # Native MediaEngine contract
 
-**Status:** Source-mapped contract; implementation not yet migrated  
+**Status:** Partial native implementation; feature parity and frame-by-frame parity are not yet verified  
 **Target:** `macos-native-arm64`  
 **Purpose:** Replace the OpenCV worker and its direct UI dependencies without changing MoviePrint's visible features, saved data or interaction behaviour.
 
-This contract is derived from the current `worker_opencv.js`, `utilsForOpencv.js`, `VideoPlayer.js`, `Scrub.js`, `App.js` and database worker. It describes the behaviour the native engine must reproduce. It is not a statement that these services already exist.
+This contract is derived from the current `worker_opencv.js`, `utilsForOpencv.js`, `VideoPlayer.js`, `Scrub.js`, `App.js` and database worker. It distinguishes implemented native services from remaining work. A matching API or successful build does not by itself establish identical decoded frames, scene boundaries, colours or timing.
+
+
+## Current migration status
+
+Implemented behind the Swift/WebKit bridge:
+
+- AVFoundation media sessions, metadata, frame capture and transformed frame batches.
+- Native fade-in/fade-out analysis.
+- Native mean-average and histogram scene-frame analysis, using a sequential AVAssetReader.
+- Per-frame scan metrics persisted to the original `frameScan_<fileId>` SQLite tables.
+- Progress, cancellation and completion events consumed by the existing React scene-detection flow.
+- Native SQLite operations for existing Redux and scan/face table schemas.
+- Existing React video player and scrubber can mount without an OpenCV capture object.
+
+Still pending or not yet verified:
+
+- Compare the native decoder and detector against the original OpenCV worker on a representative set of real videos, including variable frame rate, rotated media, unusual codecs and unreadable frames.
+- Match the original OpenCV HSV conversion and histogram calculations within an agreed tolerance. The current native detector has contract tests but no golden-frame comparison against OpenCV output.
+- Restore the live scene-preview queue while a scan is running. Native scan currently updates progress and builds the timeline after completion; the original worker also streams preview scenes while scanning.
+- Migrate face detection, face matching, face grouping and descriptor persistence to Vision/CoreML or another local native implementation, with parity tests.
+- Remove remaining renderer and worker dependencies on Electron IPC, Node filesystem APIs, OpenCV, better-sqlite3 and legacy worker windows only after their replacements are integrated and verified.
+- Migrate MoviePrint image/PDF/print rendering and saving; the current native text export is only for JSON/EDL.
 
 ## Non-negotiable compatibility rules
 
@@ -69,9 +91,9 @@ Keep the existing identifiers:
 
 The current implementation uses these exact algorithms:
 
-**Mean average:** transform the frame, resize to a maximum dimension of 240, convert BGR to HSV, calculate the HSV mean, compare the current V-channel mean against the previous frame using absolute difference, and mark a cut when the difference reaches the configured threshold. The scene colour value is derived from the HSV mean using the existing HSV-to-RGB conversion.
+**Mean average:** transform the frame, resize to a maximum dimension of 240, convert BGR to HSV, calculate the HSV mean, compare the current S-channel mean against the previous frame using absolute difference, and mark a cut when the difference reaches the configured threshold. The original source comment says V-channel, but the code reads `frameMean.y`; for OpenCV's HSV scalar that is the saturation channel. The native port follows the executed code rather than that outdated comment. The scene colour value is derived from the HSV mean using the existing HSV-to-RGB conversion.
 
-**Histogram:** resize to maximum dimension 240, convert BGR to HSV, calculate a 32-bin histogram for each of the three channels, normalize it, then compare adjacent frames with OpenCV `HISTCMP_CHISQR_ALT`. Apply the existing threshold.
+**Histogram:** resize to maximum dimension 240, convert BGR to HSV, calculate a 32-bin histogram for each of the three channels, normalize it, then compare adjacent frames with OpenCV `HISTCMP_CHISQR_ALT`. Apply the existing threshold. The native service uses the same three-channel, 32-bin layout and alternative chi-square formula; exact OpenCV pixel/rounding parity still needs fixture testing.
 
 Additional current rules:
 - Minimum accepted scene length is 15 frames.
