@@ -35,6 +35,7 @@ jobs:
           node --input-type=module --check < app/utils/runtimeAdapter.js
           node --input-type=module --check < app/utils/nativeBridge.test.js
           node --input-type=module --check < app/utils/runtimeAdapter.test.js
+          node --experimental-default-type=module --test scripts/test-native-runtime.mjs
 
       - name: Verify the runner is Apple Silicon
         run: |
