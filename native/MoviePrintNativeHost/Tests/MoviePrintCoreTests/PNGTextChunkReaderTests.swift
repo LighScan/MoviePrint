@@ -23,9 +23,7 @@ final class PNGTextChunkReaderTests: XCTestCase {
     func testRejectsAnInvalidPNGSignature() {
         let data = Data([0, 1, 2, 3, 4, 5, 6, 7, 0, 0, 0, 0])
         XCTAssertThrowsError(try PNGTextChunkReader.readTextChunks(from: data)) { error in
-            guard case PNGTextChunkReaderError.invalidSignature = error else {
-                return XCTFail("Expected invalidSignature, got \(error)")
-            }
+            XCTAssertEqual(error as? PNGTextChunkReaderError, .invalidSignature)
         }
     }
 
@@ -35,9 +33,7 @@ final class PNGTextChunkReaderTests: XCTestCase {
         XCTAssertThrowsError(
             try PNGTextChunkReader.readTextChunks(from: Data(signature + truncatedChunk))
         ) { error in
-            guard case PNGTextChunkReaderError.invalidChunkLength = error else {
-                return XCTFail("Expected invalidChunkLength, got \(error)")
-            }
+            XCTAssertEqual(error as? PNGTextChunkReaderError, .invalidChunkLength)
         }
     }
 
@@ -46,9 +42,7 @@ final class PNGTextChunkReaderTests: XCTestCase {
             makeChunk(type: "tEXt", text: "columnCount", value: "4")
         ])
         XCTAssertThrowsError(try PNGTextChunkReader.readTextChunks(from: data)) { error in
-            guard case PNGTextChunkReaderError.missingEndChunk = error else {
-                return XCTFail("Expected missingEndChunk, got \(error)")
-            }
+            XCTAssertEqual(error as? PNGTextChunkReaderError, .missingEndChunk)
         }
     }
 
