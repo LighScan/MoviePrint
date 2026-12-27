@@ -1,14 +1,10 @@
 /*
  * Small, renderer-safe entry point for the Swift/WebKit bridge.
- *
- * Keep UI components dependent on this module rather than on Electron APIs.
  * The bridge is injected by MoviePrintNativeHost at document start.
  */
 
 const getNativeBridge = () => {
-  if (typeof window === 'undefined') {
-    return undefined;
-  }
+  if (typeof window === 'undefined') return undefined;
   return window.MoviePrintNative;
 };
 
@@ -19,16 +15,23 @@ export const isNativeBridgeAvailable = () => {
 
 export const nativeRequest = (method, parameters = {}) => {
   const bridge = getNativeBridge();
-
   if (bridge === undefined || typeof bridge.request !== 'function') {
     return Promise.reject(
-      new Error(
-        `MoviePrint native service "${method}" is not available in this runtime.`,
-      ),
+      new Error('MoviePrint native service "' + method + '" is not available in this runtime.'),
     );
   }
-
   return bridge.request(method, parameters);
+};
+
+export const subscribeNativeEvent = (eventName, listener) => {
+  const bridge = getNativeBridge();
+  if (bridge === undefined || typeof bridge.subscribe !== 'function') {
+    throw new Error('MoviePrint native event delivery is not available in this runtime.');
+  }
+  if (typeof eventName !== 'string' || typeof listener !== 'function') {
+    throw new TypeError('A native event name and listener function are required.');
+  }
+  return bridge.subscribe(eventName, listener);
 };
 
 export const nativePlatform = Object.freeze({
@@ -41,4 +44,5 @@ export const nativePlatform = Object.freeze({
   revealInFinder: path => nativeRequest('files.revealInFinder', { path }),
   openExternal: url => nativeRequest('app.openExternal', { url }),
   log: (level, message) => nativeRequest('app.log', { level, message }),
+  subscribe: (eventName, listener) => subscribeNativeEvent(eventName, listener),
 });
