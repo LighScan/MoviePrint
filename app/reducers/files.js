@@ -1,6 +1,6 @@
 /* eslint no-case-declarations: "off" */
 
-import log from 'electron-log';
+import log from '../utils/logger';
 import { RotateFlags } from '../utils/openCVProperties';
 
 const file = (state = {}, type, payload, index) => {
