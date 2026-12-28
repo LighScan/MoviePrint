@@ -10,6 +10,8 @@ test('Contact us opens the configured default mail app and shows the requested t
   assert.ok(header.includes('content="Contact us"'));
   assert.ok(app.includes("mailto:lighscan.mm@gmail.com"));
   assert.ok(app.includes("platformRuntime.openExternal"));
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  assert.ok(nativeHost.includes('url.scheme == "mailto"'));
 });
 
 test('native updater checks GitHub branch and matching successful macOS build', () => {

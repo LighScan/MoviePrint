@@ -675,8 +675,8 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         case "app.openExternal":
             guard let value = parameters["url"] as? String,
                   let url = URL(string: value),
-                  url.scheme == "https" || url.scheme == "http" else {
-                throw MoviePrintBridgeError.invalidParameters("Only HTTP and HTTPS URLs can be opened.")
+                  url.scheme == "https" || url.scheme == "http" || url.scheme == "mailto" else {
+                throw MoviePrintBridgeError.invalidParameters("Only HTTP, HTTPS and mailto URLs can be opened.")
             }
             NSWorkspace.shared.open(url)
             return ["opened": true]
