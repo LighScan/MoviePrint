@@ -35,7 +35,7 @@ if [[ "$SKIP_RENDERER_BUILD" != "1" ]]; then
   echo "Building the existing React renderer assets..."
   cd "$ROOT_DIR"
   yarn includeInDist
-  yarn build-renderer-native
+  MOVIEPRINT_NATIVE_BUILD=1 yarn build-renderer-native
 fi
 
 for REQUIRED_FILE in \
