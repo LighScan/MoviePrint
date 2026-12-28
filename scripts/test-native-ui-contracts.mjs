@@ -249,7 +249,10 @@ test('unsupported video containers use a bundled LGPL FFmpeg fallback', () => {
   assert.ok(workflow.includes('MOVIEPRINT_FFMPEG_PATH="$PWD/ffmpeg-dist/ffmpeg" swift test'));
   assert.ok(workflow.includes('Create legacy-container integration fixtures with bundled FFmpeg'));
   assert.ok(!workflow.includes('brew install ffmpeg'), 'the packaged ARM64 FFmpeg must run in integration tests');
-  assert.ok(workflow.includes('needs: [renderer-browser, renderer-tests, swift-tests]'));
+  const swiftHostJob = workflow.slice(workflow.indexOf('  swift-host:'));
+  const dependencyCommitJob = workflow.slice(workflow.indexOf('  commit-compatible-dependencies:'));
+  assert.ok(swiftHostJob.includes('needs: [renderer-browser, renderer-tests]'));
+  assert.ok(dependencyCommitJob.includes('needs: [renderer-browser, renderer-tests, swift-tests, swift-host]'));
   assert.ok(workflow.includes('run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist'));
   assert.ok(packageScript.includes('Contents/Resources/ffmpeg/ffmpeg'));
   assert.ok(packageScript.includes('licenses'));
