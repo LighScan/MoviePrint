@@ -164,9 +164,11 @@ class WorkerApp extends Component {
         }
 
         batch.forEach((thumb, index) => {
+          // Leave missing frames undefined so Thumb renders its transparent
+          // placeholder instead of an invalid empty data:image URL.
           base64ByFrameId[thumb.frameId] = frames[index] && frames[index].base64
             ? frames[index].base64
-            : '';
+            : undefined;
         });
       }
     } finally {
