@@ -80,9 +80,7 @@ jobs:
 
       - name: Check renderer JavaScript and JSX syntax
         run: |
-          node --input-type=module --check < app/utils/nativeBridge.js
           node --input-type=module --check < app/utils/runtimeAdapter.js
-          node --input-type=module --check < app/utils/nativeBridge.test.js
           node --input-type=module --check < app/utils/runtimeAdapter.test.js
           node --input-type=module --check < app/utils/logger.js
           node --input-type=module --check < app/utils/bytesToBase64.js
@@ -110,7 +108,6 @@ jobs:
             'configs/webpack.config.native.renderer.babel.js',
             'app/utils/runtimePaths.js',
             'app/utils/runtimeAdapter.js',
-            'app/utils/nativeBridge.js',
           ];
           for (const file of files) {
             parser.parse(fs.readFileSync(file, 'utf8'), {
