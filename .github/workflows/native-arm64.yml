@@ -119,9 +119,29 @@ jobs:
           NODE
           node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs
 
+  ffmpeg-binaries:
+    name: Verify static LGPL FFmpeg for Apple Silicon
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Download and verify pinned FFmpeg
+        run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist
+
+      - name: Upload verified FFmpeg runtime
+        uses: actions/upload-artifact@v7
+        with:
+          name: movieprint-ffmpeg-arm64
+          path: ffmpeg-dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
   swift-host:
     name: Build and package native macOS app (arm64)
-    needs: [renderer-browser, renderer-tests]
+    needs: [renderer-browser, renderer-tests, ffmpeg-binaries]
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
@@ -133,6 +153,20 @@ jobs:
         with:
           name: movieprint-renderer-assets
           path: app/dist
+
+      - name: Download verified FFmpeg runtime
+        uses: actions/download-artifact@v8
+        with:
+          name: movieprint-ffmpeg-arm64
+          path: ffmpeg-dist
+
+      - name: Create Matroska integration fixture
+        run: |
+          ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
+            -i resources/test_files/test_movie_1.mp4 \
+            -map 0:v:0 -an -c:v copy -f matroska \
+            resources/test_files/test_movie_1.mkv
+          test -s resources/test_files/test_movie_1.mkv
 
       - name: Set up Node for package asset verification
         uses: actions/setup-node@v7
@@ -148,6 +182,8 @@ jobs:
           xcode-select -p
 
       - name: Test native core
+        env:
+          MOVIEPRINT_FFMPEG_PATH: ${{ github.workspace }}/ffmpeg-dist/ffmpeg
         run: swift test --package-path native/MoviePrintNativeHost
 
       - name: Cross-compile native host for Apple Silicon
@@ -164,11 +200,14 @@ jobs:
         env:
           MOVIEPRINT_SKIP_RENDERER_BUILD: "1"
           MOVIEPRINT_SKIP_SWIFT_BUILD: "1"
+          MOVIEPRINT_FFMPEG_DIR: ${{ github.workspace }}/ffmpeg-dist
         run: bash scripts/package-native-macos.sh
 
       - name: Verify and archive the native app
         run: |
           test -x release/MoviePrint.app/Contents/MacOS/MoviePrintNativeHost
+          test -x release/MoviePrint.app/Contents/Resources/ffmpeg/ffmpeg
+          test -s release/MoviePrint.app/Contents/Resources/ffmpeg/BUILDINFO.txt
           plutil -lint release/MoviePrint.app/Contents/Info.plist
           codesign --verify --deep --strict release/MoviePrint.app
           test "$(lipo -archs release/MoviePrint.app/Contents/MacOS/MoviePrintNativeHost)" = "arm64"
