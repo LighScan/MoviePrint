@@ -50,9 +50,11 @@ const forbiddenRuntimePatterns = [
   /\bipcRenderer\b/,
   /\bwindow\.require\s*\(\s*['"](?:fs|better-sqlite3|opencv4nodejs)['"]\s*\)/,
   /\brequire\s*\(\s*['"](?:better-sqlite3|opencv4nodejs)['"]\s*\)/,
-  /\belectron-log\b/,
+  /\\belectron-log\\b/,
+  /<webview\\b/i,
+  /webViewPreload/,
 ];
-for (const file of walk('app').filter(file => /\.(?:js|jsx|mjs|cjs)$/.test(file))) {
+for (const file of walk('app').filter(file => /\\.(?:js|jsx|mjs|cjs|html|htm)$/.test(file))) {
   const source = fs.readFileSync(file, 'utf8');
   for (const pattern of forbiddenRuntimePatterns) {
     if (pattern.test(source)) throw new Error(file + ' contains a forbidden Electron/Node runtime reference: ' + pattern);
@@ -65,6 +67,18 @@ if (process.argv.includes('--renderer')) {
   const bundle = fs.readFileSync(bundlePath, 'utf8');
   for (const pattern of forbiddenRuntimePatterns) {
     if (pattern.test(bundle)) throw new Error('Native renderer includes forbidden runtime reference: ' + pattern);
+  }
+}
+
+const retiredWorkerEntrypoints = [
+  'worker.html',
+  'worker_opencv.html',
+  'worker_database.html',
+  'worker_printPDF.html',
+];
+for (const name of retiredWorkerEntrypoints) {
+  if (fs.existsSync(path.join('app', name))) {
+    throw new Error('Retired Electron worker entrypoint must not be present: app/' + name);
   }
 }
 

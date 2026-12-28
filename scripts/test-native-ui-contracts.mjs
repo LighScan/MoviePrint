@@ -326,3 +326,9 @@ test('native UI has no Electron webview or feedback preload path', () => {
   assert.ok(header.includes('onOpenFeedbackForm'));
   assert.ok(app.includes("mailto:lighscan.mm@gmail.com"));
 });
+
+test('native-only source tree excludes retired Electron worker entry points', () => {
+  for (const name of ['worker.html', 'worker_opencv.html', 'worker_database.html', 'worker_printPDF.html']) {
+    assert.equal(existsSync(new URL('../app/' + name, import.meta.url)), false, name + ' must not be shipped');
+  }
+});

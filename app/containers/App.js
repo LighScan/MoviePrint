@@ -335,7 +335,6 @@ const runtimeEvents = {
 const dialog = undefined;
 const fs = undefined;
 const opencv = undefined;
-const moviePrintDB = undefined;
 
 // const DEV_OPENCV_SCENE_DETECTION = process.env.DEV_OPENCV_SCENE_DETECTION === 'true';
 
@@ -1487,17 +1486,6 @@ class App extends Component {
 
     window.removeEventListener('resize', this.updatecontainerWidthAndHeight);
 
-    // The native database connection is owned and closed by the Swift host.
-    if (moviePrintDB) {
-      moviePrintDB.close(err => {
-        if (err) {
-          log.error(err.message);
-          return console.error(err.message);
-        }
-        console.log('Close the database connection.');
-        log.debug('Close the database connection.');
-      });
-    }
   }
 
   handleKeyPress(event) {
