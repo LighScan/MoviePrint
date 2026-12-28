@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_DIR="$ROOT_DIR/release/MoviePrint.app"
 NATIVE_PACKAGE="$ROOT_DIR/native/MoviePrintNativeHost"
 NATIVE_RESOURCES="$NATIVE_PACKAGE/Resources/MoviePrintUI"
+FFMPEG_DIR="${MOVIEPRINT_FFMPEG_DIR:-$ROOT_DIR/ffmpeg-dist}"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "MoviePrint native application packaging must run on macOS." >&2
@@ -46,6 +47,8 @@ for REQUIRED_FILE in \
   "$ROOT_DIR/app/dist/weights/age_gender_model-weights_manifest.json" \
   "$ROOT_DIR/app/dist/weights/face_recognition_model-weights_manifest.json" \
   "$ROOT_DIR/resources/icon.icns" \
+  "$FFMPEG_DIR/ffmpeg" \
+  "$FFMPEG_DIR/BUILDINFO.txt" \
   "$NATIVE_RESOURCES/index.html"; do
   if [[ ! -s "$REQUIRED_FILE" ]]; then
     echo "Required native app resource is missing or empty: $REQUIRED_FILE" >&2
@@ -67,11 +70,16 @@ fi
 
 echo "Assembling the macOS application bundle..."
 rm -rf "$APP_DIR"
-mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources/MoviePrintUI"
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources/MoviePrintUI" "$APP_DIR/Contents/Resources/ffmpeg"
 cp "$BUILD_DIR/MoviePrintNativeHost" "$APP_DIR/Contents/MacOS/MoviePrintNativeHost"
 cp "$ROOT_DIR/resources/icon.icns" "$APP_DIR/Contents/Resources/icon.icns"
 cp "$NATIVE_RESOURCES/index.html" "$APP_DIR/Contents/Resources/MoviePrintUI/index.html"
 ditto "$ROOT_DIR/app/dist" "$APP_DIR/Contents/Resources/MoviePrintUI/dist"
+cp "$FFMPEG_DIR/ffmpeg" "$APP_DIR/Contents/Resources/ffmpeg/ffmpeg"
+cp "$FFMPEG_DIR/BUILDINFO.txt" "$APP_DIR/Contents/Resources/ffmpeg/BUILDINFO.txt"
+ditto "$FFMPEG_DIR/licenses" "$APP_DIR/Contents/Resources/ffmpeg/licenses"
+chmod 755 "$APP_DIR/Contents/Resources/ffmpeg/ffmpeg"
+codesign --force --sign - "$APP_DIR/Contents/Resources/ffmpeg/ffmpeg"
 
 BUILD_COMMIT="${GITHUB_SHA:-$(git -C "$ROOT_DIR" rev-parse HEAD 2>/dev/null || printf 'unknown')}"
 
@@ -131,6 +139,11 @@ while IFS= read -r -d '' CANDIDATE; do
     MACHO_COUNT=$((MACHO_COUNT + 1))
   fi
 done < <(find "$APP_DIR/Contents" -type f -print0)
+
+if find "$APP_DIR/Contents" -iname '*Electron Framework*' -o -iname '*Chromium Framework*' -o -iname 'node.framework' | grep -q .; then
+  echo "Electron/Chromium runtime payload found in the native-only app bundle." >&2
+  exit 1
+fi
 
 if [[ "$MACHO_COUNT" -eq 0 ]]; then
   echo "No Mach-O executable was found in the application bundle." >&2
