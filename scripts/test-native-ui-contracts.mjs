@@ -310,3 +310,11 @@ test('native player invalidates stale load state when preparing or hiding a new 
   assert.ok(mediaEngine.includes('session.sourceURL != requestedSourceURL'));
   assert.ok(integrationTests.includes('replacement movie must not return'));
 });
+
+test('native contact-sheet export no longer contains the unbundled Electron worker fallback', () => {
+  const worker = read('app/containers/WorkerApp.js');
+  assert.ok(!worker.includes('ipcRenderer'));
+  assert.ok(!worker.includes('getBase64Object'));
+  assert.ok(worker.includes('requires the native macOS host'));
+  assert.ok(worker.includes('platformRuntime.readMediaFrames'));
+});
