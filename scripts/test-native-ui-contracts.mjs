@@ -332,3 +332,25 @@ test('native-only source tree excludes retired Electron worker entry points', ()
     assert.equal(existsSync(new URL('../app/' + name, import.meta.url)), false, name + ' must not be shipped');
   }
 });
+
+test('the repository test command runs the native regression suites without Electron or Jest', () => {
+  const manifest = JSON.parse(read('package.json'));
+  assert.ok(manifest.scripts.test.includes('node --test'));
+  for (const suite of [
+    'scripts/test-runtime-paths.mjs',
+    'scripts/test-native-runtime.mjs',
+    'scripts/test-native-thumbnails.mjs',
+    'scripts/test-native-export.mjs',
+    'scripts/test-native-faces.mjs',
+    'scripts/test-native-ui-contracts.mjs',
+  ]) {
+    assert.ok(manifest.scripts.test.includes(suite), 'Missing test suite: ' + suite);
+  }
+  assert.equal(manifest.jest, undefined);
+  for (const dependency of ['babel-jest', 'enzyme', 'enzyme-adapter-react-16', 'enzyme-to-json', 'jest', 'react-test-renderer', 'sinon']) {
+    assert.equal(manifest.devDependencies?.[dependency], undefined, dependency + ' should not remain in the native-only test stack');
+    assert.equal(manifest.dependencies?.[dependency], undefined, dependency + ' should not remain in runtime dependencies');
+  }
+  assert.equal(existsSync(new URL('../test/e2e/e2e.spec.js', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../internals/scripts/CheckBuildsExist.js', import.meta.url)), false);
+});

@@ -14,8 +14,8 @@
     "lint-styles-fix": "yarn --silent lint-styles --fix; exit 0",
     "postlint-fix": "prettier --ignore-path .eslintignore --single-quote --write '**/*.{js,jsx,json,html,css,less,scss,yml}'",
     "precommit": "lint-staged",
-    "test": "cross-env NODE_ENV=test BABEL_DISABLE_CACHE=1 node -r @babel/register ./internals/scripts/RunTests.js",
-    "test-watch": "yarn test --watch"
+    "test": "node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs",
+    "test-watch": "node --experimental-default-type=module --test --watch scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs"
   },
   "browserslist": {
     "production": [
@@ -63,28 +63,6 @@
     "movie"
   ],
   "homepage": "https://github.com/fakob/MoviePrint_v004#readme",
-  "jest": {
-    "testURL": "http://localhost/",
-    "moduleNameMapper": {
-      "\\.(jpg|jpeg|png|gif|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$": "<rootDir>/internals/mocks/fileMock.js",
-      "\\.(css|less|sass|scss)$": "identity-obj-proxy"
-    },
-    "moduleFileExtensions": [
-      "js",
-      "jsx",
-      "json"
-    ],
-    "moduleDirectories": [
-      "node_modules",
-      "app/node_modules"
-    ],
-    "transform": {
-      "^.+\\.jsx?$": "babel-jest"
-    },
-    "setupFiles": [
-      "./internals/scripts/CheckBuildsExist.js"
-    ]
-  },
   "devDependencies": {
     "@babel/core": "^7.8.4",
     "@babel/plugin-proposal-class-properties": "^7.8.3",
@@ -111,7 +89,6 @@
     "@babel/register": "^7.8.3",
     "babel-core": "7.0.0-bridge.0",
     "babel-eslint": "10.0.3",
-    "babel-jest": "^25.1.0",
     "babel-loader": "^8.4.1",
     "babel-plugin-dev-expression": "^0.2.1",
     "babel-plugin-transform-react-remove-prop-types": "^0.4.24",
@@ -121,9 +98,6 @@
     "cross-spawn": "^7.0.1",
     "css-loader": "^3.6.0",
     "detect-port": "^1.2.3",
-    "enzyme": "^3.4.4",
-    "enzyme-adapter-react-16": "^1.15.2",
-    "enzyme-to-json": "^3.3.4",
     "eslint": "^6.8.0",
     "eslint-config-airbnb": "^18.0.1",
     "eslint-config-prettier": "^6.10.0",
@@ -144,18 +118,15 @@
     "flow-typed": "^2.5.1",
     "husky": "^4.2.1",
     "identity-obj-proxy": "^3.0.0",
-    "jest": "^25.1.0",
     "lint-staged": "^10.0.7",
     "mini-css-extract-plugin": "^0.9.0",
     "minimist": "^1.2.0",
     "npm-logical-tree": "^1.2.1",
     "optimize-css-assets-webpack-plugin": "^5.0.3",
     "prettier": "^1.14.2",
-    "react-test-renderer": "^16.12.0",
     "redux-logger": "^3.0.6",
     "rimraf": "^3.0.1",
     "sass-loader": "^10.4.1",
-    "sinon": "^8.1.1",
     "style-loader": "^1.1.3",
     "stylefmt": "^6.0.2",
     "stylelint": "^13.0.0",
