@@ -108,6 +108,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
   <string>NSApplication</string>
 </dict>
 </plist>
+PLIST
 
 # This unsigned/ad-hoc signed bundle is for local development only.
 # A Developer ID signing identity and notarization workflow are release requirements.
