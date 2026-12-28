@@ -4,6 +4,10 @@ import UniformTypeIdentifiers
 import MoviePrintCore
 import WebKit
 
+private extension Notification.Name {
+    static let moviePrintMenuCommand = Notification.Name("org.movieprint.menu-command")
+}
+
 private let moviePrintBackground = NSColor(
     calibratedRed: 30.0 / 255.0,
     green: 30.0 / 255.0,
@@ -30,6 +34,83 @@ struct MoviePrintNativeHostApp: App {
                         .applicationVersion: "v5.0",
                         .version: "Apple Silicon native macOS app"
                     ])
+                }
+            }
+
+            CommandGroup(replacing: .undoRedo) {
+                Button("Undo") {
+                    NotificationCenter.default.post(name: .moviePrintMenuCommand, object: nil, userInfo: ["command": "undo"])
+                }
+                .keyboardShortcut("z", modifiers: .command)
+
+                Button("Redo") {
+                    NotificationCenter.default.post(name: .moviePrintMenuCommand, object: nil, userInfo: ["command": "redo"])
+                }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+            }
+
+            CommandMenu("View") {
+                Button("Toggle Full Screen") {
+                    NSApp.keyWindow?.toggleFullScreen(nil)
+                }
+                .keyboardShortcut("f", modifiers: [.control, .command])
+
+                Divider()
+
+                Button("Fit MoviePrint") {
+                    NotificationCenter.default.post(name: .moviePrintMenuCommand, object: nil, userInfo: ["command": "resetZoom"])
+                }
+                .keyboardShortcut("0", modifiers: .command)
+
+                Button("Zoom In") {
+                    NotificationCenter.default.post(name: .moviePrintMenuCommand, object: nil, userInfo: ["command": "zoomIn"])
+                }
+                .keyboardShortcut("=", modifiers: .command)
+
+                Button("Zoom Out") {
+                    NotificationCenter.default.post(name: .moviePrintMenuCommand, object: nil, userInfo: ["command": "zoomOut"])
+                }
+                .keyboardShortcut("-", modifiers: .command)
+
+                Divider()
+
+                Button("Reload application") {
+                    NotificationCenter.default.post(name: .moviePrintMenuCommand, object: nil, userInfo: ["command": "reload"])
+                }
+                .keyboardShortcut("r", modifiers: .command)
+
+                Button("Reset application") {
+                    let alert = NSAlert()
+                    alert.messageText = "Reset MoviePrint?"
+                    alert.informativeText = "This removes MoviePrint's local settings, saved project state and thumbnail cache. This action cannot be undone."
+                    alert.alertStyle = .warning
+                    alert.addButton(withTitle: "Reset")
+                    alert.addButton(withTitle: "Cancel")
+                    if alert.runModal() == .alertFirstButtonReturn {
+                        NotificationCenter.default.post(name: .moviePrintMenuCommand, object: nil, userInfo: ["command": "resetApplication"])
+                    }
+                }
+            }
+
+            CommandGroup(replacing: .help) {
+                Button("Help") {
+                    if let url = URL(string: "https://movieprint.org/help/") { NSWorkspace.shared.open(url) }
+                }
+                Divider()
+                Button("Development") {
+                    if let url = URL(string: "https://github.com/fakob/MoviePrint_v004") { NSWorkspace.shared.open(url) }
+                }
+                Button("Search Issues") {
+                    if let url = URL(string: "https://github.com/fakob/MoviePrint_v004/issues") { NSWorkspace.shared.open(url) }
+                }
+                Divider()
+                Button("MoviePrint version: 5.0") {}
+                    .disabled(true)
+                Button("Changelog") {
+                    if let url = URL(string: "https://movieprint.org/download/") { NSWorkspace.shared.open(url) }
+                }
+                Button("Credits") {
+                    if let url = URL(string: "https://movieprint.org/credits/") { NSWorkspace.shared.open(url) }
                 }
             }
         }
@@ -167,6 +248,64 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     private var securityScopedURLs: [URL] = []
     private var database: MoviePrintSQLiteDatabase?
     private let mediaEngine = MoviePrintMediaEngine()
+    private var menuCommandObserver: NSObjectProtocol?
+
+    override init() {
+        super.init()
+        menuCommandObserver = NotificationCenter.default.addObserver(
+            forName: .moviePrintMenuCommand,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let command = notification.userInfo?["command"] as? String else { return }
+            Task { @MainActor in
+                self?.handleMenuCommand(command)
+            }
+        }
+    }
+
+    private func handleMenuCommand(_ command: String) {
+        switch command {
+        case "undo", "redo":
+            emit(event: command)
+        case "resetZoom", "zoomIn", "zoomOut":
+            emit(event: "send-zoom-level", arguments: [command])
+        case "reload":
+            webView?.reload()
+        case "resetApplication":
+            Task { await resetApplicationData() }
+        default:
+            NSLog("MoviePrint received an unknown menu command: %@", command)
+        }
+    }
+
+    private func resetApplicationData() async {
+        guard let webView else { return }
+        await mediaEngine.closeAllSessions()
+        database = nil
+
+        if let supportDirectory = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first {
+            let userDataDirectory = supportDirectory.appendingPathComponent("MoviePrint_v004", isDirectory: true)
+            do {
+                try FileManager.default.removeItem(at: userDataDirectory)
+            } catch {
+                NSLog("MoviePrint could not remove local database data during reset: %@", error.localizedDescription)
+            }
+        }
+
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            webView.configuration.websiteDataStore.removeData(
+                ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
+                modifiedSince: .distantPast
+            ) {
+                continuation.resume()
+            }
+        }
+        webView.reload()
+    }
 
     static var bootstrapScript: String {
         let fileManager = FileManager.default
@@ -1039,6 +1178,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     }
 
     deinit {
+        if let menuCommandObserver { NotificationCenter.default.removeObserver(menuCommandObserver) }
         securityScopedURLs.forEach { $0.stopAccessingSecurityScopedResource() }
     }
 }
