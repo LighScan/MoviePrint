@@ -101,11 +101,13 @@ class ErrorBoundary extends Component {
         <div className={`${styles.ErrorContainer}`}>
           <div className={`${styles.ErrorContent}`}>
             SOMETHING WENT WRONG
-            <div className={styles.ErrorDetails}>
-              A diagnostic log is being saved to your Desktop:
-              <br />
-              MoviePrint-Error.log
-            </div>
+            {platformRuntime.kind === 'native' && (
+              <div className={styles.ErrorDetails}>
+                A diagnostic log is being saved to your Desktop:
+                <br />
+                MoviePrint-Error.log
+              </div>
+            )}
             {/* <Divider /> */}
             <Button.Group
               size="huge"
