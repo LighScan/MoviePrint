@@ -207,7 +207,8 @@ test('unsupported video containers use a bundled LGPL FFmpeg fallback', () => {
   assert.ok(ffmpegBuild.includes('--enable-nonfree'));
   assert.ok(workflow.includes('Test native core and FFmpeg fallback without Rosetta'));
   assert.ok(workflow.includes('swift-tests:'));
-  assert.ok(workflow.includes('MOVIEPRINT_FFMPEG_PATH:'));
+  assert.ok(workflow.includes('MOVIEPRINT_FFMPEG_PATH="$(command -v ffmpeg)" swift test'));
+  assert.ok(workflow.includes('brew install ffmpeg'));
   assert.ok(packageScript.includes('Contents/Resources/ffmpeg/ffmpeg'));
   assert.ok(packageScript.includes('licenses'));
   assert.ok(nativeHost.includes('MoviePrintFFmpegProxy.clearCache()'));
