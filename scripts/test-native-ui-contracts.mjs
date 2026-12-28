@@ -162,11 +162,11 @@ test('legacy nativeBridge wrapper is not imported by the production renderer', (
     .flatMap(entry => {
       const relativePath = `${directory}/${entry.name}`;
       if (entry.isDirectory()) return findImports(relativePath);
-      if (!/\\.jsx?$/.test(entry.name) || entry.name.endsWith('.test.js') || entry.name === 'nativeBridge.js') {
+      if (!/\.jsx?$/.test(entry.name) || entry.name.endsWith('.test.js') || entry.name === 'nativeBridge.js') {
         return [];
       }
       const source = read(relativePath);
-      return /(?:from\\s+|require\\()(['"])[^'"]*nativeBridge(?:\\.js)?\\1/.test(source)
+      return /(?:from\s+|require\()(['"])[^'"]*nativeBridge(?:\.js)?\1/.test(source)
         ? [relativePath]
         : [];
     });
