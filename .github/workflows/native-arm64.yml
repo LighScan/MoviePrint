@@ -43,6 +43,7 @@ jobs:
       - name: Build browser-targeted React renderer
         env:
           NODE_OPTIONS: --openssl-legacy-provider
+          MOVIEPRINT_NATIVE_BUILD: '1'
         run: yarn build-renderer-native
 
       - name: Verify the native renderer outputs
