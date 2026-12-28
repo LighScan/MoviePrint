@@ -136,3 +136,12 @@ The native bridge does not yet replace this entire IPC contract. Do not remove t
 - A real-video Swift integration test now checks metadata, JPEG frame extraction, and scene-scan cancellation using the repository fixture. The test intentionally cancels after the first progress callback to keep CI bounded.
 
 These changes are implemented but still require a successful latest end-to-end native package run and live macOS application testing. They are not yet a claim of full feature parity.
+
+
+## Additional parity blocker — legacy video container and codec coverage
+
+The original native picker explicitly accepts `.divx`, `.mkv`, `.ogg`, and `.vob` in addition to the common QuickTime/MP4 formats. The current Swift media engine relies on AVFoundation only. Apple's AVFoundation overview specifically documents QuickTime and MPEG-4 playback; Apple's Final Cut Pro documentation also describes third-party media extensions for formats not natively supported by Apple's media stack.
+
+Therefore, the current AVFoundation-only implementation cannot yet claim parity for every format accepted by the original application. A file-picker acceptance is not proof that the media can actually be decoded.
+
+**Required before release:** add a bundled, Apple-Silicon FFmpeg fallback for formats/codecs AVFoundation cannot decode, with a static LGPL-only build, pinned source/version, checksum and bundled license notices. Preserve the existing AVFoundation path for formats it handles natively. Add real-media integration fixtures for MKV, OGG, VOB and DivX, and verify import, frame extraction, scene scanning, playback and export. Do not silently drop these formats or claim full parity until those tests pass.
