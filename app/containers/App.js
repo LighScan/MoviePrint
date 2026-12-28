@@ -3400,6 +3400,7 @@ class App extends Component {
           faceSortMethod,
           updateSheet,
           transformObject: transformObject || TRANSFORMOBJECT_INIT,
+          frameSize: settings.defaultCachedFramesSize,
           defaultFaceConfidenceThreshold,
           defaultFaceSizeThreshold,
           onProgress: percentage => platformRuntime.sendEvent('progress', currentFileId, percentage),

@@ -83,7 +83,7 @@ test('loads the original four local face-api networks and preserves the legacy r
   const result = await scanner.scan({
     file: movie, frameNumbers: [4], platformRuntime: runtime, activeFileId: movie.id,
     sheetId: 'faces-sheet', faceSortMethod: 'face-size', updateSheet: false,
-    transformObject: { rotationFlag: 1 }, defaultFaceConfidenceThreshold: 70,
+    transformObject: { rotationFlag: 1 }, frameSize: 540, defaultFaceConfidenceThreshold: 70,
     defaultFaceSizeThreshold: 10, onProgress: value => progress.push(value),
   });
 
@@ -107,7 +107,7 @@ test('loads the original four local face-api networks and preserves the legacy r
   const frameCall = runtime.calls.find(call => call[0] === 'frame');
   assert.equal(frameCall[2], 4);
   assert.deepEqual(frameCall[3], {
-    useRatio: true, frameSize: 720, imageFormat: 'jpg', jpegQuality: 95,
+    useRatio: true, frameSize: 540, imageFormat: 'jpg', jpegQuality: 95,
     transformObject: { rotationFlag: 1 }, useAspectRatio: false,
   });
   assert.deepEqual(images, [['ZmFrZS1mcmFtZQ==', 'image/jpeg']]);
