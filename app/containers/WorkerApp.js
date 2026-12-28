@@ -81,10 +81,6 @@ class WorkerApp extends Component {
     }
   }
 
-  componentWillUnmount() {
-    // The native export renderer has no worker-window IPC subscriptions to clean up.
-  }
-
   sendSaveError = message => {
     if (platformRuntime.kind === 'native') {
       platformRuntime.sendEvent('received-saved-file-error', message).catch(error => {
@@ -176,28 +172,24 @@ class WorkerApp extends Component {
 
     this.exportStarted = false;
 
-    {
-      try {
-        const thumbsArray = Array.isArray(sentData.sheet.thumbsArray)
-          ? sentData.sheet.thumbsArray
-          : [];
-        const visibleThumbs = getVisibleThumbs(thumbsArray, sentData.visibilityFilter);
-        const frameSize = getFrameSize(sentData);
-        const base64Object = await this.captureNativeThumbs(sentData, visibleThumbs, frameSize);
-        this.setState({
-          savingMoviePrint: true,
-          sentData,
-          visibleThumbs,
-          thumbObjectBase64s: base64Object,
-        });
-      } catch (error) {
-        log.error('Could not prepare native MoviePrint export frames:', error);
-        this.sendSaveError(error && error.message ? error.message : String(error));
-        this.finishNativeExport();
-      }
-      return;
+    try {
+      const thumbsArray = Array.isArray(sentData.sheet.thumbsArray)
+        ? sentData.sheet.thumbsArray
+        : [];
+      const visibleThumbs = getVisibleThumbs(thumbsArray, sentData.visibilityFilter);
+      const frameSize = getFrameSize(sentData);
+      const base64Object = await this.captureNativeThumbs(sentData, visibleThumbs, frameSize);
+      this.setState({
+        savingMoviePrint: true,
+        sentData,
+        visibleThumbs,
+        thumbObjectBase64s: base64Object,
+      });
+    } catch (error) {
+      log.error('Could not prepare native MoviePrint export frames:', error);
+      this.sendSaveError(error && error.message ? error.message : String(error));
+      this.finishNativeExport();
     }
-
   };
 
   componentDidUpdate() {
