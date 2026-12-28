@@ -18,6 +18,28 @@ const imageFromBase64 = (base64, mimeType = 'image/jpeg') => new Promise((resolv
 
 const defaultYieldControl = () => new Promise(resolve => setTimeout(resolve, 0));
 
+export const resolveNativeFaceOccurrences = (
+  faceScanArray,
+  frameNumber,
+  uniquenessThreshold,
+  matcher,
+) => {
+  if (typeof matcher !== 'function') {
+    throw new TypeError('A face occurrence matcher is required.');
+  }
+  const result = matcher(faceScanArray, frameNumber, uniquenessThreshold);
+  if (
+    !result ||
+    Array.isArray(result) ||
+    !result.faceIdOfOrigin ||
+    !Array.isArray(result.foundFrames) ||
+    result.foundFrames.length === 0
+  ) {
+    return null;
+  }
+  return result;
+};
+
 export const createNativeFaceScanner = ({
   faceApi,
   createFaceId,
@@ -104,7 +126,29 @@ export const createNativeFaceScanner = ({
     let totalFaceCount = 0;
     try {
       await platformRuntime.sendEvent('progressMessage', 'info', 'Initialising face detection', false, 'loadNet');
-      await loadModels();
+      try {
+        await loadModels();
+      } catch (error) {
+        const modelError = new Error(
+          'There has been a problem with your loadNet operation: ' +
+            (error && error.message ? error.message : String(error)),
+        );
+        modelError.code = 'MOVIEPRINT_FACE_MODEL_LOAD_FAILED';
+        try {
+          await platformRuntime.sendEvent(
+            'progressMessage',
+            'error',
+            modelError.message,
+            6000,
+            'loadNet',
+            true,
+          );
+          modelError.progressToastSent = true;
+        } catch (eventError) {
+          modelError.progressToastSent = false;
+        }
+        throw modelError;
+      }
       await platformRuntime.sendEvent(
         'progressMessage',
         'success',

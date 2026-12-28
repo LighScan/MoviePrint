@@ -17,6 +17,9 @@ Implemented behind the Swift/WebKit bridge:
 - Per-frame scan metrics persisted to the original `frameScan_<fileId>` SQLite tables.
 - Progress, cancellation and completion events consumed by the existing React scene-detection flow.
 - Native SQLite operations for existing Redux and scan/face table schemas.
+- The existing face-api.js detector runs against AVFoundation JPEG frames, persists the legacy age/gender/box/128-value descriptor records, and uses the existing face-occurrence matcher through the native database bridge.
+- Native source replacement validates a new source movie before updating the saved file path; transform edits and replacement refresh the existing frame cache.
+- Native PNG/JPEG MoviePrint export uses the existing React canvas layout, AVFoundation frame capture for individual thumbnails, and the Swift file writer.
 - Existing React video player and scrubber can mount without an OpenCV capture object.
 
 Still pending or not yet verified:
@@ -24,9 +27,9 @@ Still pending or not yet verified:
 - Compare the native decoder and detector against the original OpenCV worker on a representative set of real videos, including variable frame rate, rotated media, unusual codecs and unreadable frames.
 - Match the original OpenCV HSV conversion and histogram calculations within an agreed tolerance. The current native detector has contract tests but no golden-frame comparison against OpenCV output.
 - Verify live scene-preview ordering and timing against the original worker on long videos. The native scan now emits batches through the existing React scene-queue event, but this still needs runtime comparison.
-- Migrate face detection, face matching, face grouping and descriptor persistence to Vision/CoreML or another local native implementation, with parity tests.
+- Verify that the packaged face-api.js model manifests and shards load from the native WKWebView, and compare face detections, age/gender values and descriptors against the Electron implementation on representative footage. The code path is integrated, but runtime parity is not yet demonstrated.
 - Remove remaining renderer and worker dependencies on Electron IPC, Node filesystem APIs, OpenCV, better-sqlite3 and legacy worker windows only after their replacements are integrated and verified.
-- Migrate MoviePrint image/PDF/print rendering and saving; the current native text export is only for JSON/EDL.
+- Validate native PNG/JPEG export, individual-frame exports, batch completion and embedded PNG metadata round-trips. The PDF/print workflow is still not migrated.
 
 ## Non-negotiable compatibility rules
 
@@ -141,7 +144,7 @@ The Swift bridge already supports request/reply and named event delivery. During
 | `progressMessage` | `status, message, duration, toastId, shouldMessageUpdate, additionalProperties`; retain current toast behaviour. |
 | `failed-to-open-file` | `fileId`; removes the failed imported/replaced movie from the pending load flow. |
 
-The database worker additionally mediates `send-base64-frame`, `update-base64-frame`, `receive-some-images-from-imageQueue`, `send-arrayOfObjectUrls` and `receive-find-face`. These cache and face-lookup responsibilities must be mapped separately; they must not be dropped just because video decoding moves to Swift.
+The legacy Electron database worker additionally mediates `send-base64-frame`, `update-base64-frame`, `receive-some-images-from-imageQueue`, `send-arrayOfObjectUrls` and `receive-find-face`. The native face lookup now reads persisted face records through the runtime adapter, applies the shared face-occurrence matcher and emits the same `receive-find-face` event. Remaining image-cache and object-URL responsibilities still need to be mapped and verified.
 
 ## Image and transform compatibility
 

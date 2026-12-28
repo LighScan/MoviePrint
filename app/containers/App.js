@@ -26,7 +26,10 @@ import { Zoom, ToastContainer, toast } from 'react-toastify';
 import axios from 'axios';
 import * as faceapi from 'face-api.js';
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
-import { createNativeFaceScanner } from '../utils/nativeFaceDetection';
+import {
+  createNativeFaceScanner,
+  resolveNativeFaceOccurrences,
+} from '../utils/nativeFaceDetection';
 import imageDB from '../utils/db';
 import { recaptureNativeFrames } from '../utils/nativeThumbnailPipeline';
 
@@ -2862,11 +2865,17 @@ class App extends Component {
         if (platformRuntime.kind === 'native') {
           try {
             const faceScanArray = await platformRuntime.getFaceScanByFileId(fileId);
-            const { faceIdOfOrigin, foundFrames } = getOccurrencesOfFace(
+            const match = resolveNativeFaceOccurrences(
               faceScanArray,
               frameNumber,
               defaultFaceUniquenessThreshold,
+              getOccurrencesOfFace,
             );
+            if (!match) {
+              this.showMessage('No face data was found for this frame.', 3000, 'error');
+              return;
+            }
+            const { faceIdOfOrigin, foundFrames } = match;
             await platformRuntime.sendEvent(
               'receive-find-face',
               fileId,
@@ -3395,7 +3404,9 @@ class App extends Component {
         }).catch(error => {
           log.error('Native face detection failed:', error);
           this.setState({ fileScanRunning: false });
-          this.showMessage('Face detection failed: ' + (error.message || error), 6000, 'error');
+          if (!error.progressToastSent) {
+            this.showMessage('Face detection failed: ' + (error.message || error), 6000, 'error');
+          }
         });
       } else {
         ipcRenderer.send(

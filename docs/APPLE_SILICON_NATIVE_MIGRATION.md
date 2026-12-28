@@ -1,7 +1,7 @@
 # Apple Silicon / native macOS migration
 
-**Status:** Native host and bridge scaffolded; selected React actions and native MoviePrint file reading migrated; full renderer/media migration remains in progress  
-**Date:** 2026-12-27  
+**Status:** Native host, media bridge, movie replacement, face-analysis path and PNG/JPEG export are partially integrated; release parity and macOS runtime validation remain in progress  
+**Date:** 2026-12-28  
 **Target branch:** `macos-native-arm64`
 
 ## Goals and non-negotiable constraints
@@ -21,7 +21,7 @@ Use a **native Swift macOS application host**, retain the current React renderer
 - **WebKit (`WKWebView`):** hosts the existing React UI. Reuse the current React components and styles rather than reimplementing the interface in SwiftUI in the first migration. This gives the best chance of maintaining visual parity while replacing Electron's bundled Chromium runtime with the macOS WebKit framework.
 - **JavaScript bridge:** a small, explicit, versioned API exposed by Swift through `WKScriptMessageHandler` and asynchronous JavaScript replies. Replace Electron-only APIs behind an adapter; application components should not directly depend on Electron.
 - **Native media engine:** keep proven C/C++ libraries where they provide valuable parity, initially OpenCV and FFmpeg. Build and link them for arm64 only. Expose a stable C ABI / Objective-C++ facade to Swift rather than exposing C++ implementation details to JavaScript.
-- **Native image / ML services:** evaluate Vision and Core ML for face detection, landmarks, embeddings and model execution. This is a replacement only after output/behaviour parity is demonstrated. Age/gender estimation and face identity/grouping are explicit parity requirements and must not be silently dropped.
+- **Native image / ML services:** the current native path keeps MoviePrint's bundled face-api.js models inside the React renderer and supplies frames from AVFoundation. It persists the original 128-value face descriptors and age/gender fields through the native SQLite bridge. Any later Vision/Core ML replacement must demonstrate equivalent results before it replaces this path.
 - **Persistence:** retain SQLite and IndexedDB data compatibility during the transition. Add explicit schema/data migrations and test existing user databases; never reset or delete existing data as part of an upgrade.
 
 ### Why keep the React renderer initially?
@@ -98,16 +98,17 @@ The following are release blockers if absent or materially changed:
 
 ### Stage 2 — Replace Electron services
 
-- Move file selection, file permissions/security-scoped access, save panels, application paths, shell/open actions, logging, lifecycle and menus to Swift. Initial native bridges now cover movie selection, MoviePrint PNG/JSON file reading, source-file metadata, export directory and text export.
-- Replace Electron IPC with bridge commands/events while retaining current application-level message semantics during transition. The existing MoviePrint import parser now accepts native PNG tEXt metadata and JSON text, but still depends on the legacy OpenCV worker for the post-import media metadata request.
+- Move file selection, file permissions/security-scoped access, save panels, application paths, shell/open actions, logging, lifecycle and menus to Swift. Native bridges now cover movie selection and replacement, MoviePrint PNG/JSON file reading, source-file metadata, export directory, text export and image-file writing.
+- Replace Electron IPC with bridge commands/events while retaining current application-level message semantics during transition. The MoviePrint import parser accepts native PNG tEXt metadata and JSON text; the post-import media metadata and poster capture now use the native AVFoundation path.
 - Replace hidden Electron BrowserWindows with controlled native services/work queues; preserve progress, cancellation and ordering.
 - Keep the existing React state and view behaviour until parity is established.
 
 ### Stage 3 — Native media and machine-learning engine
 
 - Build FFmpeg/OpenCV for arm64 and expose the existing operations through a native API.
-- Migrate frame capture, transforms, image encoding and shot detection with output parity tests.
-- Port/replace face analysis only after validating model availability, licensing, accuracy and output schema. Preserve age/gender, descriptors and identity/grouping semantics or document a verified equivalent.
+- Migrate frame capture, transforms, image encoding, fade detection and shot detection through AVFoundation/Swift services. The browser renderer and native media capture are connected, but decoder/scene output parity still requires representative real-video comparisons.
+- The existing face-api.js models are loaded from the packaged weights directory in the native renderer. Face analysis consumes AVFoundation JPEG frames, stores the original age/gender/box/128-value descriptor schema in SQLite, and uses the existing identity matcher for face-occurrence sheets. Packaged model loading and results still require live WKWebView verification.
+- Existing React canvas rendering now exports PNG/JPEG MoviePrints through the Swift file writer and can capture individual frames through AVFoundation. Batch export, embedded metadata re-import and output fidelity still require end-to-end testing; PDF/print remains unported.
 - Retain the SQLite schema and IndexedDB cache compatibility.
 
 ### Stage 4 — Packaging, validation and Intel removal

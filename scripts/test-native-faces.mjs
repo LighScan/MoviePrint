@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeFaceScanner } from '../app/utils/nativeFaceDetection.js';
+import {
+  createNativeFaceScanner,
+  resolveNativeFaceOccurrences,
+} from '../app/utils/nativeFaceDetection.js';
 
 const makeFaceApi = detections => {
   const loadedUris = [];
@@ -172,4 +175,57 @@ test('rejects invalid descriptor vectors instead of persisting incompatible face
     file: movie, frameNumbers: [4], platformRuntime: runtime, activeFileId: movie.id,
   }), /invalid 128-value face descriptor/);
   assert.equal(runtime.calls.some(call => call[0] === 'insert'), false);
+});
+
+test('normalizes the legacy empty-array result when a frame has no saved face data', () => {
+  const records = [];
+  const matcher = (...args) => {
+    assert.deepEqual(args, [records, 12, 0.6]);
+    return [];
+  };
+  assert.equal(resolveNativeFaceOccurrences(records, 12, 0.6, matcher), null);
+});
+
+test('preserves valid face occurrence matches and rejects empty occurrence lists', () => {
+  const records = [{ frameNumber: 12, faceCount: 1 }];
+  const match = {
+    faceIdOfOrigin: 'face-origin',
+    foundFrames: [{ frameNumber: 12, facesArray: [{ faceId: 'face-origin' }] }],
+  };
+  assert.equal(resolveNativeFaceOccurrences(records, 12, 0.6, () => match), match);
+  assert.equal(resolveNativeFaceOccurrences(records, 12, 0.6, () => ({
+    faceIdOfOrigin: 'face-origin',
+    foundFrames: [],
+  })), null);
+});
+
+test('reports model-load failures against the initialisation toast and does not open the movie', async () => {
+  const { api } = makeFaceApi([]);
+  api.nets.faceRecognitionNet.loadFromUri = async () => {
+    throw new Error('model request was blocked');
+  };
+  const runtime = makeRuntime();
+  const scanner = createNativeFaceScanner({
+    faceApi: api,
+    createFaceId: () => 'face',
+    createImage: async () => ({}),
+    getWeightsUri: () => 'movieprint://app/dist/weights/',
+    yieldControl: async () => {},
+  });
+
+  await assert.rejects(() => scanner.scan({
+    file: movie,
+    frameNumbers: [4],
+    platformRuntime: runtime,
+    activeFileId: movie.id,
+  }), error => error.code === 'MOVIEPRINT_FACE_MODEL_LOAD_FAILED' && error.progressToastSent);
+
+  const progressEvents = runtime.calls.filter(call => call[0] === 'event' && call[1] === 'progressMessage');
+  assert(progressEvents.some(call =>
+    call[2] === 'error' &&
+    call[3].includes('model request was blocked') &&
+    call[5] === 'loadNet' &&
+    call[6] === true
+  ));
+  assert.equal(runtime.calls.some(call => call[0] === 'open'), false);
 });
