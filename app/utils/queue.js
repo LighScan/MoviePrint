@@ -1,6 +1,5 @@
 /* eslint func-names: ["error", "never"] */
 
-// import log from 'electron-log';
 
 // the queue adds all new ones in front
 // const q = new Queue():

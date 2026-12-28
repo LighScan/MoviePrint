@@ -166,3 +166,10 @@ This cleanup is not itself proof of complete feature parity. The native app stil
 A second pass removed Electron fallbacks from modules that are actually imported by the native React renderer: Redux settings persistence, application path constants, thumbnail actions, contact-sheet export, individual-frame export, shared file helpers and the React error boundary. These now use the native SQLite, media, file, logging and reset APIs. The one-frame add-thumb action now uses the same native thumbnail pipeline as bulk captures.
 
 The generated-renderer audit also rejects synchronous Electron-style filesystem access. Remaining Electron code is confined to the archived source for the old, unbundled worker implementation while feature parity is being audited; it is not part of the native renderer entry point.
+
+
+## Final legacy worker retirement — 2026-12-28
+
+The old worker-only Electron files are now removed from the native branch: the former renderer worker entry points, database/OpenCV workers, legacy worker root, Electron-only face-detection loader, main-process helpers, and Node SQLite helper. The hidden export renderer receives export data as component props, captures frames through the Swift media engine, and saves through the native file service.
+
+The native packaging job now waits for the Apple Silicon core/FFmpeg test job as well as both renderer validation jobs.

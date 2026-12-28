@@ -1487,8 +1487,7 @@ class App extends Component {
 
     window.removeEventListener('resize', this.updatecontainerWidthAndHeight);
 
-    // The native database connection is owned by the Swift host. Electron keeps
-    // the original renderer connection and closes it when this component unmounts.
+    // The native database connection is owned and closed by the Swift host.
     if (moviePrintDB) {
       moviePrintDB.close(err => {
         if (err) {
@@ -1813,7 +1812,7 @@ class App extends Component {
       return;
     }
 
-    // Keep the original legacy worker behaviour unchanged.
+    // All frame-cache updates in the native app use the Swift media engine.
     this.setState({ objectUrlObjects: {} });
     runtimeEvents.send(
       'message-from-mainWindow-to-opencvWorkerWindow',

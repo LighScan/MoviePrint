@@ -9,8 +9,7 @@ const blobFromBase64 = (base64, mimeType = 'image/jpeg') => {
 
 /**
  * Captures frames using the native decoder and writes them to MoviePrint's
- * existing IndexedDB cache. It deliberately sends the same renderer events as
- * the Electron worker/database-worker pair.
+ * existing IndexedDB cache, then emits events through the native renderer bridge.
  */
 export const captureNativeThumbFrames = async ({
   file,
@@ -175,8 +174,7 @@ export const recaptureNativeFrames = async ({
     await imageDB.open();
   }
 
-  // Electron Chromium and WKWebView own separate IndexedDB stores. During
-  // native startup, rebuild only frame IDs absent from WebKit's cache.
+  // Rebuild only frame IDs absent from the current WKWebView IndexedDB cache.
   const existingFrameIds = onlyMissing
     ? new Set(await imageDB.frameList.toCollection().primaryKeys())
     : undefined;
