@@ -119,9 +119,10 @@ test('native bridge adapter methods all have matching Swift handlers', () => {
   assert.equal(new Set(adapterMethods).size, adapterMethods.length, 'native adapter methods must be unique');
   assert.deepEqual(
     [...new Set(adapterMethods)].sort(),
-    [...new Set(nativeHandlers)].sort(),
-    'JavaScript adapter and Swift host must expose exactly the same request methods',
+    [...new Set(nativeHandlers.filter(method => method !== 'app.emitEvent'))].sort(),
+    'JavaScript runtime adapter methods must each have one matching Swift handler',
   );
+  assert.ok(nativeHandlers.includes('app.emitEvent'), 'legacy nativePlatform compatibility remains available');
 });
 
 
