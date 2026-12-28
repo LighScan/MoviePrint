@@ -99,17 +99,29 @@ describe('runtimeAdapter', () => {
     expect(typeof info.systemVersion).toBe('string');
   });
 
-  it('relays named native events without changing their positional arguments', async () => {
+  it('dispatches renderer-originated events locally without a Swift bridge round-trip', async () => {
+    const unsubscribeNative = jest.fn();
     const bridge = {
-      request: jest.fn().mockResolvedValue({ emitted: true }),
-      subscribe: jest.fn(),
+      request: jest.fn(),
+      subscribe: jest.fn().mockReturnValue(unsubscribeNative),
     };
     const runtime = createNativeRuntimeAdapter(bridge);
-    await runtime.sendEvent('update-objectUrl', 'frame-1', 'blob:frame');
-    expect(bridge.request).toHaveBeenCalledWith('app.emitEvent', {
-      event: 'update-objectUrl',
-      arguments: ['frame-1', 'blob:frame'],
+    const listener = jest.fn();
+    const unsubscribe = runtime.subscribe('update-objectUrl', listener);
+
+    await expect(runtime.sendEvent('update-objectUrl', 'frame-1', 'blob:frame')).resolves.toEqual({
+      emitted: true,
     });
+    expect(listener).toHaveBeenCalledWith(
+      { type: 'movieprint-native-event', name: 'update-objectUrl' },
+      'frame-1',
+      'blob:frame',
+    );
+    expect(bridge.request).not.toHaveBeenCalled();
+    expect(bridge.subscribe).toHaveBeenCalledWith('update-objectUrl', listener);
+
+    unsubscribe();
+    expect(unsubscribeNative).toHaveBeenCalledTimes(1);
   });
 
   it('calls the native fade detector with the original threshold and search length', async () => {
