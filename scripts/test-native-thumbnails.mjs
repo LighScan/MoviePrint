@@ -160,7 +160,7 @@ test('retains failed frame placeholders without creating an invalid cache record
   assert.deepEqual(result, { requestedCount: 1, capturedCount: 0, emptyCount: 1 });
   assert.equal(rows.length, 0);
   assert.equal(events.find(x => x.event === 'update-frameNumber-and-colorArray').args[0][0].frameNumber, 100);
-  assert.match(events.find(x => x.event === 'progressMessage').args[2], /could not decode any/);
+  assert.match(events.find(x => x.event === 'progressMessage').args[1], /could not decode any/);
   assert.equal(events.at(-1).event, 'finished-getting-thumbs');
 });
 
@@ -190,7 +190,7 @@ test('keeps successfully decoded thumbnails when another frame in the same batch
   assert.deepEqual(result, { requestedCount: 2, capturedCount: 1, emptyCount: 1 });
   assert.deepEqual(rows.map(row => row.frameId), ['frame-good']);
   const warning = events.find(item => item.event === 'progressMessage');
-  assert.match(warning.args[2], /1 of 2 thumbnails/);
+  assert.match(warning.args[1], /1 of 2 thumbnails/);
   assert.equal(events.at(-1).event, 'finished-getting-thumbs');
 });
 

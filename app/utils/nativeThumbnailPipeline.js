@@ -49,6 +49,7 @@ export const captureNativeThumbFrames = async ({
   const objectURLsByFrameId = new Map();
   let capturedCount = 0;
   let emptyCount = 0;
+  const requestedCount = frameNumberArray.length;
   const failedFrames = [];
 
   for (let offset = 0; offset < frameNumberArray.length; offset += batchSize) {
