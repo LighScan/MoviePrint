@@ -282,18 +282,15 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     private func resetApplicationData() async {
         guard let webView else { return }
         await mediaEngine.closeAllSessions()
-        database = nil
 
-        if let supportDirectory = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first {
-            let userDataDirectory = supportDirectory.appendingPathComponent("MoviePrint_v004", isDirectory: true)
-            do {
-                try FileManager.default.removeItem(at: userDataDirectory)
-            } catch {
-                NSLog("MoviePrint could not remove local database data during reset: %@", error.localizedDescription)
-            }
+        do {
+            let localDatabase = try databaseInstance()
+            try localDatabase.deleteReduxStateTable()
+            try localDatabase.createReduxStateTable()
+            try localDatabase.deleteFrameScanTables(fileId: nil)
+        } catch {
+            NSLog("MoviePrint could not clear local project data during reset: %@", error.localizedDescription)
+            return
         }
 
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
