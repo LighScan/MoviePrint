@@ -30,8 +30,8 @@ test('native updater checks published GitHub Releases, not workflow builds', () 
 
 test('quick bar remains horizontally centered', () => {
   const quickBar = read('app/components/FloatingMenu.css');
-  assert.match(quickBar, /left:\\s*50%;/);
-  assert.match(quickBar, /transform:\\s*translate\\(-50%\\);/);
+  assert.match(quickBar, /left:\s*50%;/);
+  assert.match(quickBar, /transform:\s*translate\(-50%\);/);
 });
 
 test('native MoviePrint export validates the selected sheet and guards missing media dimensions', () => {
