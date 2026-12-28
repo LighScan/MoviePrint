@@ -76,10 +76,12 @@ test('native warnings, errors and uncaught exceptions are written to the Desktop
   const errorBoundary = read('app/components/ErrorBoundary.js');
   const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
   assert.ok(logger.includes("level === 'warn' || level === 'error'"));
-  assert.ok(logger.includes('runtime.log(level'));
+  assert.ok(logger.includes('return runtime.log(level'));
   assert.ok(errorBoundary.includes("addEventListener('error'"));
   assert.ok(errorBoundary.includes("addEventListener('unhandledrejection'"));
   assert.ok(errorBoundary.includes('info && info.componentStack'));
+  assert.ok(errorBoundary.includes('this.diagnosticLogPromise'));
+  assert.ok(errorBoundary.includes('MoviePrint-Error.log'));
   assert.ok(nativeHost.includes('MoviePrint-Error.log'));
   assert.ok(nativeHost.includes('FileHandle(forWritingTo: logURL)'));
   assert.ok(nativeHost.includes('try handle.write(contentsOf: Data(entry.utf8))'));
