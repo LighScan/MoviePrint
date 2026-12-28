@@ -25,7 +25,7 @@ import text from 'png-chunk-text';
 import { Zoom, ToastContainer, toast } from 'react-toastify';
 import axios from 'axios';
 import * as faceapi from 'face-api.js';
-import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
+import { resolveRendererRuntimeAdapter, subscribeNativeIPCEvent } from '../utils/runtimeAdapter';
 import {
   createNativeFaceScanner,
   resolveNativeFaceOccurrences,
@@ -330,7 +330,7 @@ const ipcRenderer = electronRuntime
   ? electronRuntime.ipcRenderer
   : {
       on: (channel, listener) =>
-        platformRuntime.subscribe(channel, (...args) => listener({ sender: null }, ...args)),
+        subscribeNativeIPCEvent(platformRuntime, channel, listener),
       send: (channel, ...args) => {
         platformRuntime.sendIPC(channel, ...args).catch(error => {
           log.error('The native host has not migrated this IPC channel yet:', channel, error);

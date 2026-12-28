@@ -6,6 +6,7 @@ import {
   createNativeRuntimeAdapter,
   createRendererRuntimeAdapter,
   createUnavailableRuntimeAdapter,
+  subscribeNativeIPCEvent,
 } from '../app/utils/runtimeAdapter.js';
 import { resolveRuntimePaths } from '../app/utils/runtimePaths.js';
 
@@ -31,6 +32,30 @@ test('native event relay preserves legacy event names and positional arguments',
     method: 'app.emitEvent',
     parameters: { event: 'update-objectUrl', arguments: ['frame-1', 'blob:frame'] },
   }]);
+});
+
+test('native IPC compatibility drops the bridge event envelope and preserves every payload argument', () => {
+  const listeners = new Map();
+  const nativeRuntime = {
+    kind: 'native',
+    subscribe(eventName, listener) {
+      listeners.set(eventName, listener);
+      return () => listeners.delete(eventName);
+    },
+  };
+  const received = [];
+  const unsubscribe = subscribeNativeIPCEvent(
+    nativeRuntime,
+    'update-objectUrl',
+    (...args) => received.push(args),
+  );
+  const nativeEvent = { type: 'movieprint-native-event', name: 'update-objectUrl' };
+  listeners.get('update-objectUrl')(nativeEvent, 'frame-1', 'blob:frame');
+
+  assert.deepEqual(received, [[{ sender: null }, 'frame-1', 'blob:frame']]);
+  assert.equal(typeof unsubscribe, 'function');
+  unsubscribe();
+  assert.equal(listeners.has('update-objectUrl'), false);
 });
 
 test('native SQLite operations keep the database bridge method contract', async () => {

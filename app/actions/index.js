@@ -2,7 +2,7 @@ import uuidV4 from 'uuid/v4';
 import log from '../utils/logger';
 import imageDB from '../utils/db';
 import { deleteTableFramelist } from '../utils/utilsForIndexedDB';
-import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
+import { resolveRendererRuntimeAdapter, subscribeNativeIPCEvent } from '../utils/runtimeAdapter';
 import { captureNativeThumbFrames } from '../utils/nativeThumbnailPipeline';
 import { limitRange } from '../utils/utils';
 import { getIntervalArray, sortArray } from '../utils/utilsSortAndFilter';
@@ -18,7 +18,7 @@ const ipcRenderer = platformRuntime.kind === 'electron'
         });
       },
       on: (channel, listener) =>
-        platformRuntime.subscribe(channel, (...args) => listener({ sender: null }, ...args)),
+        subscribeNativeIPCEvent(platformRuntime, channel, listener),
     };
 
 // visibilitySettings

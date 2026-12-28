@@ -14,6 +14,25 @@ const unsupported = (runtimeName, capability) =>
 
 const fileNameFromPath = filePath => filePath.split(/[\\/]/).pop() || filePath;
 
+/**
+ * Adapts the Swift bridge's (nativeEvent, ...payload) listener contract to
+ * the Electron ipcRenderer.on(event, ...payload) shape used by the legacy UI.
+ * The native event envelope must not leak into positional IPC payloads.
+ */
+export const subscribeNativeIPCEvent = (platformRuntime, eventName, listener) => {
+  if (
+    !platformRuntime ||
+    platformRuntime.kind !== 'native' ||
+    typeof platformRuntime.subscribe !== 'function' ||
+    typeof listener !== 'function'
+  ) {
+    throw new TypeError('A native runtime and event listener are required.');
+  }
+  return platformRuntime.subscribe(eventName, (_nativeEvent, ...args) => {
+    listener({ sender: null }, ...args);
+  });
+};
+
 export const createNativeRuntimeAdapter = bridge => {
   if (!bridge || typeof bridge.request !== 'function' || typeof bridge.subscribe !== 'function') {
     throw new TypeError('The native runtime requires request() and subscribe() bridge methods.');
