@@ -5,16 +5,15 @@ import { DEFAULT_THUMB_JPG_QUALITY, DEFAULT_THUMB_FORMAT, OUTPUT_FORMAT, SHOT_DE
 import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
-const opencv = platformRuntime.kind === 'electron' ? window.require('opencv4nodejs') : undefined;
-const ipcRenderer = platformRuntime.kind === 'electron'
-  ? window.require('electron').ipcRenderer
-  : {
-      send: (channel, ...args) => {
-        platformRuntime.sendIPC(channel, ...args).catch(error => {
-          log.error('Native media-worker IPC is not available for this operation:', channel, error);
-        });
-      },
-    };
+// All video/image processing in the native app is handled by the Swift host.
+const opencv = undefined;
+const runtimeEvents = {
+  send: (channel, ...args) => {
+    platformRuntime.sendIPC(channel, ...args).catch(error => {
+      log.error('Unsupported legacy media event in the native host:', channel, error);
+    });
+  },
+};
 
 export const recaptureThumbs = (
   frameSize,
@@ -38,7 +37,7 @@ export const recaptureThumbs = (
       const frameId = frameIdArray[i];
       if (mat.empty) {
         log.info('opencvWorkerWindow | frame is empty');
-        ipcRenderer.send(
+        runtimeEvents.send(
           'message-from-opencvWorkerWindow-to-databaseWorkerWindow',
           'send-base64-frame',
           frameId,
@@ -56,7 +55,7 @@ export const recaptureThumbs = (
 
         // opencv.imshow('matRescaled', matRescaled);
         const outBase64 = opencv.imencode('.jpg', matResult).toString('base64'); // for internal usage frame jpg is used
-        ipcRenderer.send(
+        runtimeEvents.send(
           'message-from-opencvWorkerWindow-to-databaseWorkerWindow',
           'send-base64-frame',
           frameId,

@@ -25,17 +25,20 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
-      - name: Set up Node for legacy Webpack 4
+      - name: Set up Node for legacy Webpack 4 with current Dart Sass
         uses: actions/setup-node@v7
         with:
-          node-version: 18
+          node-version: 22
           cache: yarn
 
       - name: Install root build dependencies without native postinstall scripts
         run: yarn install --ignore-scripts --frozen-lockfile --non-interactive --network-timeout 600000
 
-      - name: Install packaged app dependencies without rebuilding Electron native modules
-        run: yarn --cwd app install --ignore-scripts --no-lockfile --non-interactive --network-timeout 600000
+      - name: Install browser-only face analysis and font dependencies
+        run: yarn --cwd app install --ignore-scripts --frozen-lockfile --non-interactive --network-timeout 600000
+
+      - name: Verify native-only dependency manifests and lockfiles
+        run: node scripts/verify-native-dependencies.mjs
 
       - name: Copy renderer resources
         run: yarn includeInDist
@@ -48,6 +51,7 @@ jobs:
 
       - name: Verify the native renderer outputs
         run: |
+          node scripts/verify-native-dependencies.mjs --renderer
           test -s app/dist/renderer.prod.js
           test -s app/dist/renderer.css
           test ! -e app/dist/worker.prod.js

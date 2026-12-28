@@ -1,17 +1,6 @@
 import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 
 const runtime = resolveRendererRuntimeAdapter();
-let electronLogger;
-
-if (runtime.kind === 'electron' && typeof window !== 'undefined' && typeof window.require === 'function') {
-  try {
-    const loadedLogger = window.require('electron-log');
-    electronLogger = loadedLogger && (loadedLogger.default || loadedLogger);
-  } catch (_error) {
-    electronLogger = undefined;
-  }
-}
-
 const stringifyArgument = value => {
   if (value instanceof Error) {
     return value.stack || value.message;
@@ -28,10 +17,6 @@ const stringifyArgument = value => {
 };
 
 const write = (level, ...args) => {
-  if (electronLogger && typeof electronLogger[level] === 'function') {
-    return electronLogger[level](...args);
-  }
-
   if (runtime.kind === 'native') {
     if (typeof console !== 'undefined') {
       const method = typeof console[level] === 'function' ? console[level] : console.log;

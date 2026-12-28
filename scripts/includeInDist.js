@@ -1,10 +1,9 @@
 import path from 'path';
-import log from 'electron-log';
 
 const shell = require('shelljs');
 
 // as the dist folder is not synced on github, we copy files into it before packaging
-log.info('running includeInDist script to copy some files into the dist folder for later packaging');
+console.info('running includeInDist script to copy some files into the dist folder for later packaging');
 
 // set variables
 const moviePrintDir = shell.pwd().stdout;

@@ -132,11 +132,32 @@ test('native renderer is transpiled for the Safari version bundled with macOS 14
   const packageScript = read('scripts/package-native-macos.sh');
   assert.ok(babel.includes("process.env.MOVIEPRINT_NATIVE_BUILD === '1'"));
   assert.ok(babel.includes("{ safari: '17' }"));
-  assert.ok(babel.includes(": { electron: require('electron/package.json').version }"));
+  assert.ok(babel.includes("const targets = { safari: '17' };"));
+  assert.ok(!babel.includes("require('electron/package.json')"));
   assert.ok(workflow.includes("MOVIEPRINT_NATIVE_BUILD: '1'"));
   assert.ok(packageScript.includes('MOVIEPRINT_NATIVE_BUILD=1 yarn build-renderer-native'));
 });
 
+
+
+test('native application manifests and active renderer contain no Electron runtime', () => {
+  const rootManifest = JSON.parse(read('package.json'));
+  const appManifest = JSON.parse(read('app/package.json'));
+  for (const manifest of [rootManifest, appManifest]) {
+    for (const section of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+      assert.ok(!Object.keys(manifest[section] || {}).some(name => /^electron(?:-|$)/i.test(name)));
+    }
+  }
+  assert.ok(!read('app/utils/runtimeAdapter.js').includes('createElectronRuntimeAdapter'));
+  assert.ok(!read('app/utils/logger.js').includes('electron-log'));
+  assert.ok(!read('app/containers/App.js').includes("window.require('electron')"));
+  assert.ok(!read('app/containers/WorkerApp.js').includes("window.require('electron')"));
+  assert.ok(!read('app/components/VideoPlayer.js').includes("window.require('opencv4nodejs')"));
+  assert.ok(!read('app/components/Scrub.js').includes("window.require('opencv4nodejs')"));
+  assert.ok(!read('package.json').includes('electron-builder'));
+  assert.ok(!read('yarn.lock').includes('electron-builder@'));
+  assert.ok(!read('yarn.lock').includes('electron@7.1.11'));
+});
 
 test('native macOS menus preserve MoviePrint undo, view, help and reset commands', () => {
   const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');

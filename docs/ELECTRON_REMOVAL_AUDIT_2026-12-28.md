@@ -145,3 +145,17 @@ The original native picker explicitly accepts `.divx`, `.mkv`, `.ogg`, and `.vob
 Therefore, the current AVFoundation-only implementation cannot yet claim parity for every format accepted by the original application. A file-picker acceptance is not proof that the media can actually be decoded.
 
 **Required before release:** add a bundled, Apple-Silicon FFmpeg fallback for formats/codecs AVFoundation cannot decode, with a static LGPL-only build, pinned source/version, checksum and bundled license notices. Preserve the existing AVFoundation path for formats it handles natively. Add real-media integration fixtures for MKV, OGG, VOB and DivX, and verify import, frame extraction, scene scanning, playback and export. Do not silently drop these formats or claim full parity until those tests pass.
+
+
+## Dependency cleanup pass — 2026-12-28
+
+The native build manifests and renderer boundary are cleaned independently of the unverified legacy worker source:
+
+- The root and app manifests no longer declare Electron, electron-builder, electron-rebuild, Spectron, Electron logging, or Electron startup scripts.
+- The root lockfile has been regenerated from the retained manifest dependency graph. The only Electron-named package that may remain is `electron-to-chromium`, a browser compatibility data package, not the Electron runtime.
+- The app-only package set retains browser-side `face-api.js` and the bundled font packages. Electron-only `opencv4nodejs`, `better-sqlite3`, and `@tensorflow/tfjs-node` are removed; the native Swift host owns video decoding, scan data and SQLite operations.
+- Deprecated `node-sass` is replaced by Dart Sass and a loader compatible with the existing Webpack 4 build. The renderer is compiled for Safari 17 (the WKWebView baseline), not Electron.
+- The runtime adapter and logger contain only the native bridge/browser fallback. The obsolete Electron main/preload and packaging configuration files are removed from the native branch. Historical media/database worker source is retained temporarily as reference until the complete feature-parity gate is closed; it is not included in the native renderer entry or packaged app.
+- CI verifies manifests, lockfiles and the generated renderer for forbidden Electron/runtime references before packaging.
+
+This cleanup is not itself proof of complete feature parity. The native app still requires a successful fresh build and end-to-end testing on Apple Silicon.

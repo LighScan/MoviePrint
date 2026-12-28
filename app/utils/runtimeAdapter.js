@@ -1,8 +1,4 @@
-/*
- * Shared runtime boundary for the legacy Electron renderer and native host.
- * Selected App.js actions use this module; unported operations keep their legacy
- * Electron paths until native equivalents preserve their behaviour.
- */
+/* Native host bridge used by the WKWebView renderer. */
 
 const unsupported = (runtimeName, capability) =>
   Promise.reject(
@@ -15,9 +11,7 @@ const unsupported = (runtimeName, capability) =>
 const fileNameFromPath = filePath => filePath.split(/[\\/]/).pop() || filePath;
 
 /**
- * Adapts the Swift bridge's (nativeEvent, ...payload) listener contract to
- * the Electron ipcRenderer.on(event, ...payload) shape used by the legacy UI.
- * The native event envelope must not leak into positional IPC payloads.
+ * Adapts native event payloads to the positional listener contract used by the UI.
  */
 export const subscribeNativeIPCEvent = (platformRuntime, eventName, listener) => {
   if (
@@ -153,148 +147,6 @@ export const createNativeRuntimeAdapter = bridge => {
   });
 };
 
-export const createElectronRuntimeAdapter = electron => {
-  const remote = electron && (electron.remote || electron);
-  const ipcRenderer = electron && electron.ipcRenderer;
-
-  if (!remote || !remote.app || !remote.dialog || !remote.shell || !ipcRenderer ||
-      typeof ipcRenderer.on !== 'function' || typeof ipcRenderer.send !== 'function') {
-    throw new TypeError('The Electron runtime is missing app, dialog, shell, or ipcRenderer APIs.');
-  }
-
-  const app = remote.app;
-  const dialog = remote.dialog;
-  const shell = remote.shell;
-
-  return Object.freeze({
-    kind: 'electron',
-    capabilities: Object.freeze({
-      appInfo: true,
-      dataDirectory: true,
-      fileDialogs: true,
-      securityScopedFileAccess: true,
-      externalLinks: true,
-      nativeEvents: true,
-      legacyIPC: true,
-    }),
-    sendEvent: (event, ...args) =>
-      Promise.resolve().then(() =>
-        ipcRenderer.send('message-from-databaseWorkerWindow-to-mainWindow', event, ...args),
-      ),
-    openMediaSession: () => unsupported('Electron', 'media.openSession'),
-    playbackURL: () => unsupported('Electron', 'media.playbackURL'),
-    detectInOutPoints: () => unsupported('Electron', 'media.detectInOutPoints'),
-    scanScenes: () => unsupported('Electron', 'media.scanScenes'),
-    cancelSceneScan: () => unsupported('Electron', 'media.cancelSceneScan'),
-    closeMediaSession: () => unsupported('Electron', 'media.closeSession'),
-    closeAllMediaSessions: () => unsupported('Electron', 'media.closeAllSessions'),
-    readMediaFrame: () => unsupported('Electron', 'media.readFrame'),
-    readMediaFrames: () => unsupported('Electron', 'media.readFrames'),
-    appInfo: () => Promise.resolve({
-      name: app.getName(),
-      version: app.getVersion(),
-      platform: typeof process !== 'undefined' ? process.platform : 'unknown',
-      architecture: typeof process !== 'undefined' ? process.arch : 'unknown',
-      systemVersion: (() => {
-        try {
-          return typeof window !== 'undefined' && typeof window.require === 'function'
-            ? window.require('os').release()
-            : 'unknown';
-        } catch (error) {
-          return 'unknown';
-        }
-      })(),
-      bridgeVersion: 1,
-    }),
-    dataDirectory: () => Promise.resolve({ path: app.getPath('userData') }),
-    saveReduxState: (stateId, timeStamp, state) =>
-      Promise.resolve(require('../utils/utilsForSqlite').updateReduxState({ stateId, timeStamp, state })),
-    deleteReduxState: () => Promise.resolve().then(() => {
-      const database = require('../utils/utilsForSqlite');
-      database.deleteTableReduxState();
-      database.createTableReduxState();
-    }),
-    deleteFrameScanTables: fileId =>
-      Promise.resolve(require('../utils/utilsForSqlite').deleteTableFrameScanList(fileId)),
-    insertFrameScanArray: (fileId, records) =>
-      Promise.resolve(require('../utils/utilsForSqlite').insertFrameScanArray(fileId, records)),
-    insertFaceScanArray: (fileId, records) =>
-      Promise.resolve(require('../utils/utilsForSqlite').insertFaceScanArray(fileId, records)),
-    getFrameScanByFileId: fileId =>
-      Promise.resolve(require('../utils/utilsForSqlite').getFrameScanByFileId(fileId)),
-    getFaceScanByFileId: (fileId, frameNumbers) =>
-      Promise.resolve(require('../utils/utilsForSqlite').getFaceScanByFileId(fileId, frameNumbers)),
-    getFrameScanCount: fileId =>
-      Promise.resolve(require('../utils/utilsForSqlite').getFrameScanCount(fileId)),
-    chooseVideos: async () => {
-      const result = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] });
-      const paths = result && Array.isArray(result.filePaths) ? result.filePaths : [];
-      return paths.map(path => ({ name: fileNameFromPath(path), path }));
-    },
-    chooseMovieReplacement: async defaultPath => {
-      const result = await dialog.showOpenDialog({
-        title: 'Replace movie',
-        defaultPath,
-        buttonLabel: 'Replace with',
-        filters: [{ name: 'All Files', extensions: ['*'] }],
-        properties: ['openFile'],
-      });
-      const selectedPath = result && Array.isArray(result.filePaths) ? result.filePaths[0] : undefined;
-      if (!selectedPath) return null;
-      const stats = window.require('fs').statSync(selectedPath);
-      return {
-        name: fileNameFromPath(selectedPath),
-        path: selectedPath,
-        size: stats.size,
-        lastModified: Date.parse(stats.mtime),
-      };
-    },
-    chooseExportDirectory: async () => {
-      const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
-      const paths = result && Array.isArray(result.filePaths) ? result.filePaths : [];
-      return paths.length > 0 ? { path: paths[0] } : null;
-    },
-    writeBase64File: () => unsupported('Electron', 'files.writeBase64File'),
-    saveTextFile: async (id, defaultPath, text) => {
-      const result = await dialog.showSaveDialog({
-        defaultPath,
-        buttonLabel: 'Export',
-        showsTagField: false,
-      });
-      if (!result || result.canceled || !result.filePath) return null;
-      ipcRenderer.send('send-save-json-to-file', id, result.filePath, text);
-      return {
-        saved: true,
-        path: result.filePath,
-        completionHandledByLegacyIPC: true,
-      };
-    },
-    startFileAccess: path => Promise.resolve({ path, accessGranted: true }),
-    stopFileAccess: path => Promise.resolve({ path, stopped: true }),
-    revealInFinder: path => Promise.resolve(shell.showItemInFolder(path)),
-    openInFinder: (path, isFolder = false) =>
-      Promise.resolve().then(() =>
-        isFolder ? shell.openItem(path) : shell.showItemInFolder(path),
-      ),
-    openExternal: url => Promise.resolve(shell.openExternal(url)),
-    log: (level, message) => {
-      const logger = console[level] || console.log;
-      logger.call(console, message);
-      return Promise.resolve({ logged: true });
-    },
-    subscribe: (channel, listener) => {
-      const wrappedListener = (event, ...args) => listener(event, ...args);
-      ipcRenderer.on(channel, wrappedListener);
-      return () => {
-        if (typeof ipcRenderer.removeListener === 'function') {
-          ipcRenderer.removeListener(channel, wrappedListener);
-        }
-      };
-    },
-    sendIPC: (channel, ...args) => ipcRenderer.send(channel, ...args),
-  });
-};
-
 export const createUnavailableRuntimeAdapter = () =>
   Object.freeze({
     kind: 'browser',
@@ -342,12 +194,11 @@ export const createUnavailableRuntimeAdapter = () =>
     sendIPC: channel => unsupported('browser', 'legacy IPC channel: ' + channel),
   });
 
-export const createRendererRuntimeAdapter = ({ nativeBridge, electron } = {}) => {
+export const createRendererRuntimeAdapter = ({ nativeBridge } = {}) => {
   if (nativeBridge && typeof nativeBridge.request === 'function' &&
       typeof nativeBridge.subscribe === 'function') {
     return createNativeRuntimeAdapter(nativeBridge);
   }
-  if (electron) return createElectronRuntimeAdapter(electron);
   return createUnavailableRuntimeAdapter();
 };
 
@@ -360,13 +211,5 @@ export const resolveRendererRuntimeAdapter = () => {
     return createNativeRuntimeAdapter(nativeBridge);
   }
 
-  // Resolve Electron lazily so importing this module in WKWebView never imports it.
-  if (typeof window.require === 'function') {
-    try {
-      return createElectronRuntimeAdapter(window.require('electron'));
-    } catch (error) {
-      void error;
-    }
-  }
   return createUnavailableRuntimeAdapter();
 };

@@ -1,5 +1,5 @@
 /**
- * Build config for electron renderer process
+ * Browser renderer build shared by the WKWebView macOS host.
  */
 
 import path from 'path';
@@ -19,13 +19,10 @@ export default merge.smart(baseConfig, {
 
   mode: 'production',
 
-  target: 'electron-renderer',
+  target: 'web',
 
   entry: {
-    renderer: path.join(__dirname, '..', 'app/index'),
-    worker: path.join(__dirname, '..', 'app/worker'),
-    worker_opencv: path.join(__dirname, '..', 'app/worker_opencv'),
-    worker_database: path.join(__dirname, '..', 'app/worker_database')
+    renderer: path.join(__dirname, '..', 'app/index')
   },
 
   output: {

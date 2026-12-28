@@ -25,10 +25,7 @@ import { getBase64Object } from '../utils/utilsForOpencv';
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
-const electron = platformRuntime.kind === 'electron' && typeof window !== 'undefined'
-  ? window.require('electron')
-  : undefined;
-const ipcRenderer = electron && electron.ipcRenderer;
+const ipcRenderer = undefined;
 
 const getFrameSize = sentData => {
   const { newThumbWidth, aspectRatioInv } = sentData.scaleValueObject || {};
@@ -108,7 +105,7 @@ class WorkerApp extends Component {
   };
 
   onSaveMoviePrintRequested = (event, sentData) => {
-    log.debug('Electron worker received action-save-MoviePrint');
+    log.debug('legacy worker received action-save-MoviePrint');
     this.prepareSentData(sentData);
   };
 
@@ -281,7 +278,7 @@ class WorkerApp extends Component {
         });
     } else {
       Promise.resolve(savePromise).catch(error => {
-        log.error('Electron MoviePrint export failed:', error);
+        log.error('legacy MoviePrint export failed:', error);
       });
     }
   }

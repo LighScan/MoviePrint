@@ -44,7 +44,7 @@ import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
 const pathModule = path;
-const opencv = platformRuntime.kind === 'electron' ? window.require('opencv4nodejs') : undefined;
+const opencv = undefined;
 
 class VideoPlayer extends Component {
   constructor(props) {

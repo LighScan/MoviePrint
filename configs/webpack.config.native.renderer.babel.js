@@ -1,19 +1,15 @@
 /**
- * Native macOS renderer build.
- *
- * The Electron renderer keeps its Electron target, external modules and worker
- * windows. The Swift/WKWebView app instead needs a browser bundle with all JS
- * dependencies included and only the main React entry point.
+ * Native macOS renderer build for the Swift/WKWebView host.
  */
-import electronRendererConfig from './webpack.config.renderer.prod.babel';
+import browserRendererConfig from './webpack.config.renderer.prod.babel';
 
-const nativeRendererConfig = Object.assign({}, electronRendererConfig, {
+const nativeRendererConfig = Object.assign({}, browserRendererConfig, {
   target: 'web',
   entry: {
-    renderer: electronRendererConfig.entry.renderer,
+    renderer: browserRendererConfig.entry.renderer,
   },
   externals: [],
-  output: Object.assign({}, electronRendererConfig.output, {
+  output: Object.assign({}, browserRendererConfig.output, {
     libraryTarget: 'var',
     library: 'MoviePrintRenderer',
   }),

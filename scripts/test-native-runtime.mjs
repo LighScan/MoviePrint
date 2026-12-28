@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  createElectronRuntimeAdapter,
   createNativeRuntimeAdapter,
   createRendererRuntimeAdapter,
   createUnavailableRuntimeAdapter,
@@ -10,10 +9,9 @@ import {
 } from '../app/utils/runtimeAdapter.js';
 import { resolveRuntimePaths } from '../app/utils/runtimePaths.js';
 
-test('runtime selection prefers the Swift bridge when both environments are present', () => {
+test('runtime selection requires the Swift native bridge', () => {
   const nativeBridge = { request() {}, subscribe() {} };
-  const electron = { remote: { app: {}, dialog: {}, shell: {} }, ipcRenderer: {} };
-  const runtime = createRendererRuntimeAdapter({ nativeBridge, electron });
+  const runtime = createRendererRuntimeAdapter({ nativeBridge });
   assert.equal(runtime.kind, 'native');
   assert.equal(runtime.capabilities.legacyIPC, false);
 });
@@ -326,71 +324,10 @@ test('native MoviePrint import uses the structured PNG/JSON reader contract', as
   ]);
 });
 
-test('Electron Finder adapter keeps the original shell behaviour', async () => {
-  const calls = [];
-  const shell = {
-    openItem: path => { calls.push(['openItem', path]); return true; },
-    showItemInFolder: path => { calls.push(['showItemInFolder', path]); },
-    openExternal: url => { calls.push(['openExternal', url]); return Promise.resolve(); },
-  };
-  const electron = {
-    remote: { app: {}, dialog: {}, shell },
-    ipcRenderer: { on() {}, send() {} },
-  };
-  const runtime = createElectronRuntimeAdapter(electron);
 
-  assert.equal(await runtime.openInFinder('/Exports', true), true);
-  assert.equal(await runtime.openInFinder('/Movies/Example.mov', false), undefined);
-  assert.deepEqual(calls, [
-    ['openItem', '/Exports'],
-    ['showItemInFolder', '/Movies/Example.mov'],
-  ]);
 
-  await runtime.openExternal('https://movieprint.org/changelog');
-  assert.deepEqual(calls[2], ['openExternal', 'https://movieprint.org/changelog']);
-});
 
-test('Electron export-folder selection normalizes selection and cancellation', async () => {
-  const results = [
-    { canceled: false, filePaths: ['/Users/test/Exports'] },
-    { canceled: true, filePaths: [] },
-  ];
-  const runtime = createElectronRuntimeAdapter({
-    remote: {
-      app: {},
-      dialog: { showOpenDialog: async () => results.shift() },
-      shell: {},
-    },
-    ipcRenderer: { on() {}, send() {} },
-  });
 
-  assert.deepEqual(await runtime.chooseExportDirectory(), { path: '/Users/test/Exports' });
-  assert.equal(await runtime.chooseExportDirectory(), null);
-});
-test('Electron text export uses the existing file writer and treats cancellation as no-op', async () => {
-  const sends = [];
-  const dialogResults = [
-    { canceled: false, filePath: '/Exports/MoviePrint.edl' },
-    { canceled: true },
-  ];
-  const runtime = createElectronRuntimeAdapter({
-    remote: {
-      app: {},
-      dialog: { showSaveDialog: async () => dialogResults.shift() },
-      shell: {},
-    },
-    ipcRenderer: { on() {}, send: (...args) => sends.push(args) },
-  });
-  const contents = 'TITLE: Film';
-  assert.deepEqual(
-    await runtime.saveTextFile('sheet-1', '/Exports/MoviePrint.edl', contents),
-    { saved: true, path: '/Exports/MoviePrint.edl', completionHandledByLegacyIPC: true },
-  );
-  assert.deepEqual(sends, [[
-    'send-save-json-to-file', 'sheet-1', '/Exports/MoviePrint.edl', contents,
-  ]]);
-  assert.equal(await runtime.saveTextFile('sheet-1', '/Exports/MoviePrint.edl', contents), null);
-});
 
 test('native text export forwards contents and path to the Swift service', async () => {
   const requests = [];
@@ -411,46 +348,24 @@ test('native text export forwards contents and path to the Swift service', async
     parameters: { id: 'sheet-7', defaultPath: '/Exports/MoviePrint.json', text: contents },
   }]);
 });
-test('Electron event subscriptions preserve arguments and detach cleanly', () => {
-  const listeners = new Map();
-  const ipcRenderer = {
-    on: (name, listener) => listeners.set(name, listener),
-    removeListener: (name, listener) => {
-      if (listeners.get(name) === listener) listeners.delete(name);
-    },
-    send() {},
-  };
-  const runtime = createElectronRuntimeAdapter({
-    remote: { app: {}, dialog: {}, shell: {} },
-    ipcRenderer,
-  });
-  const received = [];
-  const unsubscribe = runtime.subscribe('progress', (...args) => received.push(args));
-  const electronEvent = { sender: 'test' };
-  listeners.get('progress')(electronEvent, 'file-1', 42);
-  assert.deepEqual(received, [[electronEvent, 'file-1', 42]]);
-  unsubscribe();
-  assert.equal(listeners.has('progress'), false);
-});
+
 
 test('unimplemented browser operations fail explicitly', async () => {
   const runtime = createUnavailableRuntimeAdapter();
   await assert.rejects(runtime.openInFinder('/Exports', true), /files\.openInFinder/);
 });
 
-test('runtime path helper keeps native and Electron data folders compatible', () => {
+test('runtime path helper requires native Desktop and app-data locations', () => {
   const native = resolveRuntimePaths({
-    nativePaths: { desktop: '/Users/test/Desktop', userData: '/Users/test/Library/Application Support/MoviePrint_v004' },
-    getPath: () => { throw new Error('Electron lookup must not run for native paths'); },
+    nativePaths: {
+      desktop: '/Users/test/Desktop',
+      userData: '/Users/test/Library/Application Support/MoviePrint_v5',
+    },
   });
   assert.equal(native.source, 'native');
-  assert.equal(native.userData, '/Users/test/Library/Application Support/MoviePrint_v004');
-
-  const electronPaths = resolveRuntimePaths({
-    getPath: name => name === 'desktop' ? '/Users/test/Desktop' : '/Users/test/Library/Application Support/MoviePrint_v004',
-  });
-  assert.equal(electronPaths.source, 'electron');
-  assert.equal(electronPaths.desktop, native.desktop);
+  assert.equal(native.desktop, '/Users/test/Desktop');
+  assert.equal(native.userData, '/Users/test/Library/Application Support/MoviePrint_v5');
+  assert.throws(() => resolveRuntimePaths({}), /could not resolve/);
 });
 
 

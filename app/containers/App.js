@@ -215,7 +215,6 @@ import {
   DEFAULT_VIDEO_PLAYER_CONTROLLER_HEIGHT,
   EXPORT_FORMAT_OPTIONS,
   FILTER_METHOD,
-  FRAMESDB_PATH,
   MENU_FOOTER_HEIGHT,
   MENU_HEADER_HEIGHT,
   ROTATION_OPTIONS,
@@ -324,32 +323,21 @@ const calculateNativeSceneThreshold = differenceValues => {
 };
 
 
-const electronRuntime = platformRuntime.kind === 'electron' && typeof window.require === 'function'
-  ? window.require('electron')
-  : undefined;
-const ipcRenderer = electronRuntime
-  ? electronRuntime.ipcRenderer
-  : {
-      on: (channel, listener) =>
-        subscribeNativeIPCEvent(platformRuntime, channel, listener),
-      send: (channel, ...args) => {
-        platformRuntime.sendIPC(channel, ...args).catch(error => {
-          log.error('The native host has not migrated this IPC channel yet:', channel, error);
-        });
-      },
-    };
-const dialog = electronRuntime && electronRuntime.remote ? electronRuntime.remote.dialog : undefined;
-const fs = platformRuntime.kind === 'electron' ? window.require('fs') : undefined;
-const opencv = platformRuntime.kind === 'electron' ? window.require('opencv4nodejs') : undefined;
+const runtimeEvents = {
+  on: (channel, listener) =>
+    subscribeNativeIPCEvent(platformRuntime, channel, listener),
+  send: (channel, ...args) => {
+    platformRuntime.sendIPC(channel, ...args).catch(error => {
+      log.error('Unsupported legacy event channel in the native host:', channel, error);
+    });
+  },
+};
 
-const moviePrintDB = platformRuntime.kind === 'native'
-  ? undefined
-  : (() => {
-      const Database = window.require('better-sqlite3');
-      const database = new Database(FRAMESDB_PATH, { verbose: console.log });
-      database.pragma('journal_mode = WAL');
-      return database;
-    })();
+// The Swift host owns dialogs, file access, media decoding and persistent storage.
+const dialog = undefined;
+const fs = undefined;
+const opencv = undefined;
+const moviePrintDB = undefined;
 
 // const DEV_OPENCV_SCENE_DETECTION = process.env.DEV_OPENCV_SCENE_DETECTION === 'true';
 
@@ -565,7 +553,7 @@ class App extends Component {
 
     this.pullScenesFromOpencvWorker = this.pullScenesFromOpencvWorker.bind(this);
 
-    // moving ipcRenderer into constructor so it gets executed even when
+    // moving runtimeEvents into constructor so it gets executed even when
     // the component can not mount and the ErrorBoundary kicks in
     platformRuntime.subscribe('delete-all-tables', () => {
       log.debug('delete-all-tables');
@@ -610,7 +598,7 @@ class App extends Component {
         const { columnCountTemp, thumbCountTemp, containerHeight, currentSecondsPerRow } = state;
 
         let opencvVideo;
-        if (getObjectProperty(() => file.path) && platformRuntime.kind === 'electron') {
+        if (getObjectProperty(() => file.path) && false) {
           try {
             opencvVideo = new opencv.VideoCapture(file.path);
           } catch (e) {
@@ -684,7 +672,7 @@ class App extends Component {
     const { columnCountTemp, thumbCountTemp, containerWidth, containerHeight } = this.state;
     const { defaultZoomLevel = ZOOM_SCALE, visibilityFilter } = visibilitySettings;
 
-    ipcRenderer.on('progress', (event, fileId, progressBarPercentage) => {
+    runtimeEvents.on('progress', (event, fileId, progressBarPercentage) => {
       this.setState({
         progressBarPercentage: Math.ceil(progressBarPercentage),
       });
@@ -705,7 +693,7 @@ class App extends Component {
       }
     });
 
-    ipcRenderer.on(
+    runtimeEvents.on(
       'progressMessage',
       (
         event,
@@ -723,15 +711,15 @@ class App extends Component {
       },
     );
 
-    ipcRenderer.on('error-savingMoviePrint', () => {
-      if (platformRuntime.kind !== 'electron') return;
+    runtimeEvents.on('error-savingMoviePrint', () => {
+      return;
       if (this.state.savingMoviePrint) {
         setTimeout(this.setState({ savingMoviePrint: false }), 1000); // adding timeout to prevent clicking multiple times
       }
-      ipcRenderer.send('reload-workerWindow');
+      runtimeEvents.send('reload-workerWindow');
     });
 
-    ipcRenderer.on(
+    runtimeEvents.on(
       'receive-get-file-details',
       (
         event,
@@ -747,7 +735,7 @@ class App extends Component {
         onlyImport = false,
       ) => {
         dispatch(updateFileDetails(fileId, frameCount, width, height, fps, fourCC));
-        ipcRenderer.send(
+        runtimeEvents.send(
           'message-from-mainWindow-to-opencvWorkerWindow',
           'send-get-poster-frame',
           fileId,
@@ -760,14 +748,14 @@ class App extends Component {
     );
 
     // poster frames don't have thumbId
-    ipcRenderer.on(
+    runtimeEvents.on(
       'receive-get-poster-frame',
       (event, fileId, filePath, posterFrameId, frameNumber, useRatio, onlyReplace = false, onlyImport = false) => {
         dispatch(updateFileDetailUseRatio(fileId, useRatio));
 
         // get all posterframes
         if (!onlyReplace || !onlyImport) {
-          ipcRenderer.send(
+          runtimeEvents.send(
             'message-from-mainWindow-to-opencvWorkerWindow',
             'send-get-in-and-outpoint',
             fileId,
@@ -779,7 +767,7 @@ class App extends Component {
       },
     );
 
-    ipcRenderer.on('receive-get-in-and-outpoint', (event, fileId, fadeInPoint, fadeOutPoint) => {
+    runtimeEvents.on('receive-get-in-and-outpoint', (event, fileId, fadeInPoint, fadeOutPoint) => {
       const { filesToLoad } = this.state;
 
       dispatch(updateInOutPoint(fileId, fadeInPoint, fadeOutPoint));
@@ -803,7 +791,7 @@ class App extends Component {
       }
     });
 
-    ipcRenderer.on('failed-to-open-file', (event, fileId) => {
+    runtimeEvents.on('failed-to-open-file', (event, fileId) => {
       if (this.state.filesToLoad.length > 0) {
         // state should be immutable, therefor
         // make a copy with slice, then remove the first item with shift, then set new state
@@ -816,7 +804,7 @@ class App extends Component {
       }
     });
 
-    ipcRenderer.on('update-objectUrl', (event, frameId, objectUrl) => {
+    runtimeEvents.on('update-objectUrl', (event, frameId, objectUrl) => {
       const { objectUrlObjects } = this.state;
 
       // create copy so the state does not get mutated
@@ -830,7 +818,7 @@ class App extends Component {
       });
     });
 
-    ipcRenderer.on('send-arrayOfObjectUrls', (event, arrayOfObjectUrls) => {
+    runtimeEvents.on('send-arrayOfObjectUrls', (event, arrayOfObjectUrls) => {
       const { objectUrlObjects, requestIdleCallbackForObjectUrlHandle } = this.state;
 
       // if arrayOfObjectUrls not empty setState and renew
@@ -858,7 +846,7 @@ class App extends Component {
       }
     });
 
-    ipcRenderer.on('start-requestIdleCallback-for-objectUrlQueue', event => {
+    runtimeEvents.on('start-requestIdleCallback-for-objectUrlQueue', event => {
       const { requestIdleCallbackForObjectUrlHandle } = this.state;
 
       // start requestIdleCallback until it is cancelled
@@ -875,22 +863,22 @@ class App extends Component {
       }
     });
 
-    ipcRenderer.on('update-frameNumber-and-colorArray', (event, frameNumberAndColorArray) => {
+    runtimeEvents.on('update-frameNumber-and-colorArray', (event, frameNumberAndColorArray) => {
       dispatch(updateFrameNumberAndColorArray(frameNumberAndColorArray));
     });
 
-    ipcRenderer.on('update-sort-order', (event, detectionArray) => {
+    runtimeEvents.on('update-sort-order', (event, detectionArray) => {
       // dispatch(updateFrameNumberAndColorArray(detectionArray));
     });
 
-    ipcRenderer.on(
+    runtimeEvents.on(
       'finished-getting-faces',
       (event, fileId, sheetId, detectionArray, faceSortMethod, updateSheet = false) => {
         this.onFinishedGettingFaces(fileId, sheetId, detectionArray, faceSortMethod, updateSheet);
       },
     );
 
-    ipcRenderer.on('finished-getting-thumbs', (event, fileId, sheetId) => {
+    runtimeEvents.on('finished-getting-thumbs', (event, fileId, sheetId) => {
       const { settings, sheetsByFileId } = this.props;
 
       // check if this is savingAllMoviePrints
@@ -926,11 +914,11 @@ class App extends Component {
       }
     });
 
-    ipcRenderer.on('clearScenes', (event, fileId, sheetId) => {
+    runtimeEvents.on('clearScenes', (event, fileId, sheetId) => {
       dispatch(clearScenes(fileId, sheetId));
     });
 
-    ipcRenderer.on('received-get-file-scan', (event, fileId, filePath, useRatio, sheetId) => {
+    runtimeEvents.on('received-get-file-scan', (event, fileId, filePath, useRatio, sheetId) => {
       const { files } = this.props;
       const { requestIdleCallbackForScenesHandle } = this.state;
       const file = getFile(files, fileId);
@@ -949,7 +937,7 @@ class App extends Component {
       this.runSceneDetection(fileId, filePath, useRatio, undefined, sheetId, file.transformObject);
     });
 
-    ipcRenderer.on('receive-some-scenes-from-sceneQueue', (event, someScenes) => {
+    runtimeEvents.on('receive-some-scenes-from-sceneQueue', (event, someScenes) => {
       const { requestIdleCallbackForScenesHandle } = this.state;
 
       // log.debug(someScenes);
@@ -970,7 +958,7 @@ class App extends Component {
       }
     });
 
-    ipcRenderer.on(
+    runtimeEvents.on(
       'receive-find-face',
       (event, fileId, sheetId, parentSheetId, frameNumber, faceIdOfOrigin, foundFrames) => {
         const { files, sheetsByFileId } = this.props;
@@ -1025,7 +1013,7 @@ class App extends Component {
       },
     );
 
-    ipcRenderer.on('start-requestIdleCallback-for-sceneQueue', event => {
+    runtimeEvents.on('start-requestIdleCallback-for-sceneQueue', event => {
       const { requestIdleCallbackForScenesHandle } = this.state;
 
       // start requestIdleCallback until it is cancelled
@@ -1040,7 +1028,7 @@ class App extends Component {
       }
     });
 
-    ipcRenderer.on('received-saved-file', (event, id, path, isSingleThumb = false) => {
+    runtimeEvents.on('received-saved-file', (event, id, path, isSingleThumb = false) => {
       const { settings } = this.props;
       const { defaultOpenFileExplorerAfterSaving } = settings;
 
@@ -1090,7 +1078,7 @@ class App extends Component {
       log.debug(`Saved file: ${path}`);
     });
 
-    ipcRenderer.on('received-saved-file-error', (event, message) => {
+    runtimeEvents.on('received-saved-file-error', (event, message) => {
       this.showMessage(message, 5000, 'error');
       this.setState({
         savingMoviePrint: false,
@@ -1100,7 +1088,7 @@ class App extends Component {
       log.error(`Saved file error: ${message}`);
     });
 
-    ipcRenderer.on('send-zoom-level', (event, value) => {
+    runtimeEvents.on('send-zoom-level', (event, value) => {
       this.onChangeDefaultZoomLevel(value);
     });
 
@@ -1121,7 +1109,7 @@ class App extends Component {
       })
       .catch(error => log.error(error));
 
-    // Check stored movie paths without blocking WKWebView. The Electron path
+    // Check stored movie paths without blocking WKWebView. The legacy path
     // keeps its original synchronous check; the native host queries FileManager.
     if (files.length > 0) {
       if (platformRuntime.kind === 'native') {
@@ -1158,7 +1146,7 @@ class App extends Component {
     if (getObjectProperty(() => file.path)) {
       try {
         this.setState({
-          opencvVideo: platformRuntime.kind === 'electron' ? new opencv.VideoCapture(file.path) : undefined,
+          opencvVideo: false ? new opencv.VideoCapture(file.path) : undefined,
         });
       } catch (e) {
         log.error(e);
@@ -1166,7 +1154,7 @@ class App extends Component {
     }
 
     if (platformRuntime.kind === 'native') {
-      // Restore IndexedDB rows before opening the current movie. Electron's
+      // Restore IndexedDB rows before opening the current movie. native host's
       // Chromium cache is separate from the WKWebView cache used by this app.
       this.nativeRestoringThumbnailCache = true;
       this.loadNativeCachedObjectUrls()
@@ -1189,7 +1177,7 @@ class App extends Component {
         });
     } else {
       // get objecturls from all frames in imagedb
-      ipcRenderer.send('message-from-mainWindow-to-databaseWorkerWindow', 'get-arrayOfObjectUrls');
+      runtimeEvents.send('message-from-mainWindow-to-databaseWorkerWindow', 'get-arrayOfObjectUrls');
     }
   }
 
@@ -1211,7 +1199,7 @@ class App extends Component {
         const firstFile = filesToLoad[0];
         this.loadNativeMovie(firstFile.id, firstFile.path, firstFile.posterFrameId);
       } else {
-        ipcRenderer.send(
+        runtimeEvents.send(
           'message-from-mainWindow-to-opencvWorkerWindow',
           'send-get-file-details',
           filesToLoad[0].id,
@@ -1367,7 +1355,7 @@ class App extends Component {
             // save-all branch and marks this sheet as done.
             this.setState({ nativeExportData: dataToSend });
           } else {
-            ipcRenderer.send('message-from-mainWindow-to-workerWindow', 'action-save-MoviePrint', dataToSend);
+            runtimeEvents.send('message-from-mainWindow-to-workerWindow', 'action-save-MoviePrint', dataToSend);
           }
         }
 
@@ -1460,7 +1448,7 @@ class App extends Component {
       if (platformRuntime.kind === 'native') {
         this.recaptureNativeFileCache(fileId);
       } else {
-        ipcRenderer.send(
+        runtimeEvents.send(
           'message-from-mainWindow-to-opencvWorkerWindow',
           'recapture-frames',
           files,
@@ -1478,7 +1466,7 @@ class App extends Component {
       if (platformRuntime.kind === 'native') {
         this.recaptureNativeFileCache(fileId);
       } else {
-        ipcRenderer.send(
+        runtimeEvents.send(
           'message-from-mainWindow-to-opencvWorkerWindow',
           'recapture-frames',
           files,
@@ -1832,9 +1820,9 @@ class App extends Component {
       return;
     }
 
-    // Keep the original Electron worker behaviour unchanged.
+    // Keep the original legacy worker behaviour unchanged.
     this.setState({ objectUrlObjects: {} });
-    ipcRenderer.send(
+    runtimeEvents.send(
       'message-from-mainWindow-to-opencvWorkerWindow',
       'recapture-frames',
       files,
@@ -2570,10 +2558,10 @@ class App extends Component {
   }
 
   pullObjectUrlFromdatabaseWorkerWindow(deadline) {
-    if (platformRuntime.kind !== 'electron') return;
+    return;
     // it pulls objectUrls from worker_database objectUrlQueue during idle time
     log.debug('now I am not busy - requestIdleCallbackForObjectUrl');
-    ipcRenderer.send(
+    runtimeEvents.send(
       'message-from-mainWindow-to-databaseWorkerWindow',
       'get-some-objectUrls-from-objectUrlQueue',
       100, // amount
@@ -2663,7 +2651,7 @@ class App extends Component {
               this.showMessage(error.message || 'Shot detection failed.', 5000, 'error');
             });
         } else {
-          ipcRenderer.send(
+          runtimeEvents.send(
             'message-from-mainWindow-to-opencvWorkerWindow',
             'send-get-file-scan',
             fileId,
@@ -2701,7 +2689,7 @@ class App extends Component {
     // this is used to show a scene detection preview
     // it pulls scenes from worker_opencv sceneQueue during idle time
     log.debug('now I am not busy - requestIdleCallbackForScenes');
-    ipcRenderer.send(
+    runtimeEvents.send(
       'message-from-mainWindow-to-opencvWorkerWindow',
       'get-some-scenes-from-sceneQueue',
       10, // amount
@@ -2869,7 +2857,7 @@ class App extends Component {
         log.error('Could not cancel native shot detection:', error);
       });
     } else {
-      ipcRenderer.send('message-from-mainWindow-to-opencvWorkerWindow', 'cancelFileScan', fileId);
+      runtimeEvents.send('message-from-mainWindow-to-opencvWorkerWindow', 'cancelFileScan', fileId);
     }
 
     this.setState({
@@ -3038,7 +3026,7 @@ class App extends Component {
             this.showMessage(error.message || 'Could not find this face in the movie.', 5000, 'error');
           }
         } else {
-          ipcRenderer.send(
+          runtimeEvents.send(
             'message-from-mainWindow-to-databaseWorkerWindow',
             'send-find-face',
             fileId,
@@ -3325,7 +3313,7 @@ class App extends Component {
       } else {
         this.setState(
           { savingMoviePrint: true },
-          () => ipcRenderer.send(
+          () => runtimeEvents.send(
             'message-from-mainWindow-to-workerWindow',
             'action-save-MoviePrint',
             dataToSend,
@@ -3587,7 +3575,7 @@ class App extends Component {
           }
         });
       } else {
-        ipcRenderer.send(
+        runtimeEvents.send(
           'message-from-mainWindow-to-opencvWorkerWindow',
           'send-get-faces',
           currentFileId,
@@ -4170,7 +4158,7 @@ class App extends Component {
       // change video for videoPlayer to the new one
       try {
         this.setState({
-          opencvVideo: platformRuntime.kind === 'electron' ? new opencv.VideoCapture(newFilePath) : undefined,
+          opencvVideo: false ? new opencv.VideoCapture(newFilePath) : undefined,
         });
       } catch (e) {
         log.error(e);
@@ -4191,7 +4179,7 @@ class App extends Component {
         onlyReplace = false;
       }
 
-      ipcRenderer.send(
+      runtimeEvents.send(
         'message-from-mainWindow-to-opencvWorkerWindow',
         'send-get-file-details',
         fileId,
@@ -4308,7 +4296,7 @@ ${exportObject}`;
 
     let newPath = filePath;
 
-    // Keep the original Electron dialog and file-reading path unchanged.
+    // Keep the original legacy dialog and file-reading path unchanged.
     if (filePath === undefined) {
       const newPathArray = dialog.showOpenDialogSync({
         filters: [{ name: 'PNG or JSON', extensions: ['png', 'json'] }],
@@ -4461,7 +4449,7 @@ ${exportObject}`;
       if (platformRuntime.kind === 'native') {
         this.loadNativeMovie(fileId, newFilePath, posterFrameId, false, true);
       } else {
-        ipcRenderer.send(
+        runtimeEvents.send(
           'message-from-mainWindow-to-opencvWorkerWindow',
           'send-get-file-details',
           fileId,
