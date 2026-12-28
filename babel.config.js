@@ -17,13 +17,17 @@ module.exports = api => {
   // see docs about api at https://babeljs.io/docs/en/config-files#apicache
 
   const development = api.env(developmentEnvironments);
+  const nativeBuild = process.env.MOVIEPRINT_NATIVE_BUILD === '1';
+  const targets = nativeBuild
+    ? { safari: '17' }
+    : { electron: require('electron/package.json').version };
 
   return {
     presets: [
       [
         require('@babel/preset-env'),
         {
-          targets: { electron: require('electron/package.json').version }
+          targets
         }
       ],
       require('@babel/preset-flow'),
