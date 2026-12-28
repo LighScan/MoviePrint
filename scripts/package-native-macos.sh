@@ -6,9 +6,15 @@ APP_DIR="$ROOT_DIR/release/MoviePrint.app"
 NATIVE_PACKAGE="$ROOT_DIR/native/MoviePrintNativeHost"
 NATIVE_RESOURCES="$NATIVE_PACKAGE/Resources/MoviePrintUI"
 
-if [[ "$(uname -m)" != "arm64" ]]; then
-  echo "MoviePrint native builds must run on an Apple Silicon Mac (arm64)." >&2
-  echo "Current host architecture: $(uname -m)" >&2
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "MoviePrint native application packaging must run on macOS." >&2
+  echo "Current host OS: $(uname -s)" >&2
+  exit 1
+fi
+
+HOST_ARCH="$(uname -m)"
+if [[ "$HOST_ARCH" != "arm64" && "$HOST_ARCH" != "x86_64" ]]; then
+  echo "Unsupported macOS build host architecture: $HOST_ARCH" >&2
   exit 1
 fi
 
@@ -50,9 +56,9 @@ node "$ROOT_DIR/scripts/verify-native-renderer-assets.mjs" "$ROOT_DIR/app/dist"
 
 if [[ "$SKIP_SWIFT_BUILD" != "1" ]]; then
   echo "Building the native Swift host..."
-  swift build --package-path "$NATIVE_PACKAGE" --configuration release
+  swift build --package-path "$NATIVE_PACKAGE" --configuration release --arch arm64
 fi
-BUILD_DIR="$(swift build --package-path "$NATIVE_PACKAGE" --configuration release --show-bin-path)"
+BUILD_DIR="$(swift build --package-path "$NATIVE_PACKAGE" --configuration release --arch arm64 --show-bin-path)"
 if [[ ! -x "$BUILD_DIR/MoviePrintNativeHost" ]]; then
   echo "The native Swift executable is missing: $BUILD_DIR/MoviePrintNativeHost" >&2
   exit 1

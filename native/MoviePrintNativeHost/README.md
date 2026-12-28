@@ -31,7 +31,7 @@ Do not remove the Electron workers, OpenCV or legacy persistence code until the 
 
 ## Build requirements
 
-Use an Apple Silicon Mac with Xcode Command Line Tools and Yarn 1. The native renderer build is browser-targeted and does not need the legacy Electron native bindings to be rebuilt.
+Use an Apple Silicon Mac with Xcode Command Line Tools and Yarn 1. The native renderer build is browser-targeted and does not need the legacy Electron native bindings to be rebuilt. The native Swift host is compiled explicitly for `arm64`; this can run on an Apple Silicon Mac directly or cross-compile from an Intel macOS runner with the Xcode SDK.
 
 Install the existing JavaScript dependencies without executing the old Electron/OpenCV postinstall rebuild:
 
@@ -40,14 +40,14 @@ yarn install --ignore-scripts --frozen-lockfile
 yarn --cwd app install --ignore-scripts --no-lockfile
 ```
 
-Run the renderer and Swift tests/build:
+Run the renderer and Swift tests/build. On an Intel Mac, the Swift build commands still target Apple Silicon via `--arch arm64`:
 
 ```bash
 yarn includeInDist
 yarn build-renderer-native
 node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs
 swift test --package-path native/MoviePrintNativeHost
-swift build --package-path native/MoviePrintNativeHost --configuration release
+swift build --package-path native/MoviePrintNativeHost --configuration release --arch arm64
 ```
 
 Build the local app bundle:

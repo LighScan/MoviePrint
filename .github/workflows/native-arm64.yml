@@ -10,7 +10,7 @@ on:
       - master
 
 concurrency:
-  group: native-arm64-${{ github.ref }}
+  group: native-arm64-crosscompile-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -124,8 +124,8 @@ jobs:
   swift-host:
     name: Build and package native macOS app (arm64)
     needs: [renderer-browser, renderer-tests]
-    runs-on: xcode-27
-    timeout-minutes: 45
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -141,20 +141,23 @@ jobs:
         with:
           node-version: 22
 
-      - name: Verify the runner is Apple Silicon
+      - name: Verify the macOS cross-compilation toolchain
         run: |
           echo "Runner architecture: $(uname -m)"
-          test "$(uname -m)" = "arm64"
+          test "$(uname -s)" = "Darwin"
+          test "$(uname -m)" = "x86_64"
+          swift --version
+          xcode-select -p
 
       - name: Test native core
         run: swift test --package-path native/MoviePrintNativeHost
 
-      - name: Build native host
-        run: swift build --package-path native/MoviePrintNativeHost --configuration release
+      - name: Cross-compile native host for Apple Silicon
+        run: swift build --package-path native/MoviePrintNativeHost --configuration release --arch arm64
 
       - name: Enforce arm64-only host executable
         run: |
-          BIN_PATH="$(swift build --package-path native/MoviePrintNativeHost --configuration release --show-bin-path)"
+          BIN_PATH="$(swift build --package-path native/MoviePrintNativeHost --configuration release --arch arm64 --show-bin-path)"
           ARCHS="$(lipo -archs "$BIN_PATH/MoviePrintNativeHost")"
           echo "Built executable architectures: $ARCHS"
           test "$ARCHS" = "arm64"
