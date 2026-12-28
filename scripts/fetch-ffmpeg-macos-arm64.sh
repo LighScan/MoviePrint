@@ -22,7 +22,7 @@ test -d "$TEMP_DIR/unpacked/licenses"
 ARCHS="$(lipo -archs "$TEMP_DIR/unpacked/ffmpeg")"
 test "$ARCHS" = "arm64"
 
-BUILD_CONFIG="$("$TEMP_DIR/unpacked/ffmpeg" -buildconf)"
+BUILD_CONFIG="$("$TEMP_DIR/unpacked/ffmpeg" -buildconf 2>&1)"
 if grep -qi -- '--enable-gpl' <<<"$BUILD_CONFIG"; then
   echo "Refusing an FFmpeg build with GPL components." >&2
   exit 1
