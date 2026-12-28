@@ -123,3 +123,15 @@ test('native bridge adapter methods all have matching Swift handlers', () => {
     'JavaScript adapter and Swift host must expose exactly the same request methods',
   );
 });
+
+
+test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
+  const babel = read('babel.config.js');
+  const workflow = read('.github/workflows/native-arm64.yml');
+  const packageScript = read('scripts/package-native-macos.sh');
+  assert.ok(babel.includes("process.env.MOVIEPRINT_NATIVE_BUILD === '1'"));
+  assert.ok(babel.includes("{ safari: '17' }"));
+  assert.ok(babel.includes(": { electron: require('electron/package.json').version }"));
+  assert.ok(workflow.includes("MOVIEPRINT_NATIVE_BUILD: '1'"));
+  assert.ok(packageScript.includes('MOVIEPRINT_NATIVE_BUILD=1 yarn build-renderer-native'));
+});
