@@ -45,7 +45,7 @@ class ErrorBoundary extends Component {
   handleUnhandledRejection(event) {
     this.diagnosticLogPromise = log.error(
       'Unhandled JavaScript promise rejection:',
-      event.reason || 'Unknown rejection',
+      typeof event.reason === 'undefined' ? 'Unknown rejection' : event.reason,
     );
   }
 
