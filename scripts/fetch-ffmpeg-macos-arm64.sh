@@ -69,5 +69,6 @@ cp "$TEMP_DIR/unpacked/ffmpeg" "$DESTINATION/ffmpeg"
 cp "$TEMP_DIR/unpacked/BUILDINFO.txt" "$DESTINATION/BUILDINFO.txt"
 cp -R "$TEMP_DIR/unpacked/licenses" "$DESTINATION/licenses"
 chmod 755 "$DESTINATION/ffmpeg"
-"$DESTINATION/ffmpeg" -version | head -n 2
+VERSION_OUTPUT="$("$DESTINATION/ffmpeg" -version 2>&1)"
+printf '%s\n' "$VERSION_OUTPUT" | sed -n '1,2p'
 echo "Verified static LGPL-only FFmpeg $VERSION ($TAG, arm64)."
