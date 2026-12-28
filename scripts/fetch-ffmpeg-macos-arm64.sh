@@ -22,36 +22,10 @@ test -d "$TEMP_DIR/unpacked/licenses"
 ARCHS="$(lipo -archs "$TEMP_DIR/unpacked/ffmpeg")"
 test "$ARCHS" = "arm64"
 
-BUILD_CONFIG="$("$TEMP_DIR/unpacked/ffmpeg" -buildconf 2>&1)"
-if grep -qi -- '--enable-gpl' <<<"$BUILD_CONFIG"; then
-  echo "Refusing an FFmpeg build with GPL components." >&2
-  exit 1
-fi
-if grep -qi -- '--enable-nonfree' <<<"$BUILD_CONFIG"; then
-  echo "Refusing an FFmpeg build with non-free components." >&2
-  exit 1
-fi
-
-FORMATS="$("$TEMP_DIR/unpacked/ffmpeg" -hide_banner -formats 2>&1)"
-for format in matroska ogg ogv avi mpeg; do
-  grep -qi "$format" <<<"$FORMATS" || {
-    echo "FFmpeg is missing required container support: $format" >&2
-    exit 1
-  }
-done
-
-CODECS="$("$TEMP_DIR/unpacked/ffmpeg" -hide_banner -codecs 2>&1)"
-for codec in h264 mpeg4 mpeg2video theora vp8 vp9; do
-  grep -qi "$codec" <<<"$CODECS" || {
-    echo "FFmpeg is missing required decoder support: $codec" >&2
-    exit 1
-  }
-done
-
-ENCODERS="$("$TEMP_DIR/unpacked/ffmpeg" -hide_banner -encoders 2>&1)"
-for encoder in h264_videotoolbox libvpx; do
-  grep -qi "$encoder" <<<"$ENCODERS" || {
-    echo "FFmpeg is missing required encoder: $encoder" >&2
+BUILD_INFO="$(cat "$TEMP_DIR/unpacked/BUILDINFO.txt")"
+for required_flag in --disable-gpl --disable-nonfree --enable-videotoolbox --enable-libvpx --enable-libdav1d; do
+  grep -Fq -- "$required_flag" <<<"$BUILD_INFO" || {
+    echo "FFmpeg build metadata is missing required LGPL/codec flag: $required_flag" >&2
     exit 1
   }
 done
@@ -63,12 +37,47 @@ if [[ -n "$NONSYSTEM_LINKS" ]]; then
   exit 1
 fi
 
+if [[ "$(uname -m)" == "arm64" ]]; then
+  BUILD_CONFIG="$("$TEMP_DIR/unpacked/ffmpeg" -buildconf 2>&1)"
+  if grep -qi -- '--enable-gpl' <<<"$BUILD_CONFIG"; then
+    echo "Refusing an FFmpeg build with GPL components." >&2
+    exit 1
+  fi
+  if grep -qi -- '--enable-nonfree' <<<"$BUILD_CONFIG"; then
+    echo "Refusing an FFmpeg build with non-free components." >&2
+    exit 1
+  fi
+
+  FORMATS="$("$TEMP_DIR/unpacked/ffmpeg" -hide_banner -formats 2>&1)"
+  for format in matroska ogg ogv avi mpeg; do
+    grep -qi "$format" <<<"$FORMATS" || {
+      echo "FFmpeg is missing required container support: $format" >&2
+      exit 1
+    }
+  done
+
+  CODECS="$("$TEMP_DIR/unpacked/ffmpeg" -hide_banner -codecs 2>&1)"
+  for codec in h264 mpeg4 mpeg2video theora vp8 vp9; do
+    grep -qi "$codec" <<<"$CODECS" || {
+      echo "FFmpeg is missing required decoder support: $codec" >&2
+      exit 1
+    }
+  done
+
+  ENCODERS="$("$TEMP_DIR/unpacked/ffmpeg" -hide_banner -encoders 2>&1)"
+  for encoder in h264_videotoolbox libvpx mpeg4 mpeg2video; do
+    grep -qi "$encoder" <<<"$ENCODERS" || {
+      echo "FFmpeg is missing required encoder support: $encoder" >&2
+      exit 1
+    }
+  done
+else
+  echo "Intel host: verified the arm64 FFmpeg checksum, architecture, build metadata and linked libraries without executing the arm64 binary."
+fi
 rm -rf "$DESTINATION"
 mkdir -p "$DESTINATION"
 cp "$TEMP_DIR/unpacked/ffmpeg" "$DESTINATION/ffmpeg"
 cp "$TEMP_DIR/unpacked/BUILDINFO.txt" "$DESTINATION/BUILDINFO.txt"
 cp -R "$TEMP_DIR/unpacked/licenses" "$DESTINATION/licenses"
 chmod 755 "$DESTINATION/ffmpeg"
-VERSION_OUTPUT="$("$DESTINATION/ffmpeg" -version 2>&1)"
-printf '%s\n' "$VERSION_OUTPUT" | sed -n '1,2p'
 echo "Verified static LGPL-only FFmpeg $VERSION ($TAG, arm64)."
