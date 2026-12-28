@@ -18,20 +18,24 @@ test('runtime selection prefers the Swift bridge when both environments are pres
   assert.equal(runtime.capabilities.legacyIPC, false);
 });
 
-test('native event relay preserves legacy event names and positional arguments', async () => {
-  const calls = [];
+test('renderer-originated native events are dispatched locally without a Swift round-trip', async () => {
+  const requests = [];
+  const received = [];
   const runtime = createNativeRuntimeAdapter({
     request: async (method, parameters = {}) => {
-      calls.push({ method, parameters });
-      return { emitted: true };
+      requests.push({ method, parameters });
+      return {};
     },
     subscribe: () => () => {},
   });
+  runtime.subscribe('update-objectUrl', (event, ...args) => received.push([event, ...args]));
   await runtime.sendEvent('update-objectUrl', 'frame-1', 'blob:frame');
-  assert.deepEqual(calls, [{
-    method: 'app.emitEvent',
-    parameters: { event: 'update-objectUrl', arguments: ['frame-1', 'blob:frame'] },
-  }]);
+  assert.deepEqual(requests, []);
+  assert.deepEqual(received, [[
+    { type: 'movieprint-native-event', name: 'update-objectUrl' },
+    'frame-1',
+    'blob:frame',
+  ]]);
 });
 
 test('native IPC compatibility drops the bridge event envelope and preserves every payload argument', () => {
