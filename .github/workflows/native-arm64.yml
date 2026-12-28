@@ -31,6 +31,9 @@ jobs:
           node-version: 22
           cache: yarn
 
+      - name: Reconcile root dependency resolutions with the Yarn lockfile
+        run: yarn install --ignore-scripts --non-interactive --network-timeout 600000
+
       - name: Refresh all root dependencies within their supported version ranges
         run: yarn upgrade --ignore-scripts --non-interactive --network-timeout 600000
 
