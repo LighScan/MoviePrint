@@ -205,7 +205,7 @@ test('unsupported video containers use a bundled LGPL FFmpeg fallback', () => {
   assert.ok(ffmpegBuild.includes('EXPECTED_SHA256='));
   assert.ok(ffmpegBuild.includes('--enable-gpl'));
   assert.ok(ffmpegBuild.includes('--enable-nonfree'));
-  assert.ok(workflow.includes('ffmpeg-binaries:'));
+  assert.ok(workflow.includes('Test native core and FFmpeg fallback on Apple Silicon'));
   assert.ok(workflow.includes('swift-tests:'));
   assert.ok(workflow.includes('MOVIEPRINT_FFMPEG_PATH:'));
   assert.ok(packageScript.includes('Contents/Resources/ffmpeg/ffmpeg'));
