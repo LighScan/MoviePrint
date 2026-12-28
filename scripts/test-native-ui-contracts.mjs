@@ -335,7 +335,7 @@ test('native-only source tree excludes retired Electron worker entry points', ()
 
 test('the repository test command runs the native regression suites without Electron or Jest', () => {
   const manifest = JSON.parse(read('package.json'));
-  assert.ok(manifest.scripts.test.includes('node --test'));
+  assert.ok(manifest.scripts.test.startsWith('node --experimental-default-type=module --test'));
   for (const suite of [
     'scripts/test-runtime-paths.mjs',
     'scripts/test-native-runtime.mjs',
