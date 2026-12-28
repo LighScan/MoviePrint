@@ -216,7 +216,7 @@ jobs:
 
   commit-compatible-dependencies:
     name: Commit refreshed compatible dependency versions
-    needs: [renderer-browser, renderer-tests, swift-tests]
+    needs: [renderer-browser, renderer-tests, swift-tests, swift-host]
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -256,7 +256,7 @@ jobs:
 
   swift-host:
     name: Build and package native macOS app (arm64)
-    needs: [renderer-browser, renderer-tests, swift-tests, commit-compatible-dependencies]
+    needs: [renderer-browser, renderer-tests, swift-tests]
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
