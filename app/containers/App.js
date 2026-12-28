@@ -5439,6 +5439,7 @@ ${exportObject}`;
 
               {platformRuntime.kind === 'native' && this.state.nativeExportData && (
                 <div
+                  id="nativeMoviePrintExportStage"
                   aria-hidden="true"
                   style={{
                     position: 'fixed',
