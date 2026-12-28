@@ -354,3 +354,22 @@ test('the repository test command runs the native regression suites without Elec
   assert.equal(existsSync(new URL('../test/e2e/e2e.spec.js', import.meta.url)), false);
   assert.equal(existsSync(new URL('../internals/scripts/CheckBuildsExist.js', import.meta.url)), false);
 });
+
+test('native project manifests use current MoviePrint identity and supported tooling', () => {
+  const root = JSON.parse(read('package.json'));
+  const renderer = JSON.parse(read('app/package.json'));
+  for (const [manifest, expectedName] of [[root, 'movieprint-native'], [renderer, 'movieprint-renderer']]) {
+    assert.equal(manifest.name, expectedName);
+    assert.equal(manifest.version, '5.0.0');
+    assert.equal(manifest.productName, undefined);
+    assert.equal(manifest.homepage, 'https://github.com/LighScan/MoviePrint');
+    assert.equal(manifest.repository.url, 'git+https://github.com/LighScan/MoviePrint.git');
+    assert.equal(manifest.bugs.url, 'https://github.com/LighScan/MoviePrint/issues');
+  }
+  assert.equal(root.engines.node, '>=20.0.0');
+  assert.equal(root.packageManager, 'yarn@1.22.22');
+  assert.equal(root.devEngines, undefined);
+  assert.equal(root.dependencies['redux-thunk'], '^2.3.0');
+  assert.equal(root.optionalDependencies?.['redux-thunk'], undefined);
+  assert.equal(root.optionalDependencies?.['source-map-support'], undefined);
+});

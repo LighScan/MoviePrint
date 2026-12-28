@@ -1,8 +1,7 @@
 {
-  "name": "MoviePrint_v004",
-  "productName": "MoviePrint_v004",
-  "version": "0.2.23",
-  "description": "A tool which lets you create screenshots of entire movies in an instant.",
+  "name": "movieprint-renderer",
+  "version": "5.0.0",
+  "description": "MoviePrint WebKit renderer and face-analysis assets.",
   "author": {
     "name": "Jakob Schindegger",
     "email": "jakob@movieprint.org",
@@ -10,18 +9,24 @@
   },
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/fakob/MoviePrint_v004/issues"
+    "url": "https://github.com/LighScan/MoviePrint/issues"
   },
   "keywords": [
-    "opencv",
-    "screenshot",
-    "movie"
+    "movie",
+    "video",
+    "contact-sheet",
+    "scene-browser",
+    "macos"
   ],
-  "homepage": "https://github.com/fakob/MoviePrint_v004#readme",
+  "homepage": "https://github.com/LighScan/MoviePrint",
   "dependencies": {
     "face-api.js": "^0.22.1",
     "typeface-open-sans": "^0.0.54",
     "typeface-roboto-condensed": "^0.0.54",
     "typeface-ubuntu": "^0.0.65"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LighScan/MoviePrint.git"
   }
 }
