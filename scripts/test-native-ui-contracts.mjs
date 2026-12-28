@@ -187,3 +187,30 @@ test('native Finder drag-and-drop preserves the original MoviePrint dropzone flo
   assert.ok(app.includes("platformRuntime.subscribe('native-files-drag-entered'"));
   assert.ok(app.includes("platformRuntime.subscribe('native-files-drag-exited'"));
 });
+
+
+test('unsupported video containers use a bundled LGPL FFmpeg fallback', () => {
+  const mediaEngine = read('native/MoviePrintNativeHost/Sources/MoviePrintCore/MoviePrintMediaEngine.swift');
+  const ffmpegProxy = read('native/MoviePrintNativeHost/Sources/MoviePrintCore/MoviePrintFFmpegProxy.swift');
+  const ffmpegBuild = read('scripts/fetch-ffmpeg-macos-arm64.sh');
+  const workflow = read('.github/workflows/native-arm64.yml');
+  const packageScript = read('scripts/package-native-macos.sh');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const integrationTests = read('native/MoviePrintNativeHost/Tests/MoviePrintCoreTests/MoviePrintMediaEngineIntegrationTests.swift');
+
+  assert.ok(mediaEngine.includes('MoviePrintFFmpegProxy.requiresProxy(for: sourceURL)'));
+  assert.ok(mediaEngine.includes('forceTranscode: true'));
+  assert.ok(ffmpegProxy.includes('"h264_videotoolbox"'));
+  assert.ok(ffmpegProxy.includes('"matroska"') === false, 'container selection stays in the source-format policy');
+  assert.ok(ffmpegBuild.includes('EXPECTED_SHA256='));
+  assert.ok(ffmpegBuild.includes('--enable-gpl'));
+  assert.ok(ffmpegBuild.includes('--enable-nonfree'));
+  assert.ok(workflow.includes('ffmpeg-binaries:'));
+  assert.ok(workflow.includes('swift-tests:'));
+  assert.ok(workflow.includes('MOVIEPRINT_FFMPEG_PATH:'));
+  assert.ok(packageScript.includes('Contents/Resources/ffmpeg/ffmpeg'));
+  assert.ok(packageScript.includes('licenses'));
+  assert.ok(nativeHost.includes('MoviePrintFFmpegProxy.clearCache()'));
+  assert.ok(integrationTests.includes('testFFmpegFallbackOpensAndReadsMatroskaVideo'));
+  assert.ok(integrationTests.includes('testFFmpegCanTranscodeMatroskaToAVFoundationCompatibleVideo'));
+});
