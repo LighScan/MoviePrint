@@ -437,12 +437,12 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 threshold: threshold,
                 transform: transform,
                 detectionMethod: detectionMethod,
-                progress: { [weak self] percentage in
+                progress: { [bridge = self] percentage in
                     await MainActor.run {
-                        self?.emit(event: "progress", arguments: [fileId, percentage])
+                        bridge.emit(event: "progress", arguments: [fileId, percentage])
                     }
                 },
-                previewScenes: { [weak self] scenes in
+                previewScenes: { [bridge = self] scenes in
                     await MainActor.run {
                         let batch = scenes.map { scene in
                             [
@@ -453,7 +453,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                                 "colorArray": scene.colorArray
                             ] as [String: Any]
                         }
-                        self?.emit(event: "receive-some-scenes-from-sceneQueue", arguments: [batch])
+                        bridge.emit(event: "receive-some-scenes-from-sceneQueue", arguments: [batch])
                     }
                 }
             )
@@ -461,7 +461,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             if result.cancelled {
                 emit(
                     event: "progressMessage",
-                    arguments: ["error", "File scanning cancelled at frame \\(result.frameCount)", 6000]
+                    arguments: ["error", "File scanning cancelled at frame \(result.frameCount)", 6000]
                 )
                 return ["cancelled": true, "frameCount": result.frameCount]
             }
@@ -469,10 +469,10 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             try databaseInstance().insertFrameScanArray(result.records, fileId: fileId)
             let elapsed = max(0.001, Date().timeIntervalSince(startedAt))
             let scanDuration = elapsed > 180
-                ? "\\(Int(elapsed / 60)) minutes"
-                : "\\(Int(elapsed)) seconds"
+                ? "\(Int(elapsed / 60)) minutes"
+                : "\(Int(elapsed)) seconds"
             let framesPerSecond = Int(Double(result.frameCount) / elapsed)
-            let message = "File scanning took \\(scanDuration) (\\(framesPerSecond) fps)"
+            let message = "File scanning took \(scanDuration) (\(framesPerSecond) fps)"
 
             emit(
                 event: "received-get-file-scan",
