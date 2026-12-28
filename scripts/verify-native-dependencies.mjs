@@ -21,7 +21,7 @@ for (const [file, manifest] of manifests) {
 
 const rootLock = fs.readFileSync('yarn.lock', 'utf8');
 const appLock = fs.readFileSync('app/yarn.lock', 'utf8');
-const headers = text => text.split(/\r?\n/).map(line => line.replace(/^"|"$/g, ''));
+const headers = text => text.split(/\r?\n/).map(line => line.replace(/^"/, '').replace(/"(?=:)/, ''));
 for (const [name, lock] of [['root', rootLock], ['app', appLock]]) {
   for (const packageName of ['electron@', 'electron-builder@', 'electron-log@', 'electron-rebuild@', 'node-sass@']) {
     if (headers(lock).some(header => header.startsWith(packageName))) {
