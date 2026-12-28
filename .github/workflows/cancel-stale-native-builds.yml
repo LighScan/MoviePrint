@@ -1,0 +1,48 @@
+name: Cancel stale native builds
+
+on:
+  push:
+    branches:
+      - macos-native-arm64
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cancel-stale-native-builds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cancel older queued or running native builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CURRENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            runs="$(gh run list --workflow native-arm64.yml --branch macos-native-arm64 --limit 50 --json databaseId,headSha,status,createdAt)"
+            keep_id="$(jq -r --arg sha "$CURRENT_SHA" '[.[] | select(.headSha == $sha)] | sort_by(.createdAt) | last | .databaseId // empty' <<<"$runs")"
+            if [[ -n "$keep_id" ]]; then
+              break
+            fi
+            sleep 5
+          done
+
+          if [[ -z "${keep_id:-}" ]]; then
+            echo "No native build run found for current commit; leaving queued runs untouched."
+            exit 0
+          fi
+
+          echo "Keeping native build run $keep_id for commit $CURRENT_SHA."
+          jq -r --argjson keep "$keep_id" '
+            .[]
+            | select(.databaseId != $keep)
+            | select(.status == "queued" or .status == "in_progress")
+            | .databaseId
+          ' <<<"$runs" | while read -r run_id; do
+            [[ -n "$run_id" ]] || continue
+            echo "Cancelling stale native build run $run_id."
+            gh run cancel "$run_id" || true
+          done
