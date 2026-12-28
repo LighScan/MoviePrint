@@ -393,7 +393,7 @@ export const getOccurrencesOfFace = (detectionArray, frameNumber, defaultFaceUni
   const faceDescriptorOfFace = Object.values(frameOfFace.facesArray[0].faceDescriptor);
 
   detectionArray.forEach(frame => {
-    if (frame.faceCount !== 0) {
+    if (frame.faceCount !== 0 && Array.isArray(frame.facesArray) && frame.facesArray.length > 0) {
       const foundFaces = [];
       frame.facesArray.forEach(face => {
         const currentFaceDescriptor = Object.values(face.faceDescriptor);

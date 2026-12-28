@@ -27,7 +27,12 @@ export const resolveNativeFaceOccurrences = (
   if (typeof matcher !== 'function') {
     throw new TypeError('A face occurrence matcher is required.');
   }
-  const result = matcher(faceScanArray, frameNumber, uniquenessThreshold);
+  const matcherInput = Array.isArray(faceScanArray)
+    ? faceScanArray.filter(frame => (
+      frame && (frame.faceCount === 0 || Array.isArray(frame.facesArray))
+    ))
+    : [];
+  const result = matcher(matcherInput, frameNumber, uniquenessThreshold);
   if (
     !result ||
     Array.isArray(result) ||

@@ -229,3 +229,37 @@ test('reports model-load failures against the initialisation toast and does not 
   ));
   assert.equal(runtime.calls.some(call => call[0] === 'open'), false);
 });
+
+test('omits threshold-filtered face rows without a facesArray before matching', () => {
+  const selectedFrame = {
+    frameNumber: 12,
+    faceCount: 1,
+    facesArray: [{ faceId: 'origin' }],
+  };
+  const noQualifiedFaces = {
+    frameNumber: 15,
+    faceCount: 2,
+  };
+  const noFaces = {
+    frameNumber: 18,
+    faceCount: 0,
+  };
+  let matcherInput;
+  const match = {
+    faceIdOfOrigin: 'origin',
+    foundFrames: [{ frameNumber: 12, facesArray: [{ faceId: 'origin' }] }],
+  };
+
+  const result = resolveNativeFaceOccurrences(
+    [selectedFrame, noQualifiedFaces, noFaces],
+    12,
+    0.6,
+    records => {
+      matcherInput = records;
+      return match;
+    },
+  );
+
+  assert.equal(result, match);
+  assert.deepEqual(matcherInput, [selectedFrame, noFaces]);
+});
