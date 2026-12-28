@@ -14,15 +14,34 @@ test('Contact us opens the configured default mail app and shows the requested t
   assert.ok(nativeHost.includes('url.scheme == "mailto"'));
 });
 
-test('native updater checks GitHub branch and matching successful macOS build', () => {
+test('native updater checks published GitHub Releases, not workflow builds', () => {
   const constants = read('app/utils/constants.js');
   const app = read('app/containers/App.js');
-  assert.ok(constants.includes('/repos/LighScan/MoviePrint/branches/macos-native-arm64'));
-  assert.ok(constants.includes('/actions/workflows/native-arm64.yml/runs'));
-  assert.ok(app.includes('URL_GITHUB_BRANCH_API'));
-  assert.ok(app.includes('URL_GITHUB_SUCCESSFUL_RUNS_API'));
-  assert.ok(app.includes('run.head_sha'));
-  assert.ok(app.includes('latestSuccessfulBuild.html_url'));
+  assert.ok(constants.includes('/repos/LighScan/MoviePrint/releases/latest'));
+  assert.ok(constants.includes('https://github.com/LighScan/MoviePrint/releases'));
+  assert.ok(app.includes('URL_GITHUB_LATEST_RELEASE_API'));
+  assert.ok(app.includes('URL_GITHUB_RELEASES_PAGE'));
+  assert.ok(app.includes('compareVersions(latestVersion, installedVersion)'));
+  assert.ok(app.includes('No MoviePrint releases have been published on GitHub yet.'));
+  assert.ok(!constants.includes('/branches/macos-native-arm64'));
+  assert.ok(!constants.includes('/actions/workflows/native-arm64.yml/runs'));
+  assert.ok(!app.includes('URL_GITHUB_SUCCESSFUL_RUNS_API'));
+});
+
+test('quick bar remains horizontally centered', () => {
+  const quickBar = read('app/components/FloatingMenu.css');
+  assert.match(quickBar, /left:\\s*50%;/);
+  assert.match(quickBar, /transform:\\s*translate\\(-50%\\);/);
+});
+
+test('native MoviePrint export validates the selected sheet and guards missing media dimensions', () => {
+  const app = read('app/containers/App.js');
+  const worker = read('app/containers/WorkerApp.js');
+  assert.ok(app.includes('const fileSheets = sheetsByFileId && sheetsByFileId[file.id]'));
+  assert.ok(app.includes('if (!sheet)'));
+  assert.ok(worker.includes('Number.isFinite(originalWidth)'));
+  assert.ok(worker.includes('Number.isFinite(originalHeight)'));
+  assert.ok(worker.includes('return 640;'));
 });
 
 test('native bundle includes the MoviePrint icon, v5.0 and Git revision metadata', () => {
