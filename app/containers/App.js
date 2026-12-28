@@ -711,6 +711,7 @@ class App extends Component {
     );
 
     ipcRenderer.on('error-savingMoviePrint', () => {
+      if (platformRuntime.kind !== 'electron') return;
       if (this.state.savingMoviePrint) {
         setTimeout(this.setState({ savingMoviePrint: false }), 1000); // adding timeout to prevent clicking multiple times
       }
@@ -2423,6 +2424,7 @@ class App extends Component {
   }
 
   pullObjectUrlFromdatabaseWorkerWindow(deadline) {
+    if (platformRuntime.kind !== 'electron') return;
     // it pulls objectUrls from worker_database objectUrlQueue during idle time
     log.debug('now I am not busy - requestIdleCallbackForObjectUrl');
     ipcRenderer.send(

@@ -46,6 +46,8 @@ for REQUIRED_FILE in \
   fi
 done
 
+node "$ROOT_DIR/scripts/verify-native-renderer-assets.mjs" "$ROOT_DIR/app/dist"
+
 if [[ "$SKIP_SWIFT_BUILD" != "1" ]]; then
   echo "Building the native Swift host..."
   swift build --package-path "$NATIVE_PACKAGE" --configuration release

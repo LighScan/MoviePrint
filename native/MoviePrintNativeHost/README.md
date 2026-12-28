@@ -13,7 +13,7 @@ The native branch uses a SwiftUI/AppKit application shell with the existing Reac
 - Face detection uses the original face-api.js models and descriptor schema, with AVFoundation frames and native SQLite persistence; face filters and find-face matching use the existing React logic.
 - The original scan SQLite table structure is retained; native operations write into it. PNG project exports retain the original MoviePrint `tEXt` metadata fields.
 - Native file operations use atomic writes, and the renderer can report progress and cancellation through the bridge.
-- The packaging script enforces an arm64-only executable and macOS 14 minimum version.
+- The packaging script enforces an arm64-only executable and macOS 14 minimum version. CI verifies all four bundled face-model manifests and each referenced weight shard before packaging.
 
 ## Still incomplete or requiring real-media verification
 

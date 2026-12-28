@@ -59,7 +59,7 @@ jobs:
           name: movieprint-renderer-assets
           path: app/dist/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
           compression-level: 0
 
   renderer-tests:
@@ -123,8 +123,8 @@ jobs:
 
   swift-host:
     name: Build and package native macOS app (arm64)
-    needs: renderer-browser
-    runs-on: macos-26
+    needs: [renderer-browser, renderer-tests]
+    runs-on: macos-15
     steps:
       - name: Check out source
         uses: actions/checkout@v7
