@@ -63,7 +63,7 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
         XCTAssertTrue(scan.cancelled)
         XCTAssertGreaterThan(scan.frameCount, 0)
         XCTAssertEqual(scan.records.count, scan.frameCount)
-        XCTAssertTrue(scan.records.contains { $0.differenceValue != nil })
+        XCTAssertEqual(scan.records.first?.frameNumber, 0)
 
         await engine.closeSession(fileId: fileId)
     }
