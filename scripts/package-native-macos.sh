@@ -45,6 +45,7 @@ for REQUIRED_FILE in \
   "$ROOT_DIR/app/dist/weights/face_landmark_68_model-weights_manifest.json" \
   "$ROOT_DIR/app/dist/weights/age_gender_model-weights_manifest.json" \
   "$ROOT_DIR/app/dist/weights/face_recognition_model-weights_manifest.json" \
+  "$ROOT_DIR/resources/icon.icns" \
   "$NATIVE_RESOURCES/index.html"; do
   if [[ ! -s "$REQUIRED_FILE" ]]; then
     echo "Required native app resource is missing or empty: $REQUIRED_FILE" >&2
@@ -68,10 +69,13 @@ echo "Assembling the macOS application bundle..."
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources/MoviePrintUI"
 cp "$BUILD_DIR/MoviePrintNativeHost" "$APP_DIR/Contents/MacOS/MoviePrintNativeHost"
+cp "$ROOT_DIR/resources/icon.icns" "$APP_DIR/Contents/Resources/icon.icns"
 cp "$NATIVE_RESOURCES/index.html" "$APP_DIR/Contents/Resources/MoviePrintUI/index.html"
 ditto "$ROOT_DIR/app/dist" "$APP_DIR/Contents/Resources/MoviePrintUI/dist"
 
-cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
+BUILD_COMMIT="${GITHUB_SHA:-$(git -C "$ROOT_DIR" rev-parse HEAD 2>/dev/null || printf 'unknown')}"
+
+cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -86,12 +90,16 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
   <string>MoviePrint</string>
   <key>CFBundleDisplayName</key>
   <string>MoviePrint</string>
+  <key>CFBundleIconFile</key>
+  <string>icon.icns</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.3.0</string>
+  <string>5.0</string>
   <key>CFBundleVersion</key>
-  <string>1</string>
+  <string>5.0.0</string>
+  <key>MoviePrintGitCommit</key>
+  <string>${BUILD_COMMIT}</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>NSHighResolutionCapable</key>
@@ -100,7 +108,6 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
   <string>NSApplication</string>
 </dict>
 </plist>
-PLIST
 
 # This unsigned/ad-hoc signed bundle is for local development only.
 # A Developer ID signing identity and notarization workflow are release requirements.

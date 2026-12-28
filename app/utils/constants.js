@@ -11,7 +11,8 @@ export const APP_PATHS = resolveRuntimePaths({ nativePaths, getPath: legacyGetPa
 export const DEFAULT_OUTPUT_PATH = APP_PATHS.desktop;
 
 export const URL_CHANGE_LOG = 'https://movieprint.org/download/';
-export const URL_REST_API_CHECK_FOR_UPDATES = 'https://movieprint.org/wp-json/wp/v2/pages/114'; // _Latest_Release page
+export const URL_GITHUB_BRANCH_API = 'https://api.github.com/repos/LighScan/MoviePrint/branches/macos-native-arm64';
+export const URL_GITHUB_SUCCESSFUL_RUNS_API = 'https://api.github.com/repos/LighScan/MoviePrint/actions/workflows/native-arm64.yml/runs?branch=macos-native-arm64&status=success&per_page=5';
 export const URL_FEEDBACK_FORM = 'http://movieprint.org/contact-us-from-movieprint-app';
 
 export const SHOT_DETECTION_METHOD = {

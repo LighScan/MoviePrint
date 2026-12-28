@@ -41,6 +41,10 @@ class Scrub extends Component {
     };
 
     this.nativeFrameRequestId = 0;
+    this.nativeLatestFrameNumber = undefined;
+    this.nativePendingFrameNumber = undefined;
+    this.nativeFrameDecodeInProgress = false;
+    this.nativePreviewCache = new Map();
     this.onScrubMouseMoveWithStop = this.onScrubMouseMoveWithStop.bind(this);
     this.onScrubCancel = this.onScrubCancel.bind(this);
     this.onScrubClickWithStop = this.onScrubClickWithStop.bind(this);
@@ -177,53 +181,121 @@ class Scrub extends Component {
     onScrubReturn();
   }
 
-  updateOpencvVideoCanvas(currentFrame) {
-    const { file, opencvVideo, scaleValueObject } = this.props;
-    const { cropRect, thisTransformObject = TRANSFORMOBJECT_INIT } = this.state;
+  drawNativePreviewFrame(frame, frameNumber, requestId) {
+    if (!frame || !frame.base64) {
+      return;
+    }
 
-    if (platformRuntime.kind === 'native') {
-      const requestId = (this.nativeFrameRequestId || 0) + 1;
-      this.nativeFrameRequestId = requestId;
-      const frameSize = Math.max(
+    const image = new Image();
+    image.onload = () => {
+      if (
+        requestId !== this.nativeFrameRequestId ||
+        frameNumber !== this.nativeLatestFrameNumber ||
+        !this.opencvVideoCanvasRef
+      ) {
+        return;
+      }
+      const canvas = this.opencvVideoCanvasRef;
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0);
+      }
+    };
+    image.onerror = error => log.error('Could not render the native scrub frame:', error);
+    image.src = `data:${frame.mimeType || 'image/jpeg'};base64,${frame.base64}`;
+  }
+
+  async processNativePreviewQueue() {
+    if (this.nativeFrameDecodeInProgress || this.nativePendingFrameNumber === undefined) {
+      return;
+    }
+
+    this.nativeFrameDecodeInProgress = true;
+    const frameNumber = this.nativePendingFrameNumber;
+    const requestId = this.nativeFrameRequestId;
+    this.nativePendingFrameNumber = undefined;
+
+    const { file, scaleValueObject } = this.props;
+    const { thisTransformObject = TRANSFORMOBJECT_INIT } = this.state;
+    const frameSize = Math.min(
+      640,
+      Math.max(
         1,
         Math.ceil(
           scaleValueObject.aspectRatioInv < 1
             ? scaleValueObject.scrubMovieWidth
             : scaleValueObject.scrubMovieHeight,
         ),
-      );
-      platformRuntime
-        .readMediaFrame(file.id, currentFrame, {
-          useRatio: file.useRatio,
-          frameSize,
-          imageFormat: 'jpg',
-          jpegQuality: 90,
-          transformObject: thisTransformObject,
-        })
-        .then(frame => {
-          if (requestId !== this.nativeFrameRequestId || !frame || !frame.base64) {
-            return;
-          }
-          const image = new Image();
-          image.onload = () => {
-            if (requestId !== this.nativeFrameRequestId || !this.opencvVideoCanvasRef) {
-              return;
-            }
-            const canvas = this.opencvVideoCanvasRef;
-            canvas.width = image.naturalWidth;
-            canvas.height = image.naturalHeight;
-            const context = canvas.getContext('2d');
-            if (context) {
-              context.clearRect(0, 0, canvas.width, canvas.height);
-              context.drawImage(image, 0, 0);
-            }
-          };
-          image.onerror = error => log.error('Could not render the native scrub frame:', error);
-          image.src = `data:${frame.mimeType || 'image/jpeg'};base64,${frame.base64}`;
-        })
-        .catch(error => log.error('Native scrub frame request failed:', error));
+      ),
+    );
+
+    try {
+      const frame = await platformRuntime.readMediaFrame(file.id, frameNumber, {
+        useRatio: file.useRatio,
+        frameSize,
+        imageFormat: 'jpg',
+        jpegQuality: 78,
+        transformObject: thisTransformObject,
+      });
+
+      if (frame && frame.base64) {
+        this.nativePreviewCache.delete(frameNumber);
+        this.nativePreviewCache.set(frameNumber, frame);
+        if (this.nativePreviewCache.size > 40) {
+          this.nativePreviewCache.delete(this.nativePreviewCache.keys().next().value);
+        }
+        if (
+          requestId === this.nativeFrameRequestId &&
+          frameNumber === this.nativeLatestFrameNumber
+        ) {
+          this.drawNativePreviewFrame(frame, frameNumber, requestId);
+        }
+      }
+    } catch (error) {
+      if (
+        requestId === this.nativeFrameRequestId &&
+        frameNumber === this.nativeLatestFrameNumber
+      ) {
+        log.error('Native scrub frame request failed:', error);
+      }
+    } finally {
+      this.nativeFrameDecodeInProgress = false;
+      if (this.nativePendingFrameNumber !== undefined) {
+        this.processNativePreviewQueue();
+      }
+    }
+  }
+
+  updateOpencvVideoCanvas(currentFrame) {
+    const { file, opencvVideo, scaleValueObject } = this.props;
+    const { cropRect, thisTransformObject = TRANSFORMOBJECT_INIT } = this.state;
+
+    if (platformRuntime.kind === 'native') {
+      if (currentFrame === this.nativeLatestFrameNumber) {
+        return;
+      }
+
+      this.nativeLatestFrameNumber = currentFrame;
+      this.nativeFrameRequestId += 1;
+
+      const cachedFrame = this.nativePreviewCache.get(currentFrame);
+      if (cachedFrame) {
+        this.nativePreviewCache.delete(currentFrame);
+        this.nativePreviewCache.set(currentFrame, cachedFrame);
+        this.nativePendingFrameNumber = undefined;
+        this.drawNativePreviewFrame(cachedFrame, currentFrame, this.nativeFrameRequestId);
+        return;
+      }
+
+      // Keep only the most recent pointer position. Never queue every mouse-move seek.
+      this.nativePendingFrameNumber = currentFrame;
+      this.processNativePreviewQueue();
       return;
     }
+
     setPosition(opencvVideo, currentFrame, file.useRatio);
     const mat = opencvVideo.read();
 
@@ -248,6 +320,9 @@ class Scrub extends Component {
 
   componentWillUnmount() {
     this.nativeFrameRequestId += 1;
+    this.nativeLatestFrameNumber = undefined;
+    this.nativePendingFrameNumber = undefined;
+    this.nativePreviewCache.clear();
   }
 
   render() {

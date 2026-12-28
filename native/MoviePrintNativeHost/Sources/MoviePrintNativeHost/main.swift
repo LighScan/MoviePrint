@@ -25,7 +25,11 @@ struct MoviePrintNativeHostApp: App {
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("About MoviePrint") {
-                    NSApp.orderFrontStandardAboutPanel()
+                    NSApp.orderFrontStandardAboutPanel(options: [
+                        .applicationName: "MoviePrint",
+                        .applicationVersion: "v5.0",
+                        .version: "Apple Silicon native macOS app"
+                    ])
                 }
             }
         }
@@ -277,8 +281,9 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             let architecture = "unsupported"
             #endif
             return [
-                "name": "MoviePrint_v004",
-                "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0",
+                "name": "MoviePrint",
+                "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "5.0",
+                "buildCommit": Bundle.main.infoDictionary?["MoviePrintGitCommit"] as? String ?? "unknown",
                 "platform": "darwin",
                 "architecture": architecture,
                 "systemVersion": ProcessInfo.processInfo.operatingSystemVersionString,

@@ -117,7 +117,7 @@ const Header = ({
             position="bottom right"
             offset="0,8px"
             className={stylesPop.popup}
-            content="Feedback or feature request? Click here or contact us at support@movieprint.org"
+            content="Contact us"
           />
         </Menu.Menu>
       </Menu>

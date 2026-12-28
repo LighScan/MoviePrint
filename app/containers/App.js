@@ -225,9 +225,9 @@ import {
   SORT_METHOD,
   THUMB_SELECTION,
   TRANSFORMOBJECT_INIT,
-  URL_CHANGE_LOG,
   URL_FEEDBACK_FORM,
-  URL_REST_API_CHECK_FOR_UPDATES,
+  URL_GITHUB_BRANCH_API,
+  URL_GITHUB_SUCCESSFUL_RUNS_API,
   VIEW,
   WINDOW_HEIGHT,
   WINDOW_WIDTH,
@@ -237,8 +237,8 @@ import { deleteTableFramelist } from '../utils/utilsForIndexedDB';
 
 import startupImg from '../img/MoviePrint-steps.svg';
 
-const compareVersions = require('compare-versions');
 const platformRuntime = resolveRendererRuntimeAdapter();
+const FLOATING_MENU_RESERVED_HEIGHT = 48;
 const nativeFaceScanner = createNativeFaceScanner({
   faceApi: faceapi,
   createFaceId: uuidV4,
@@ -2019,40 +2019,60 @@ class App extends Component {
   }
 
   checkForUpdates() {
-    // check for updates
     this.setState({
       isCheckingForUpdates: true,
     });
-    let latestVersion = null;
+
     Promise.all([
-      axios.get(URL_REST_API_CHECK_FOR_UPDATES, { timeout: 30000 }),
+      axios.get(URL_GITHUB_BRANCH_API, { timeout: 15000 }),
+      axios.get(URL_GITHUB_SUCCESSFUL_RUNS_API, { timeout: 15000 }),
       platformRuntime.appInfo(),
     ])
-      .then(([response, appInfo]) => {
-        log.debug(response.data.acf);
-        if (appInfo.platform === 'darwin') {
-          latestVersion = response.data.acf.mac_version_number;
-        } else if (appInfo.platform === 'win32') {
-          latestVersion = response.data.acf.windows_version_number;
+      .then(([branchResponse, workflowResponse, appInfo]) => {
+        const latestCommit = branchResponse.data &&
+          branchResponse.data.commit &&
+          branchResponse.data.commit.sha;
+        const installedCommit = appInfo.buildCommit;
+        const thisVersion = appInfo.version
+          ? `v${String(appInfo.version).replace(/^v/i, '')}`
+          : 'unknown';
+        const workflowRuns = workflowResponse.data &&
+          Array.isArray(workflowResponse.data.workflow_runs)
+          ? workflowResponse.data.workflow_runs
+          : [];
+
+        if (typeof latestCommit !== 'string' || !latestCommit) {
+          throw new Error('GitHub did not return the latest MoviePrint branch revision.');
         }
-        const thisVersion = appInfo.version;
-        const updateAvailable = compareVersions(latestVersion, thisVersion);
-        log.debug(
-          `this version: ${thisVersion}, latest version: ${latestVersion}, update available: ${updateAvailable}`,
+        if (typeof installedCommit !== 'string' || !installedCommit || installedCommit === 'unknown') {
+          throw new Error('This app build does not contain its GitHub revision. Install a current GitHub build to enable update checks.');
+        }
+
+        const latestSuccessfulBuild = workflowRuns.find(run =>
+          run &&
+          typeof run.head_sha === 'string' &&
+          run.head_sha.toLowerCase() === latestCommit.toLowerCase() &&
+          run.conclusion === 'success' &&
+          typeof run.html_url === 'string'
         );
-        if (updateAvailable > 0) {
+
+        if (latestCommit.toLowerCase() === installedCommit.toLowerCase()) {
+          this.showMessage(`Your version is up to date: ${thisVersion}`, 3000, 'info');
+        } else if (latestSuccessfulBuild) {
           toast(
             ({ closeToast }) => (
               <div>
-                An update is available: {latestVersion} <br />
-                Your version is: {thisVersion} <br />
+                A newer MoviePrint build is available on GitHub.<br />
+                Installed version: {thisVersion} ({installedCommit.slice(0, 7)}) <br />
+                Latest build: {latestCommit.slice(0, 7)} <br />
                 <br />
                 <Button
                   compact
                   fluid
-                  content="See what's new"
+                  content="Open GitHub build"
                   onClick={() => {
-                    platformRuntime.openExternal(URL_CHANGE_LOG).catch(error => log.error(error));
+                    platformRuntime.openExternal(latestSuccessfulBuild.html_url)
+                      .catch(error => log.error('Could not open the GitHub build page:', error));
                     closeToast();
                   }}
                 />
@@ -2064,26 +2084,26 @@ class App extends Component {
             },
           );
         } else {
-          this.showMessage(`Your version is up to date: ${thisVersion}`, 3000, 'info');
+          this.showMessage(
+            `A newer GitHub revision is available (${latestCommit.slice(0, 7)}), but its macOS build has not completed successfully yet. Check again after GitHub Actions finishes.`,
+            6000,
+            'info',
+          );
         }
-
-        this.setState({
-          isCheckingForUpdates: undefined,
-        });
-        return undefined;
       })
       .catch(error => {
         this.showMessage(
-          `There has been an error while checking for updates:
-        ${error}`,
-          3000,
+          `There has been an error while checking GitHub for updates:
+        ${error && error.message ? error.message : error}`,
+          5000,
           'error',
         );
-
+        log.error('GitHub update check failed:', error);
+      })
+      .then(() => {
         this.setState({
           isCheckingForUpdates: undefined,
         });
-        log.error(error);
       });
   }
 
@@ -3525,10 +3545,10 @@ class App extends Component {
   }
 
   onOpenFeedbackForm() {
-    log.debug('onOpenFeedbackForm');
-    this.setState({
-      showFeedbackForm: true,
-      feedbackFormIsLoading: true,
+    log.debug('Opening the default mail application for MoviePrint contact.');
+    platformRuntime.openExternal('mailto:lighscan.mm@gmail.com').catch(error => {
+      log.error('Could not open the default mail application:', error);
+      this.showMessage('Could not open your default mail application.', 5000, 'error');
     });
   }
 
@@ -4977,11 +4997,11 @@ ${exportObject}`;
                           : scaleValueObject.newMoviePrintWidth,
                       marginTop:
                         visibilitySettings.defaultView !== VIEW.PLAYERVIEW
-                          ? undefined
-                          : `${scaleValueObject.videoPlayerHeight + settings.defaultBorderMargin * 2}px`,
+                          ? `${FLOATING_MENU_RESERVED_HEIGHT}px`
+                          : `${scaleValueObject.videoPlayerHeight + settings.defaultBorderMargin * 2 + FLOATING_MENU_RESERVED_HEIGHT}px`,
                       minHeight:
                         visibilitySettings.defaultView !== VIEW.PLAYERVIEW
-                          ? `calc(100vh - ${MENU_HEADER_HEIGHT + MENU_FOOTER_HEIGHT}px)`
+                          ? `calc(100vh - ${MENU_HEADER_HEIGHT + MENU_FOOTER_HEIGHT + FLOATING_MENU_RESERVED_HEIGHT}px)`
                           : undefined,
                       // backgroundImage: `url(${paperBorderPortrait})`,
                       backgroundImage:

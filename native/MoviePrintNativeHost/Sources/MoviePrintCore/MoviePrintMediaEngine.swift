@@ -550,6 +550,19 @@ public actor MoviePrintMediaEngine {
         session.generator.requestedTimeToleranceAfter = frameSeekTolerance
         var actualTime = CMTime.zero
 
+        // Ask AVFoundation to decode near the requested preview size. Scrubbing
+        // does not need a full-resolution source image before it is downscaled.
+        if request.frameSize > 0 {
+            let maximumDimension = CGFloat(request.frameSize)
+            session.generator.maximumSize = CGSize(
+                width: maximumDimension,
+                height: maximumDimension
+            )
+        } else {
+            // Restore full-resolution decoding for requests that explicitly ask for it.
+            session.generator.maximumSize = .zero
+        }
+
         let sourceCGImage: CGImage
         do {
             sourceCGImage = try session.generator.copyCGImage(at: requestedTime, actualTime: &actualTime)
