@@ -38,6 +38,44 @@ export const createNativeRuntimeAdapter = bridge => {
     throw new TypeError('The native runtime requires request() and subscribe() bridge methods.');
   }
 
+  const localListeners = new Map();
+  const subscribe = (eventName, listener) => {
+    if (typeof eventName !== 'string' || typeof listener !== 'function') {
+      throw new TypeError('A native event name and listener function are required.');
+    }
+    const unsubscribeNative = bridge.subscribe(eventName, listener);
+    if (!localListeners.has(eventName)) localListeners.set(eventName, new Set());
+    localListeners.get(eventName).add(listener);
+    let subscribed = true;
+    return () => {
+      if (!subscribed) return;
+      subscribed = false;
+      const listeners = localListeners.get(eventName);
+      if (listeners) {
+        listeners.delete(listener);
+        if (listeners.size === 0) localListeners.delete(eventName);
+      }
+      if (typeof unsubscribeNative === 'function') unsubscribeNative();
+    };
+  };
+  const sendEvent = (event, ...args) => {
+    if (typeof event !== 'string' || event.length === 0) {
+      return Promise.reject(new TypeError('A native event name is required.'));
+    }
+    const listeners = localListeners.get(event);
+    if (listeners) {
+      const nativeEvent = Object.freeze({ type: 'movieprint-native-event', name: event });
+      Array.from(listeners).forEach(listener => {
+        try {
+          listener(nativeEvent, ...args);
+        } catch (error) {
+          console.error('MoviePrint native event listener failed:', error);
+        }
+      });
+    }
+    return Promise.resolve({ emitted: true });
+  };
+
   return Object.freeze({
     kind: 'native',
     capabilities: Object.freeze({
@@ -68,8 +106,7 @@ export const createNativeRuntimeAdapter = bridge => {
       bridge.request('media.readFrame', { fileId, frameNumber, ...options }),
     readMediaFrames: (fileId, frameNumbers, options = {}) =>
       bridge.request('media.readFrames', { fileId, frameNumbers, ...options }),
-    sendEvent: (event, ...args) =>
-      bridge.request('app.emitEvent', { event, arguments: args }),
+    sendEvent,
     saveReduxState: (stateId, timeStamp, state) =>
       bridge.request('database.saveReduxState', { stateId, timeStamp, state }),
     deleteReduxState: () => bridge.request('database.deleteReduxState'),
@@ -105,7 +142,7 @@ export const createNativeRuntimeAdapter = bridge => {
       bridge.request('files.openInFinder', { path, isFolder }),
     openExternal: url => bridge.request('app.openExternal', { url }),
     log: (level, message) => bridge.request('app.log', { level, message }),
-    subscribe: (eventName, listener) => bridge.subscribe(eventName, listener),
+    subscribe,
     sendIPC: channel => unsupported('native', 'legacy IPC channel: ' + channel),
   });
 };
