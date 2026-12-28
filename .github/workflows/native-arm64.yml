@@ -43,6 +43,21 @@ jobs:
       - name: Copy renderer resources
         run: yarn includeInDist
 
+      - name: Inspect refreshed CommonJS dependency chain
+        run: |
+          for package in async-function get-intrinsic side-channel-map; do
+            echo "===== $package ====="
+            if [ -f "node_modules/$package/package.json" ]; then
+              cat "node_modules/$package/package.json"
+            fi
+          done
+          echo "===== get-intrinsic call site ====="
+          if [ -f node_modules/get-intrinsic/index.js ]; then sed -n '140,170p' node_modules/get-intrinsic/index.js; fi
+          echo "===== async-function require entry ====="
+          if [ -f node_modules/async-function/require.mjs ]; then sed -n '1,30p' node_modules/async-function/require.mjs; fi
+          echo "===== lockfile selectors ====="
+          grep -n -E 'async-function|get-intrinsic|side-channel-map' yarn.lock | head -80 || true
+
       - name: Build browser-targeted React renderer
         env:
           NODE_OPTIONS: --openssl-legacy-provider
