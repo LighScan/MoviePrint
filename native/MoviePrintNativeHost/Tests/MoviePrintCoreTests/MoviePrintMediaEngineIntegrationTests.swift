@@ -30,9 +30,6 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
         XCTAssertGreaterThan(metadata.height, 0)
         XCTAssertGreaterThan(metadata.fps, 0)
         XCTAssertGreaterThan(metadata.duration, 0)
-        let playbackURL = try await engine.playbackURL(fileId: fileId, filePath: matroskaURL.path)
-        XCTAssertEqual(playbackURL.pathExtension.lowercased(), "mp4")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: playbackURL.path))
 
         let transform = MoviePrintTransform()
         let request = try MoviePrintFrameCaptureRequest(
@@ -91,6 +88,9 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
         XCTAssertGreaterThan(metadata.width, 0)
         XCTAssertGreaterThan(metadata.height, 0)
         XCTAssertGreaterThan(metadata.duration, 0)
+        let playbackURL = try await engine.playbackURL(fileId: fileId, filePath: matroskaURL.path)
+        XCTAssertEqual(playbackURL.pathExtension.lowercased(), "mp4")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: playbackURL.path))
 
         let transform = MoviePrintTransform()
         let request = try MoviePrintFrameCaptureRequest(
