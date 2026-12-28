@@ -24,6 +24,7 @@ import extract from 'png-chunks-extract';
 import text from 'png-chunk-text';
 import { Zoom, ToastContainer, toast } from 'react-toastify';
 import axios from 'axios';
+import compareVersions from 'compare-versions';
 import * as faceapi from 'face-api.js';
 import { resolveRendererRuntimeAdapter, subscribeNativeIPCEvent } from '../utils/runtimeAdapter';
 import {
@@ -226,8 +227,8 @@ import {
   THUMB_SELECTION,
   TRANSFORMOBJECT_INIT,
   URL_FEEDBACK_FORM,
-  URL_GITHUB_BRANCH_API,
-  URL_GITHUB_SUCCESSFUL_RUNS_API,
+  URL_GITHUB_LATEST_RELEASE_API,
+  URL_GITHUB_RELEASES_PAGE,
   VIEW,
   WINDOW_HEIGHT,
   WINDOW_WIDTH,
@@ -2023,82 +2024,81 @@ class App extends Component {
       isCheckingForUpdates: true,
     });
 
-    Promise.all([
-      axios.get(URL_GITHUB_BRANCH_API, { timeout: 15000 }),
-      axios.get(URL_GITHUB_SUCCESSFUL_RUNS_API, { timeout: 15000 }),
-      platformRuntime.appInfo(),
-    ])
-      .then(([branchResponse, workflowResponse, appInfo]) => {
-        const latestCommit = branchResponse.data &&
-          branchResponse.data.commit &&
-          branchResponse.data.commit.sha;
-        const installedCommit = appInfo.buildCommit;
-        const thisVersion = appInfo.version
-          ? `v${String(appInfo.version).replace(/^v/i, '')}`
-          : 'unknown';
-        const workflowRuns = workflowResponse.data &&
-          Array.isArray(workflowResponse.data.workflow_runs)
-          ? workflowResponse.data.workflow_runs
-          : [];
-
-        if (typeof latestCommit !== 'string' || !latestCommit) {
-          throw new Error('GitHub did not return the latest MoviePrint branch revision.');
+    const latestReleaseRequest = axios
+      .get(URL_GITHUB_LATEST_RELEASE_API, { timeout: 15000 })
+      .catch(error => {
+        // GitHub returns 404 until the first non-draft, non-prerelease
+        // release exists. That is an expected state, not a connection error.
+        if (error && error.response && error.response.status === 404) {
+          return { data: null };
         }
-        if (typeof installedCommit !== 'string' || !installedCommit || installedCommit === 'unknown') {
-          throw new Error('This app build does not contain its GitHub revision. Install a current GitHub build to enable update checks.');
-        }
+        throw error;
+      });
 
-        const latestSuccessfulBuild = workflowRuns.find(run =>
-          run &&
-          typeof run.head_sha === 'string' &&
-          run.head_sha.toLowerCase() === latestCommit.toLowerCase() &&
-          run.conclusion === 'success' &&
-          typeof run.html_url === 'string'
-        );
-
-        if (latestCommit.toLowerCase() === installedCommit.toLowerCase()) {
-          this.showMessage(`Your version is up to date: ${thisVersion}`, 3000, 'info');
-        } else if (latestSuccessfulBuild) {
-          toast(
-            ({ closeToast }) => (
-              <div>
-                A newer MoviePrint build is available on GitHub.<br />
-                Installed version: {thisVersion} ({installedCommit.slice(0, 7)}) <br />
-                Latest build: {latestCommit.slice(0, 7)} <br />
-                <br />
-                <Button
-                  compact
-                  fluid
-                  content="Open GitHub build"
-                  onClick={() => {
-                    platformRuntime.openExternal(latestSuccessfulBuild.html_url)
-                      .catch(error => log.error('Could not open the GitHub build page:', error));
-                    closeToast();
-                  }}
-                />
-              </div>
-            ),
-            {
-              className: `${stylesPop.toast} ${stylesPop.toastSuccess}`,
-              autoClose: false,
-            },
-          );
-        } else {
+    Promise.all([latestReleaseRequest, platformRuntime.appInfo()])
+      .then(([releaseResponse, appInfo]) => {
+        const latestRelease = releaseResponse.data;
+        if (!latestRelease) {
           this.showMessage(
-            `A newer GitHub revision is available (${latestCommit.slice(0, 7)}), but its macOS build has not completed successfully yet. Check again after GitHub Actions finishes.`,
-            6000,
+            'No MoviePrint releases have been published on GitHub yet.',
+            4000,
             'info',
           );
+          return;
         }
+
+        const releaseTag = latestRelease.tag_name;
+        if (typeof releaseTag !== 'string' || !releaseTag.trim()) {
+          throw new Error('GitHub returned a release without a valid version tag.');
+        }
+        if (!appInfo || typeof appInfo.version !== 'string' || !appInfo.version.trim()) {
+          throw new Error('The installed MoviePrint version could not be determined.');
+        }
+
+        const latestVersion = releaseTag.trim().replace(/^v/i, '');
+        const installedVersion = String(appInfo.version).trim().replace(/^v/i, '');
+        const comparison = compareVersions(latestVersion, installedVersion);
+        const thisVersion = `v${installedVersion}`;
+        const latestVersionLabel = `v${latestVersion}`;
+
+        if (comparison <= 0) {
+          this.showMessage(`Your version is up to date: ${thisVersion}`, 3000, 'info');
+          return;
+        }
+
+        toast(
+          ({ closeToast }) => (
+            <div>
+              A newer MoviePrint release is available on GitHub.<br />
+              Installed version: {thisVersion}<br />
+              Latest release: {latestVersionLabel}<br />
+              <br />
+              <Button
+                compact
+                fluid
+                content="Open GitHub Releases"
+                onClick={() => {
+                  platformRuntime.openExternal(URL_GITHUB_RELEASES_PAGE)
+                    .catch(error => log.error('Could not open GitHub Releases:', error));
+                  closeToast();
+                }}
+              />
+            </div>
+          ),
+          {
+            className: `${stylesPop.toast} ${stylesPop.toastSuccess}`,
+            autoClose: false,
+          },
+        );
       })
       .catch(error => {
         this.showMessage(
-          `There has been an error while checking GitHub for updates:
+          `There has been an error while checking GitHub for releases:
         ${error && error.message ? error.message : error}`,
           5000,
           'error',
         );
-        log.error('GitHub update check failed:', error);
+        log.error('GitHub release check failed:', error);
       })
       .then(() => {
         this.setState({
@@ -3126,68 +3126,97 @@ class App extends Component {
       sheetsByFileId,
       visibilitySettings,
     } = this.props;
-    const {
-      defaultMoviePrintWidth,
-      defaultPaperAspectRatioInv,
-      defaultEmbedFilePath,
-      defaultEmbedFrameNumbers,
-    } = settings;
-    const { visibilityFilter } = visibilitySettings;
 
-    const sheet = sheetsByFileId[file.id][currentSheetId];
-
-    const scaleValueObject = getScaleValueObject(
-      file,
-      settings,
-      visibilitySettings,
-      getColumnCount(sheetsByFileId, file.id, currentSheetId, settings),
-      file.thumbCount,
-      defaultMoviePrintWidth,
-      currentSheetView === SHEET_VIEW.TIMELINEVIEW ? defaultMoviePrintWidth * defaultPaperAspectRatioInv : undefined,
-      1,
-      undefined,
-      true,
-      currentSheetView !== SHEET_VIEW.TIMELINEVIEW ? undefined : scenes,
-      currentSecondsPerRow,
-    );
-
-    const dataToEmbed = prepareDataToExportOrEmbed(
-      file,
-      sheet,
-      visibilitySettings,
-      defaultEmbedFilePath,
-      defaultEmbedFrameNumbers,
-    );
-
-    const dataToSend = {
-      // scale: 1,
-      elementId: currentSheetView !== SHEET_VIEW.TIMELINEVIEW ? 'ThumbGrid' : 'SceneGrid',
-      file,
-      sheetId: currentSheetId,
-      moviePrintWidth: defaultMoviePrintWidth,
-      settings,
-      sheet,
-      visibilityFilter,
-      scaleValueObject,
-      scenes: currentSheetView !== SHEET_VIEW.TIMELINEVIEW ? undefined : scenes,
-      currentSecondsPerRow,
-      dataToEmbed,
-    };
-    // log.debug(dataToSend);
-    if (platformRuntime.kind === 'native') {
-      this.setState({
-        savingMoviePrint: true,
-        nativeExportData: dataToSend,
+    // The footer can outlive a sheet transition for a render. Validate the
+    // selected file and sheet before reading nested Redux state or starting
+    // an export; otherwise a stale selection can terminate the renderer.
+    if (!file || !file.id || !settings || !visibilitySettings) {
+      this.showMessage('Select a movie before saving a MoviePrint.', 4000, 'error');
+      return;
+    }
+    const fileSheets = sheetsByFileId && sheetsByFileId[file.id];
+    const sheet = fileSheets && fileSheets[currentSheetId];
+    if (!sheet) {
+      this.showMessage('The selected MoviePrint is not ready to be saved yet. Please try again.', 4000, 'error');
+      log.error('MoviePrint export aborted: selected sheet is unavailable.', {
+        fileId: file.id,
+        currentSheetId,
       });
-    } else {
-      this.setState(
-        { savingMoviePrint: true },
-        () => ipcRenderer.send(
-          'message-from-mainWindow-to-workerWindow',
-          'action-save-MoviePrint',
-          dataToSend,
-        ),
+      return;
+    }
+
+    try {
+      const {
+        defaultMoviePrintWidth,
+        defaultPaperAspectRatioInv,
+        defaultEmbedFilePath,
+        defaultEmbedFrameNumbers,
+      } = settings;
+      const { visibilityFilter } = visibilitySettings;
+
+      const scaleValueObject = getScaleValueObject(
+        file,
+        settings,
+        visibilitySettings,
+        getColumnCount(sheetsByFileId, file.id, currentSheetId, settings),
+        file.thumbCount,
+        defaultMoviePrintWidth,
+        currentSheetView === SHEET_VIEW.TIMELINEVIEW ? defaultMoviePrintWidth * defaultPaperAspectRatioInv : undefined,
+        1,
+        undefined,
+        true,
+        currentSheetView !== SHEET_VIEW.TIMELINEVIEW ? undefined : scenes,
+        currentSecondsPerRow,
       );
+
+      const dataToEmbed = prepareDataToExportOrEmbed(
+        file,
+        sheet,
+        visibilitySettings,
+        defaultEmbedFilePath,
+        defaultEmbedFrameNumbers,
+      );
+
+      const dataToSend = {
+        elementId: currentSheetView !== SHEET_VIEW.TIMELINEVIEW ? 'ThumbGrid' : 'SceneGrid',
+        file,
+        sheetId: currentSheetId,
+        moviePrintWidth: defaultMoviePrintWidth,
+        settings,
+        sheet,
+        visibilityFilter,
+        scaleValueObject,
+        scenes: currentSheetView !== SHEET_VIEW.TIMELINEVIEW ? undefined : scenes,
+        currentSecondsPerRow,
+        dataToEmbed,
+      };
+
+      if (platformRuntime.kind === 'native') {
+        this.setState({
+          savingMoviePrint: true,
+          nativeExportData: dataToSend,
+        });
+      } else {
+        this.setState(
+          { savingMoviePrint: true },
+          () => ipcRenderer.send(
+            'message-from-mainWindow-to-workerWindow',
+            'action-save-MoviePrint',
+            dataToSend,
+          ),
+        );
+      }
+    } catch (error) {
+      this.setState({
+        savingMoviePrint: false,
+        nativeExportData: undefined,
+      });
+      this.showMessage(
+        `MoviePrint could not be prepared for saving: ${error && error.message ? error.message : String(error)}`,
+        6000,
+        'error',
+      );
+      log.error('Could not prepare MoviePrint export:', error);
     }
   }
 
