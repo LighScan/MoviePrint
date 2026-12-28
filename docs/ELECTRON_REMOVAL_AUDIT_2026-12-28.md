@@ -124,3 +124,15 @@ The main React application listens for progress, file detail, poster frame, In/O
 ### Current implementation conclusion
 
 The native bridge does not yet replace this entire IPC contract. Do not remove the Electron workers or their handlers until the corresponding native operations and UI event contracts are implemented and covered by tests. A method existing in Swift is not proof of parity: verify the caller, payload, result, cancellation behaviour, and persisted side effects.
+
+
+## Progress update — renderer and native-host simplification
+
+- The native renderer now compiles for Safari 17, matching the WKWebView bundled with the supported macOS 14 baseline. The legacy Electron renderer target is retained only until the final Electron-source cleanup.
+- Renderer-originated events now use a local asynchronous JavaScript event bus. They no longer travel JavaScript → Swift → JavaScript. Native-originated events continue to use the Swift bridge.
+- The unused duplicate `nativeBridge.js` wrapper and its tests have been removed. The runtime adapter and Swift host now have an exact request-method contract test; the obsolete `app.emitEvent` round-trip handler has been removed.
+- Finder drag-and-drop is now handled by a native WKWebView subclass. It creates the same file descriptors as the native open panel and feeds the existing React dropzone, including drag-enter/leave feedback. The existing React UI and `onDrop` flow are reused.
+- The native macOS menus now include Undo/Redo, View zoom/full-screen/reload/reset, Help links, and the original single-window structure. Reset preserves the SQLite database file and clears the same Redux/frame-scan and WebKit website data used by the app's recovery path.
+- A real-video Swift integration test now checks metadata, JPEG frame extraction, and scene-scan cancellation using the repository fixture. The test intentionally cancels after the first progress callback to keep CI bounded.
+
+These changes are implemented but still require a successful latest end-to-end native package run and live macOS application testing. They are not yet a claim of full feature parity.
