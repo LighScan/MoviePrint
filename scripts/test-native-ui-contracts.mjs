@@ -214,3 +214,10 @@ test('unsupported video containers use a bundled LGPL FFmpeg fallback', () => {
   assert.ok(integrationTests.includes('testFFmpegFallbackOpensAndReadsMatroskaVideo'));
   assert.ok(integrationTests.includes('testFFmpegCanTranscodeMatroskaToAVFoundationCompatibleVideo'));
 });
+
+
+test('native movie import does not open the same media session twice', () => {
+  const app = read('app/containers/App.js');
+  assert.ok(app.includes('!filesToLoad.some(item => item.id === file.id)'));
+  assert.ok(app.includes('this.loadNativeMovie(firstFile.id, firstFile.path, firstFile.posterFrameId)'));
+});
