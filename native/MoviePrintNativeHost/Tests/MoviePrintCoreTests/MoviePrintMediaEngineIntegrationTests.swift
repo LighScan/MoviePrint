@@ -67,8 +67,6 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
 
         await engine.closeSession(fileId: fileId)
     }
-}
-
 
     func testFFmpegFallbackOpensAndReadsMatroskaVideo() async throws {
         let matroskaURL = sampleMovieURL
@@ -129,3 +127,4 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
             0
         )
     }
+}
