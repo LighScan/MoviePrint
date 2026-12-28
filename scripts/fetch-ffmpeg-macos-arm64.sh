@@ -48,6 +48,12 @@ for codec in h264 mpeg4 mpeg2video theora vp8 vp9; do
   }
 done
 
+ENCODERS="$("$TEMP_DIR/unpacked/ffmpeg" -hide_banner -encoders 2>&1)"
+grep -qi "h264_videotoolbox" <<<"$ENCODERS" || {
+  echo "FFmpeg is missing the VideoToolbox H.264 encoder required for native proxy conversion." >&2
+  exit 1
+}
+
 NONSYSTEM_LINKS="$(otool -L "$TEMP_DIR/unpacked/ffmpeg" | tail -n +2 | awk '{print $1}' | grep -vE '^/usr/lib/|^/System/Library/' || true)"
 if [[ -n "$NONSYSTEM_LINKS" ]]; then
   echo "FFmpeg has non-system dynamic dependencies:" >&2
