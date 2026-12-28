@@ -50,11 +50,11 @@ const forbiddenRuntimePatterns = [
   /\bipcRenderer\b/,
   /\bwindow\.require\s*\(\s*['"](?:fs|better-sqlite3|opencv4nodejs)['"]\s*\)/,
   /\brequire\s*\(\s*['"](?:better-sqlite3|opencv4nodejs)['"]\s*\)/,
-  /\\belectron-log\\b/,
-  /<webview\\b/i,
+  /\belectron-log\b/,
+  /<webview\b/i,
   /webViewPreload/,
 ];
-for (const file of walk('app').filter(file => /\\.(?:js|jsx|mjs|cjs|html|htm)$/.test(file))) {
+for (const file of walk('app').filter(file => /\.(?:js|jsx|mjs|cjs|html|htm)$/.test(file))) {
   const source = fs.readFileSync(file, 'utf8');
   for (const pattern of forbiddenRuntimePatterns) {
     if (pattern.test(source)) throw new Error(file + ' contains a forbidden Electron/Node runtime reference: ' + pattern);
