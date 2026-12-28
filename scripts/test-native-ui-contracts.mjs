@@ -244,3 +244,21 @@ test('native startup restores missing thumbnails without changing saved project 
   assert.ok(tests.includes('only-missing recapture preserves existing WebKit cache rows'));
   assert.ok(tests.includes('avoids opening a movie when all its thumbnails are cached'));
 });
+
+
+test('native HTML5 playback uses an authorised range-capable stream rather than a filesystem URL', () => {
+  const videoPlayer = read('app/components/VideoPlayer.js');
+  const runtimeAdapter = read('app/utils/runtimeAdapter.js');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const schemeHandler = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintVideoSchemeHandler.swift');
+  const byteRange = read('native/MoviePrintNativeHost/Sources/MoviePrintCore/MoviePrintByteRange.swift');
+  assert.ok(videoPlayer.includes('platformRuntime.playbackURL(file.id, path)'));
+  assert.ok(videoPlayer.includes('src={useNativeHTML5Source'));
+  assert.ok(runtimeAdapter.includes("bridge.request('media.playbackURL'"));
+  assert.ok(nativeHost.includes('case "media.playbackURL"'));
+  assert.ok(nativeHost.includes('setURLSchemeHandler(videoSchemeHandler, forURLScheme: "movieprint-video")'));
+  assert.ok(schemeHandler.includes('WKURLSchemeHandler'));
+  assert.ok(schemeHandler.includes('Content-Range'));
+  assert.ok(schemeHandler.includes('MoviePrintByteRange.parse'));
+  assert.ok(byteRange.includes('suffixLength'));
+});

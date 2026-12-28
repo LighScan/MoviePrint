@@ -143,6 +143,24 @@ test('native batch frame request preserves ordering and render options', async (
   }]);
 });
 
+test('native HTML5 playback returns only a host-authorised media URL', async () => {
+  const calls = [];
+  const runtime = createNativeRuntimeAdapter({
+    request: async (method, parameters = {}) => {
+      calls.push({ method, parameters });
+      return { url: 'movieprint-video://media/file-1' };
+    },
+    subscribe: () => () => {},
+  });
+  assert.deepEqual(await runtime.playbackURL('file-1', '/Movies/film.mkv'), {
+    url: 'movieprint-video://media/file-1',
+  });
+  assert.deepEqual(calls, [{
+    method: 'media.playbackURL',
+    parameters: { fileId: 'file-1', filePath: '/Movies/film.mkv' },
+  }]);
+});
+
 test('native video session and frame requests preserve their payloads', async () => {
   const calls = [];
   const runtime = createNativeRuntimeAdapter({

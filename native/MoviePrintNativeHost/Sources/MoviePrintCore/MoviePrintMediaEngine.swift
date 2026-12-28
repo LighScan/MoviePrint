@@ -102,6 +102,7 @@ public actor MoviePrintMediaEngine {
         let track: AVAssetTrack
         let generator: AVAssetImageGenerator
         let metadata: MoviePrintProbedMedia
+        let playbackURL: URL
     }
 
     private var sessions: [String: Session] = [:]
@@ -223,9 +224,21 @@ public actor MoviePrintMediaEngine {
             asset: asset,
             track: track,
             generator: generator,
-            metadata: metadata
+            metadata: metadata,
+            playbackURL: url
         )
         return metadata
+    }
+
+    /// Returns the authorised source or FFmpeg proxy URL used by this media session.
+    public func playbackURL(fileId: String, filePath: String) async throws -> URL {
+        if sessions[fileId] == nil {
+            _ = try await openSession(fileId: fileId, filePath: filePath)
+        }
+        guard let session = sessions[fileId] else {
+            throw MoviePrintMediaEngineError.sessionNotFound
+        }
+        return session.playbackURL
     }
 
     public func closeSession(fileId: String) {

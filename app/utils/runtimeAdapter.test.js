@@ -139,6 +139,21 @@ describe('runtimeAdapter', () => {
     });
   });
 
+  it('requests a native playback URL scoped to an authorised MoviePrint file ID', async () => {
+    const bridge = {
+      request: jest.fn().mockResolvedValue({ url: 'movieprint-video://media/file-1' }),
+      subscribe: jest.fn(),
+    };
+    const runtime = createNativeRuntimeAdapter(bridge);
+    await expect(runtime.playbackURL('file-1', '/Movies/film.mkv')).resolves.toEqual({
+      url: 'movieprint-video://media/file-1',
+    });
+    expect(bridge.request).toHaveBeenCalledWith('media.playbackURL', {
+      fileId: 'file-1',
+      filePath: '/Movies/film.mkv',
+    });
+  });
+
   it('opens native media sessions and returns decoded-frame descriptors', async () => {
     const bridge = {
       request: jest.fn().mockResolvedValue({

@@ -51,6 +51,7 @@ class VideoPlayer extends Component {
     super(props);
 
     this.nativeFrameRequestId = 0;
+    this.nativePlaybackRequestId = 0;
 
     this.state = {
       currentFrame: 0, // in frames
@@ -67,6 +68,9 @@ class VideoPlayer extends Component {
       showPlaybar: true,
       loadVideo: false,
       showHTML5Player: false,
+      nativePlaybackURL: undefined,
+      nativePlaybackLoading: false,
+      nativePlaybackError: undefined,
     };
 
     // this.onSaveThumbClick = this.onSaveThumbClick.bind(this);
@@ -146,8 +150,16 @@ class VideoPlayer extends Component {
   }
 
   componentDidUpdate(prevProps, prevState) {
-    const { jumpToFrameNumber, containerWidth, path, frameCount, allScenes, width } = this.props;
-    const { currentFrame, videoHeight } = this.state;
+    const { jumpToFrameNumber, containerWidth, path, frameCount, allScenes, width, file } = this.props;
+    const { currentFrame, videoHeight, showHTML5Player } = this.state;
+
+    if (
+      platformRuntime.kind === 'native' &&
+      showHTML5Player &&
+      (prevProps.path !== path || (prevProps.file && prevProps.file.id) !== (file && file.id))
+    ) {
+      this.loadNativeHTML5Player();
+    }
 
     if (jumpToFrameNumber !== undefined) {
       if (prevProps.jumpToFrameNumber !== jumpToFrameNumber) {
@@ -167,6 +179,7 @@ class VideoPlayer extends Component {
 
   componentWillUnmount() {
     this.nativeFrameRequestId += 1;
+    this.nativePlaybackRequestId += 1;
     document.removeEventListener('keydown', this.handleKeyPress);
   }
 
@@ -761,12 +774,69 @@ class VideoPlayer extends Component {
     }
   };
 
+  loadNativeHTML5Player = async () => {
+    const { file, path } = this.props;
+    const requestId = ++this.nativePlaybackRequestId;
+    if (!file || !file.id || !path) {
+      this.setState({
+        nativePlaybackLoading: false,
+        nativePlaybackError: 'The selected movie is unavailable for HTML5 playback.',
+      });
+      return;
+    }
+
+    this.setState({
+      nativePlaybackURL: undefined,
+      nativePlaybackLoading: true,
+      nativePlaybackError: undefined,
+    });
+
+    try {
+      const result = await platformRuntime.playbackURL(file.id, path);
+      if (requestId !== this.nativePlaybackRequestId) return;
+      if (!result || typeof result.url !== 'string' || !result.url.startsWith('movieprint-video://')) {
+        throw new Error('The native host did not return a valid video stream URL.');
+      }
+      this.setState({
+        nativePlaybackURL: result.url,
+        nativePlaybackLoading: false,
+        nativePlaybackError: undefined,
+      });
+    } catch (error) {
+      if (requestId !== this.nativePlaybackRequestId) return;
+      log.error('Could not prepare the native HTML5 player:', error);
+      this.setState({
+        nativePlaybackURL: undefined,
+        nativePlaybackLoading: false,
+        nativePlaybackError: error && error.message
+          ? error.message
+          : 'The selected movie could not be opened by the HTML5 player.',
+      });
+    }
+  };
+
   toggleHTML5Player(e) {
     e.target.blur(); // remove focus so button gets not triggered when clicking enter
     e.stopPropagation();
-    this.setState(prevState => ({
-      showHTML5Player: !prevState.showHTML5Player,
-    }));
+
+    const nextShowHTML5Player = !this.state.showHTML5Player;
+    if (platformRuntime.kind === 'native') {
+      if (!nextShowHTML5Player) {
+        this.nativePlaybackRequestId += 1;
+        this.setState({
+          showHTML5Player: false,
+          nativePlaybackURL: undefined,
+          nativePlaybackLoading: false,
+          nativePlaybackError: undefined,
+        });
+        return;
+      }
+      this.setState({ showHTML5Player: true });
+      this.loadNativeHTML5Player();
+      return;
+    }
+
+    this.setState({ showHTML5Player: nextShowHTML5Player });
   }
 
   saveFrame(e = undefined) {
@@ -813,6 +883,10 @@ class VideoPlayer extends Component {
     this.onDurationChange(frameCountToSeconds(frameCount));
     this.setState({
       loadVideo: false,
+      ...(platformRuntime.kind === 'native' && {
+        nativePlaybackLoading: false,
+        nativePlaybackError: 'The native video stream could not be played.',
+      }),
     });
   };
 
@@ -821,6 +895,8 @@ class VideoPlayer extends Component {
     // log.debug(this);
     this.setState({
       loadVideo: true,
+      nativePlaybackLoading: false,
+      nativePlaybackError: undefined,
     });
   };
 
@@ -838,7 +914,16 @@ class VideoPlayer extends Component {
       sheetType,
       thumbs,
     } = this.props;
-    const { showHTML5Player, showPlaybar, videoHeight, videoWidth } = this.state;
+    const {
+      showHTML5Player,
+      showPlaybar,
+      videoHeight,
+      videoWidth,
+      nativePlaybackURL,
+      nativePlaybackLoading,
+      nativePlaybackError,
+    } = this.state;
+    const useNativeHTML5Source = platformRuntime.kind === 'native';
 
     function over(event) {
       event.target.style.opacity = 1;
@@ -881,24 +966,34 @@ class VideoPlayer extends Component {
           />
           {showHTML5Player && (
             <>
-              <div className={`${styles.noVideoText}`}>The video format is not supported by this player</div>
-              <video
-                ref={el => {
-                  this.video = el;
-                }}
-                className={`${styles.videoOverlay}`}
-                controls={showPlaybar ? true : undefined}
-                muted
-                src={`${pathModule.dirname(path)}/${encodeURIComponent(pathModule.basename(path))}`}
-                width={videoWidth}
-                height={videoHeight}
-                onDurationChange={e => this.onDurationChange(e.target.duration)}
-                onTimeUpdate={e => this.updatePositionFromTime(e.target.currentTime)}
-                onLoadedData={this.onLoadedData}
-                onError={this.onVideoError}
-              >
-                <track kind="captions" />
-              </video>
+              {(nativePlaybackLoading || nativePlaybackError || !useNativeHTML5Source) && (
+                <div className={`${styles.noVideoText}`}>
+                  {nativePlaybackError || (nativePlaybackLoading
+                    ? 'Preparing video playback…'
+                    : 'The video format is not supported by this player')}
+                </div>
+              )}
+              {(!useNativeHTML5Source || nativePlaybackURL) && (
+                <video
+                  ref={el => {
+                    this.video = el;
+                  }}
+                  className={`${styles.videoOverlay}`}
+                  controls={showPlaybar ? true : undefined}
+                  muted
+                  src={useNativeHTML5Source
+                    ? nativePlaybackURL
+                    : `${pathModule.dirname(path)}/${encodeURIComponent(pathModule.basename(path))}`}
+                  width={videoWidth}
+                  height={videoHeight}
+                  onDurationChange={e => this.onDurationChange(e.target.duration)}
+                  onTimeUpdate={e => this.updatePositionFromTime(e.target.currentTime)}
+                  onLoadedData={this.onLoadedData}
+                  onError={this.onVideoError}
+                >
+                  <track kind="captions" />
+                </video>
+              )}
             </>
           )}
           <Popup

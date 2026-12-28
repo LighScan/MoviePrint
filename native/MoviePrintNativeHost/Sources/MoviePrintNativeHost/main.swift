@@ -216,6 +216,9 @@ struct MoviePrintWebView: NSViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = contentController
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        let videoSchemeHandler = MoviePrintVideoSchemeHandler()
+        configuration.setURLSchemeHandler(videoSchemeHandler, forURLScheme: "movieprint-video")
+        bridge.videoSchemeHandler = videoSchemeHandler
 
         let webView = MoviePrintDropWebView(frame: .zero, configuration: configuration)
         webView.fileDropHandler = bridge
@@ -315,6 +318,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     private var securityScopedURLs: [URL] = []
     private var database: MoviePrintSQLiteDatabase?
     private let mediaEngine = MoviePrintMediaEngine()
+    var videoSchemeHandler: MoviePrintVideoSchemeHandler?
     private var menuCommandObserver: NSObjectProtocol?
 
     override init() {
@@ -616,6 +620,18 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 "duration": metadata.duration
             ]
 
+        case "media.playbackURL":
+            guard let fileId = parameters["fileId"] as? String,
+                  let filePath = parameters["filePath"] as? String else {
+                throw MoviePrintBridgeError.invalidParameters("A file ID and video path are required for HTML5 playback.")
+            }
+            guard let videoSchemeHandler else {
+                throw MoviePrintBridgeError.operationFailed("The native video stream handler is unavailable.")
+            }
+            let sourceURL = try await mediaEngine.playbackURL(fileId: fileId, filePath: filePath)
+            videoSchemeHandler.setSourceURL(sourceURL, for: fileId)
+            return ["url": "movieprint-video://media/\(fileId)"]
+
         case "media.scanScenes":
             guard let fileId = parameters["fileId"] as? String,
                   let filePath = parameters["filePath"] as? String,
@@ -718,6 +734,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 throw MoviePrintBridgeError.invalidParameters("A file ID is required.")
             }
             await mediaEngine.closeSession(fileId: fileId)
+            videoSchemeHandler?.removeSourceURL(for: fileId)
             return ["closed": true]
 
         case "media.readFrames":
@@ -809,6 +826,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
 
         case "media.closeAllSessions":
             await mediaEngine.closeAllSessions()
+            videoSchemeHandler?.removeAllSourceURLs()
             return ["closed": true]
 
         case "files.readMoviePrint":

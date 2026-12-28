@@ -94,6 +94,8 @@ export const createNativeRuntimeAdapter = bridge => {
     appInfo: () => bridge.request('app.info'),
     openMediaSession: (fileId, filePath) =>
       bridge.request('media.openSession', { fileId, filePath }),
+    playbackURL: (fileId, filePath) =>
+      bridge.request('media.playbackURL', { fileId, filePath }),
     detectInOutPoints: (fileId, useRatio, options = {}) =>
       bridge.request('media.detectInOutPoints', { fileId, useRatio, ...options }),
     scanScenes: (fileId, filePath, useRatio, threshold, sheetId, transformObject, detectionMethod) =>
@@ -180,6 +182,7 @@ export const createElectronRuntimeAdapter = electron => {
         ipcRenderer.send('message-from-databaseWorkerWindow-to-mainWindow', event, ...args),
       ),
     openMediaSession: () => unsupported('Electron', 'media.openSession'),
+    playbackURL: () => unsupported('Electron', 'media.playbackURL'),
     detectInOutPoints: () => unsupported('Electron', 'media.detectInOutPoints'),
     scanScenes: () => unsupported('Electron', 'media.scanScenes'),
     cancelSceneScan: () => unsupported('Electron', 'media.cancelSceneScan'),
@@ -302,6 +305,7 @@ export const createUnavailableRuntimeAdapter = () =>
     }),
     appInfo: () => unsupported('browser', 'app.info'),
     openMediaSession: () => unsupported('browser', 'media.openSession'),
+    playbackURL: () => unsupported('browser', 'media.playbackURL'),
     detectInOutPoints: () => unsupported('browser', 'media.detectInOutPoints'),
     scanScenes: () => unsupported('browser', 'media.scanScenes'),
     cancelSceneScan: () => unsupported('browser', 'media.cancelSceneScan'),
