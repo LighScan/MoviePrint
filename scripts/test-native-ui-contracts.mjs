@@ -113,7 +113,7 @@ test('native bridge adapter methods all have matching Swift handlers', () => {
   const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
   const adapterMethods = [...adapter.matchAll(/bridge\.request\(\s*['"]([^'"]+)['"]/g)]
     .map(match => match[1]);
-  const nativeHandlers = [...nativeHost.matchAll(/case\s+"([^"]+)"/g)]
+  const nativeHandlers = [...nativeHost.matchAll(/case\s+"([a-z]+\.[^"]+)"/g)]
     .map(match => match[1]);
   assert.ok(adapterMethods.length > 0, 'native adapter must declare bridge methods');
   assert.equal(new Set(adapterMethods).size, adapterMethods.length, 'native adapter methods must be unique');
