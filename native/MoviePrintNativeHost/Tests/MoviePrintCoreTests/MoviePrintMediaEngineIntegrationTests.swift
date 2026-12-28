@@ -1,0 +1,66 @@
+import XCTest
+@testable import MoviePrintCore
+
+final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
+    private var sampleMovieURL: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("resources/test_files/test_movie_1.mp4")
+    }
+
+    func testNativeMediaEngineOpensReadsAndScansTheBundledVideoFixture() async throws {
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: sampleMovieURL.path),
+            "The native media integration fixture must be present in the repository."
+        )
+
+        let engine = MoviePrintMediaEngine()
+        let fileId = "native-media-integration-fixture"
+        let metadata = try await engine.openSession(
+            fileId: fileId,
+            filePath: sampleMovieURL.path
+        )
+
+        XCTAssertGreaterThan(metadata.frameCount, 0)
+        XCTAssertGreaterThan(metadata.width, 0)
+        XCTAssertGreaterThan(metadata.height, 0)
+        XCTAssertGreaterThan(metadata.fps, 0)
+        XCTAssertGreaterThan(metadata.duration, 0)
+
+        let transform = MoviePrintTransform()
+        let request = try MoviePrintFrameCaptureRequest(
+            fileId: fileId,
+            frameNumber: 0,
+            useRatio: false,
+            frameSize: 320,
+            imageFormat: .jpg,
+            jpegQuality: 85,
+            transformObject: transform,
+            useAspectRatio: false
+        )
+        let firstFrame = try await engine.readFrame(request, transform: transform)
+        XCTAssertFalse(firstFrame.data.isEmpty)
+        XCTAssertEqual(firstFrame.mimeType, "image/jpeg")
+        XCTAssertGreaterThan(firstFrame.width, 0)
+        XCTAssertGreaterThan(firstFrame.height, 0)
+
+        let scan = try await engine.scanScenes(
+            fileId: fileId,
+            filePath: sampleMovieURL.path,
+            sheetId: "native-media-integration-sheet",
+            useRatio: false,
+            threshold: 6,
+            transform: transform,
+            detectionMethod: .meanAverage
+        )
+        XCTAssertFalse(scan.cancelled)
+        XCTAssertGreaterThan(scan.frameCount, 0)
+        XCTAssertEqual(scan.records.count, scan.frameCount)
+        XCTAssertTrue(scan.records.contains { $0.differenceValue != nil })
+
+        await engine.closeSession(fileId: fileId)
+    }
+}
