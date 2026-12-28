@@ -16,14 +16,43 @@ class ErrorBoundary extends Component {
 
     this.onReloadClick = this.onReloadClick.bind(this);
     this.onResetClick = this.onResetClick.bind(this);
+    this.handleWindowError = this.handleWindowError.bind(this);
+    this.handleUnhandledRejection = this.handleUnhandledRejection.bind(this);
+  }
+
+  componentDidMount() {
+    window.addEventListener('error', this.handleWindowError);
+    window.addEventListener('unhandledrejection', this.handleUnhandledRejection);
+  }
+
+  componentWillUnmount() {
+    window.removeEventListener('error', this.handleWindowError);
+    window.removeEventListener('unhandledrejection', this.handleUnhandledRejection);
+  }
+
+  handleWindowError(event) {
+    log.error(
+      'Uncaught JavaScript error:',
+      event.error || event.message || 'Unknown error',
+      {
+        filename: event.filename,
+        line: event.lineno,
+        column: event.colno,
+      },
+    );
+  }
+
+  handleUnhandledRejection(event) {
+    log.error('Unhandled JavaScript promise rejection:', event.reason || 'Unknown rejection');
   }
 
   componentDidCatch(error, info) {
-    // Display fallback UI
     this.setState({ hasError: true });
-    // You can also log the error to an error reporting service
-    log.error(error);
-    log.warn(info);
+    log.error(
+      'React error boundary caught an exception:',
+      error,
+      info && info.componentStack,
+    );
   }
 
   onReloadClick() {
