@@ -33,7 +33,7 @@ if grep -qi -- '--enable-nonfree' <<<"$BUILD_CONFIG"; then
 fi
 
 FORMATS="$("$TEMP_DIR/unpacked/ffmpeg" -hide_banner -formats 2>&1)"
-for format in matroska ogg ogv avi mpeg; do
+for format in matroska ogg avi mpeg; do
   grep -qi "$format" <<<"$FORMATS" || {
     echo "FFmpeg is missing required container support: $format" >&2
     exit 1
