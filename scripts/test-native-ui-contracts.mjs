@@ -141,6 +141,8 @@ test('native renderer is transpiled for the Safari version bundled with macOS 14
 test('native macOS menus preserve MoviePrint undo, view, help and reset commands', () => {
   const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
   const app = read('app/index.js');
+  assert.ok(nativeHost.includes('CommandGroup(replacing: .newItem) {}'));
+  assert.ok(nativeHost.includes('Button("Main window")'));
   assert.ok(nativeHost.includes('CommandGroup(replacing: .undoRedo)'));
   assert.ok(nativeHost.includes('CommandMenu("View")'));
   assert.ok(nativeHost.includes('Button("Fit MoviePrint")'));
