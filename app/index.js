@@ -20,9 +20,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   });
 
   window.addEventListener('unhandledrejection', event => {
-    const reason = event.reason instanceof Error
-      ? event.reason
-      : new Error(typeof event.reason === 'string' ? event.reason : JSON.stringify(event.reason));
+    const reason = event.reason instanceof Error ? event.reason : new Error(String(event.reason));
     log.error('Unhandled promise rejection:', reason);
   });
 }
