@@ -6,7 +6,7 @@ VERSION="7.1.1"
 EXPECTED_SHA256="31a56b291f0a91dc43d0d79d2a3d326b4c3bc1915a424b361ca6af6b791cc5fc"
 ASSET="ffmpeg-$VERSION-macos-arm64.zip"
 URL="https://github.com/myndrai/myndr-ffmpeg-lgpl/releases/download/$TAG/$ASSET"
-DESTINATION="\${1:-ffmpeg-dist}"
+DESTINATION="${1:-ffmpeg-dist}"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 

@@ -11,7 +11,7 @@ on:
 
 concurrency:
   group: native-arm64-crosscompile-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
