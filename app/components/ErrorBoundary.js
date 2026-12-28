@@ -31,7 +31,7 @@ class ErrorBoundary extends Component {
   }
 
   handleWindowError(event) {
-    log.error(
+    this.diagnosticLogPromise = log.error(
       'Uncaught JavaScript error:',
       event.error || event.message || 'Unknown error',
       {
@@ -43,12 +43,15 @@ class ErrorBoundary extends Component {
   }
 
   handleUnhandledRejection(event) {
-    log.error('Unhandled JavaScript promise rejection:', event.reason || 'Unknown rejection');
+    this.diagnosticLogPromise = log.error(
+      'Unhandled JavaScript promise rejection:',
+      event.reason || 'Unknown rejection',
+    );
   }
 
   componentDidCatch(error, info) {
     this.setState({ hasError: true });
-    log.error(
+    this.diagnosticLogPromise = log.error(
       'React error boundary caught an exception:',
       error,
       info && info.componentStack,
@@ -58,7 +61,9 @@ class ErrorBoundary extends Component {
   onReloadClick() {
     log.info('reloadclick');
     if (platformRuntime.kind === 'native') {
-      window.location.reload();
+      Promise.resolve(this.diagnosticLogPromise)
+        .catch(() => undefined)
+        .then(() => window.location.reload());
       return;
     }
     ipcRenderer.send('reload-application');
@@ -96,6 +101,11 @@ class ErrorBoundary extends Component {
         <div className={`${styles.ErrorContainer}`}>
           <div className={`${styles.ErrorContent}`}>
             SOMETHING WENT WRONG
+            <div className={styles.ErrorDetails}>
+              A diagnostic log is being saved to your Desktop:
+              <br />
+              MoviePrint-Error.log
+            </div>
             {/* <Divider /> */}
             <Button.Group
               size="huge"
