@@ -107,7 +107,7 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
         await engine.closeSession(fileId: fileId)
     }
 
-    func testFFmpegCanTranscodeMatroskaToAVFoundationCompatibleVideo() throws {
+    func testFFmpegCanTranscodeMatroskaToAVFoundationCompatibleVideo() async throws {
         let matroskaURL = sampleMovieURL
             .deletingLastPathComponent()
             .appendingPathComponent("test_movie_1.mkv")
@@ -126,5 +126,26 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
             (try FileManager.default.attributesOfItem(atPath: proxyURL.path)[.size] as? NSNumber)?.intValue ?? 0,
             0
         )
+
+        let engine = MoviePrintMediaEngine()
+        let metadata = try await engine.openSession(
+            fileId: "native-matroska-transcoded-session",
+            filePath: proxyURL.path
+        )
+        XCTAssertGreaterThan(metadata.frameCount, 0)
+        let transform = MoviePrintTransform()
+        let request = try MoviePrintFrameCaptureRequest(
+            fileId: "native-matroska-transcoded-session",
+            frameNumber: 0,
+            useRatio: false,
+            frameSize: 320,
+            imageFormat: .jpg,
+            jpegQuality: 85,
+            transformObject: transform,
+            useAspectRatio: false
+        )
+        let frame = try await engine.readFrame(request, transform: transform)
+        XCTAssertFalse(frame.data.isEmpty)
+        await engine.closeSession(fileId: "native-matroska-transcoded-session")
     }
 }
