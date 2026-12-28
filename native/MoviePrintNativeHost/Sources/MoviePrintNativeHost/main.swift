@@ -994,7 +994,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         }
 
         let timestamp = ISO8601DateFormatter().string(from: Date())
-        let entry = "\(timestamp) [\(level.uppercased())] \(message)\\n"
+        let entry = "\(timestamp) [\(level.uppercased())] \(message)\n"
         let handle = try FileHandle(forWritingTo: logURL)
         defer { try? handle.close() }
         try handle.seekToEnd()
