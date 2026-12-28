@@ -198,7 +198,7 @@ jobs:
 
   commit-compatible-dependencies:
     name: Commit refreshed compatible dependency versions
-    needs: [renderer-browser, renderer-tests, swift-tests, commit-compatible-dependencies]
+    needs: [renderer-browser, renderer-tests, swift-tests, swift-host]
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
