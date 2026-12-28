@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -119,10 +119,10 @@ test('native bridge adapter methods all have matching Swift handlers', () => {
   assert.equal(new Set(adapterMethods).size, adapterMethods.length, 'native adapter methods must be unique');
   assert.deepEqual(
     [...new Set(adapterMethods)].sort(),
-    [...new Set(nativeHandlers.filter(method => method !== 'app.emitEvent'))].sort(),
-    'JavaScript runtime adapter methods must each have one matching Swift handler',
+    [...new Set(nativeHandlers)].sort(),
+    'JavaScript runtime adapter and Swift host must expose exactly the same request methods',
   );
-  assert.ok(nativeHandlers.includes('app.emitEvent'), 'legacy nativePlatform compatibility remains available');
+  assert.ok(!nativeHandlers.includes('app.emitEvent'), 'renderer-owned events must not use a Swift round-trip');
 });
 
 
@@ -157,18 +157,31 @@ test('native macOS menus preserve MoviePrint undo, view, help and reset commands
 });
 
 
-test('legacy nativeBridge wrapper is not imported by the production renderer', () => {
+test('the renderer uses one native bridge implementation', () => {
   const findImports = directory => readdirSync(new URL(`../${directory}/`, import.meta.url), { withFileTypes: true })
     .flatMap(entry => {
       const relativePath = `${directory}/${entry.name}`;
       if (entry.isDirectory()) return findImports(relativePath);
-      if (!/\.jsx?$/.test(entry.name) || entry.name.endsWith('.test.js') || entry.name === 'nativeBridge.js') {
-        return [];
-      }
+      if (!/\.jsx?$/.test(entry.name) || entry.name.endsWith('.test.js')) return [];
       const source = read(relativePath);
       return /(?:from\s+|require\()(['"])[^'"]*nativeBridge(?:\.js)?\1/.test(source)
         ? [relativePath]
         : [];
     });
+  assert.equal(existsSync(new URL('../app/utils/nativeBridge.js', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../app/utils/nativeBridge.test.js', import.meta.url)), false);
   assert.deepEqual(findImports('app'), [], 'production code must use the single runtimeAdapter bridge');
+});
+
+test('native Finder drag-and-drop preserves the original MoviePrint dropzone flow', () => {
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const app = read('app/containers/App.js');
+  assert.ok(nativeHost.includes('final class MoviePrintDropWebView: WKWebView'));
+  assert.ok(nativeHost.includes('registerForDraggedTypes([.fileURL])'));
+  assert.ok(nativeHost.includes('handleDroppedFiles(_ urls: [URL])'));
+  assert.ok(nativeHost.includes('emit(event: "native-files-dropped"'));
+  assert.ok(app.includes("platformRuntime.subscribe('native-files-dropped'"));
+  assert.ok(app.includes('this.onDrop(Array.isArray(files) ? files : [])'));
+  assert.ok(app.includes("platformRuntime.subscribe('native-files-drag-entered'"));
+  assert.ok(app.includes("platformRuntime.subscribe('native-files-drag-exited'"));
 });
