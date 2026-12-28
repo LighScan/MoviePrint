@@ -131,6 +131,9 @@ public actor MoviePrintMediaEngine {
             do {
                 return try await openAVFoundationSession(fileId: fileId, url: remuxURL, sourceURL: sourceURL)
             } catch {
+                // A failed AVFoundation open can indicate an interrupted or stale
+                // non-empty proxy. Discard both cached variants before retrying.
+                try MoviePrintFFmpegProxy.invalidateProxies(for: sourceURL, fileId: fileId)
                 let transcodedURL = try MoviePrintFFmpegProxy.prepareProxy(
                     for: sourceURL,
                     fileId: fileId,
@@ -147,6 +150,9 @@ public actor MoviePrintMediaEngine {
             do {
                 return try await openAVFoundationSession(fileId: fileId, url: remuxURL, sourceURL: sourceURL)
             } catch {
+                // A failed AVFoundation open can indicate an interrupted or stale
+                // non-empty proxy. Discard both cached variants before retrying.
+                try MoviePrintFFmpegProxy.invalidateProxies(for: sourceURL, fileId: fileId)
                 let transcodedURL = try MoviePrintFFmpegProxy.prepareProxy(
                     for: sourceURL,
                     fileId: fileId,

@@ -119,6 +119,50 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
     }
 
 
+    func testInvalidCachedProxyIsRegenerated() async throws {
+        let matroskaURL = sampleMovieURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("test_movie_1.mkv")
+        try XCTSkipUnless(
+            FileManager.default.fileExists(atPath: matroskaURL.path),
+            "The workflow generates the Matroska fixture with the bundled FFmpeg binary."
+        )
+
+        let engine = MoviePrintMediaEngine()
+        let fileId = "native-invalid-proxy-cache-fixture"
+        defer {
+            try? MoviePrintFFmpegProxy.invalidateProxies(for: matroskaURL, fileId: fileId)
+        }
+
+        _ = try await engine.openSession(fileId: fileId, filePath: matroskaURL.path)
+        let cachedProxyURL = try await engine.playbackURL(fileId: fileId, filePath: matroskaURL.path)
+        await engine.closeSession(fileId: fileId)
+
+        // Simulate an interrupted conversion leaving a non-empty but invalid MP4.
+        try Data("incomplete".utf8).write(to: cachedProxyURL, options: .atomic)
+
+        let metadata = try await engine.openSession(fileId: fileId, filePath: matroskaURL.path)
+        XCTAssertGreaterThan(metadata.frameCount, 0)
+        let rebuiltProxyURL = try await engine.playbackURL(fileId: fileId, filePath: matroskaURL.path)
+        let rebuiltData = try Data(contentsOf: rebuiltProxyURL)
+        XCTAssertGreaterThan(rebuiltData.count, "incomplete".utf8.count)
+
+        let transform = MoviePrintTransform()
+        let request = try MoviePrintFrameCaptureRequest(
+            fileId: fileId,
+            frameNumber: 0,
+            useRatio: false,
+            frameSize: 320,
+            imageFormat: .jpg,
+            jpegQuality: 85,
+            transformObject: transform,
+            useAspectRatio: false
+        )
+        let frame = try await engine.readFrame(request, transform: transform)
+        XCTAssertFalse(frame.data.isEmpty)
+        await engine.closeSession(fileId: fileId)
+    }
+
     func testFFmpegFallbackOpensAndReadsLegacyVideoContainers() async throws {
         let fixtureDirectory = sampleMovieURL.deletingLastPathComponent()
         let engine = MoviePrintMediaEngine()

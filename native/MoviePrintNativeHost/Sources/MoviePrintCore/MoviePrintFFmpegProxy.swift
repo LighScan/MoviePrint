@@ -111,6 +111,18 @@ public enum MoviePrintFFmpegProxy {
         }
     }
 
+    public static func invalidateProxies(for sourceURL: URL, fileId: String) throws {
+        let directory = try proxyCacheDirectory()
+        let key = cacheKey(for: sourceURL, fileId: fileId)
+        for mode in ["remux", "h264"] {
+            let cachedURL = directory.appendingPathComponent("\(key)-\(mode).mp4")
+            if FileManager.default.fileExists(atPath: cachedURL.path) {
+                try FileManager.default.removeItem(at: cachedURL)
+            }
+        }
+    }
+
+
     private static func executableURL() throws -> URL {
         if let configuredPath = ProcessInfo.processInfo.environment["MOVIEPRINT_FFMPEG_PATH"],
            FileManager.default.isExecutableFile(atPath: configuredPath) {
