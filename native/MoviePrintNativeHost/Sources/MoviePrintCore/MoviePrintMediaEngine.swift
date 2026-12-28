@@ -102,6 +102,7 @@ public actor MoviePrintMediaEngine {
         let track: AVAssetTrack
         let generator: AVAssetImageGenerator
         let metadata: MoviePrintProbedMedia
+        let sourceURL: URL
         let playbackURL: URL
     }
 
@@ -128,37 +129,38 @@ public actor MoviePrintMediaEngine {
         if MoviePrintFFmpegProxy.requiresProxy(for: sourceURL) {
             let remuxURL = try MoviePrintFFmpegProxy.prepareProxy(for: sourceURL, fileId: fileId)
             do {
-                return try await openAVFoundationSession(fileId: fileId, url: remuxURL)
+                return try await openAVFoundationSession(fileId: fileId, url: remuxURL, sourceURL: sourceURL)
             } catch {
                 let transcodedURL = try MoviePrintFFmpegProxy.prepareProxy(
                     for: sourceURL,
                     fileId: fileId,
                     forceTranscode: true
                 )
-                return try await openAVFoundationSession(fileId: fileId, url: transcodedURL)
+                return try await openAVFoundationSession(fileId: fileId, url: transcodedURL, sourceURL: sourceURL)
             }
         }
 
         do {
-            return try await openAVFoundationSession(fileId: fileId, url: sourceURL)
+            return try await openAVFoundationSession(fileId: fileId, url: sourceURL, sourceURL: sourceURL)
         } catch {
             let remuxURL = try MoviePrintFFmpegProxy.prepareProxy(for: sourceURL, fileId: fileId)
             do {
-                return try await openAVFoundationSession(fileId: fileId, url: remuxURL)
+                return try await openAVFoundationSession(fileId: fileId, url: remuxURL, sourceURL: sourceURL)
             } catch {
                 let transcodedURL = try MoviePrintFFmpegProxy.prepareProxy(
                     for: sourceURL,
                     fileId: fileId,
                     forceTranscode: true
                 )
-                return try await openAVFoundationSession(fileId: fileId, url: transcodedURL)
+                return try await openAVFoundationSession(fileId: fileId, url: transcodedURL, sourceURL: sourceURL)
             }
         }
     }
 
     private func openAVFoundationSession(
         fileId: String,
-        url: URL
+        url: URL,
+        sourceURL: URL
     ) async throws -> MoviePrintProbedMedia {
         let asset = AVURLAsset(url: url)
         let tracks = try await asset.loadTracks(withMediaType: .video)
@@ -225,14 +227,20 @@ public actor MoviePrintMediaEngine {
             track: track,
             generator: generator,
             metadata: metadata,
-            playbackURL: url
+            sourceURL: sourceURL.standardizedFileURL,
+            playbackURL: url.standardizedFileURL
         )
         return metadata
     }
 
     /// Returns the authorised source or FFmpeg proxy URL used by this media session.
     public func playbackURL(fileId: String, filePath: String) async throws -> URL {
-        if sessions[fileId] == nil {
+        let requestedSourceURL = URL(fileURLWithPath: filePath).standardizedFileURL
+        if let session = sessions[fileId] {
+            if session.sourceURL != requestedSourceURL {
+                _ = try await openSession(fileId: fileId, filePath: filePath)
+            }
+        } else {
             _ = try await openSession(fileId: fileId, filePath: filePath)
         }
         guard let session = sessions[fileId] else {

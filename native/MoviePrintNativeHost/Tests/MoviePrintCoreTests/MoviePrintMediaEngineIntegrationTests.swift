@@ -107,6 +107,14 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
         XCTAssertFalse(frame.data.isEmpty)
         XCTAssertEqual(frame.mimeType, "image/jpeg")
 
+        // Reusing a MoviePrint file ID for a replacement movie must not return
+        // the first movie's stale registered HTML5 playback URL.
+        let replacementPlaybackURL = try await engine.playbackURL(
+            fileId: fileId,
+            filePath: sampleMovieURL.path
+        )
+        XCTAssertEqual(replacementPlaybackURL.standardizedFileURL, sampleMovieURL.standardizedFileURL)
+
         await engine.closeSession(fileId: fileId)
     }
 

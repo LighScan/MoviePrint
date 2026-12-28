@@ -789,6 +789,7 @@ class VideoPlayer extends Component {
       nativePlaybackURL: undefined,
       nativePlaybackLoading: true,
       nativePlaybackError: undefined,
+      loadVideo: false,
     });
 
     try {
@@ -828,6 +829,7 @@ class VideoPlayer extends Component {
           nativePlaybackURL: undefined,
           nativePlaybackLoading: false,
           nativePlaybackError: undefined,
+          loadVideo: false,
         });
         return;
       }

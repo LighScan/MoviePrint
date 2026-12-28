@@ -262,3 +262,15 @@ test('native HTML5 playback uses an authorised range-capable stream rather than 
   assert.ok(schemeHandler.includes('MoviePrintByteRange.parse'));
   assert.ok(byteRange.includes('suffixLength'));
 });
+
+
+test('native player invalidates stale load state when preparing or hiding a new stream', () => {
+  const videoPlayer = read('app/components/VideoPlayer.js');
+  const mediaEngine = read('native/MoviePrintNativeHost/Sources/MoviePrintCore/MoviePrintMediaEngine.swift');
+  const integrationTests = read('native/MoviePrintNativeHost/Tests/MoviePrintCoreTests/MoviePrintMediaEngineIntegrationTests.swift');
+  assert.ok(videoPlayer.includes('nativePlaybackLoading: true,\n      nativePlaybackError: undefined,\n      loadVideo: false'));
+  assert.ok(videoPlayer.includes('nativePlaybackError: undefined,\n          loadVideo: false'));
+  assert.ok(mediaEngine.includes('let sourceURL: URL'));
+  assert.ok(mediaEngine.includes('session.sourceURL != requestedSourceURL'));
+  assert.ok(integrationTests.includes('replacement movie must not return'));
+});
