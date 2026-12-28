@@ -1,0 +1,66 @@
+# Electron removal audit — 2026-12-28
+
+Target branch: `macos-native-arm64`
+
+## Decision
+
+The product target is a native Apple Silicon macOS application with no Electron runtime and no Rosetta 2 dependency. Keep the existing React renderer, component tree, CSS, fonts, icons, labels, and interaction model as the visual baseline. Swift/AppKit owns macOS integration; WKWebView hosts the existing renderer.
+
+A JavaScript-to-Swift interface is still required for native macOS services. The goal is not to eliminate that interface, but to keep it small, typed, versioned, and limited to operations that genuinely require native access. Electron and its IPC model must not remain in the shipped app.
+
+## Source audit
+
+The current branch is a hybrid migration state, not yet a complete Electron removal:
+
+- The original renderer remains React 16.12 and the root package still declares Electron 7.1.11 and electron-builder.
+- The current native build uses a browser-targeted renderer bundle and a Swift/AppKit + WKWebView host. The native package workflow installs JavaScript dependencies with scripts disabled and packages the Swift host, not Electron.
+- The legacy Electron implementation remains in source as a fallback/reference. This is useful during migration but must be removed from the final native-only product once parity gates pass.
+- A source scan found Electron/IPC dependencies in `app/main.dev.js`, `app/worker_opencv.js`, `app/worker_database.js`, `app/containers/App.js`, `app/worker_printPDF.html`, and `app/webViewPreload.js`.
+- Legacy worker responsibilities include video decoding/analysis, IndexedDB image-cache orchestration, SQLite scan data, face analysis, and print/PDF.
+- The existing Electron main process contains 22 named lifecycle, file, inter-window, and print IPC channels. The OpenCV worker and database worker also retain legacy IPC channel handlers. These are not safe to delete until each consumer has a verified native replacement.
+- The Swift host currently implements 32 named bridge request handlers, mirrored by the runtime adapter. This is a bounded service interface, but the codebase also contains a second JS native bridge wrapper; its usage must be verified before consolidation.
+- The current native runtime adapter explicitly rejects legacy IPC channels that have not been ported. This is preferable to silently pretending that unsupported features work.
+
+## Feature and compatibility gates
+
+The following are release blockers, not optional enhancements:
+
+1. Import one or many videos, drag/drop, replacement of missing media, metadata, poster frames, and supported file formats.
+2. Video playback, scrubbing, exact frame selection, transforms, thumbnail capture, caching, and recapture.
+3. Both original shot-detection algorithms, fade In/Out detection, progress, cancellation, incremental scene queues, scene grid, and timeline.
+4. Full face pipeline: detection models, landmarks, age/gender fields, descriptors, face IDs, grouping, filtering, and face-based sheets.
+5. Every grid/layout/editing operation, including add/move/hide/sort, In/Out, undo/redo, batch MoviePrint creation, and settings.
+6. Individual thumbnail export, JPG/PNG MoviePrint export, dimensions, naming templates, overwrite behaviour, embedded PNG metadata, import/re-edit round-trip, and batch completion.
+7. PDF/print, app menus, preferences, shortcuts, update checking, contact-us action, Finder integration, logging, and recovery/error handling.
+8. Existing SQLite and Redux state compatibility, IndexedDB/cache handling, file permissions, restart/reopen, and missing-source recovery.
+9. Offline/local processing and arm64-only executable with no Electron or Intel runtime dependency.
+
+## Visual baseline
+
+The owner-provided `Archief.zip` contains ten application-state screenshots and one exported MoviePrint image. Their states and visual requirements are documented in:
+
+- `docs/REFERENCE_SCREENSHOTS.md`
+- `docs/UI_VISUAL_PRESERVATION.md`
+
+The React UI must remain the source of truth. Compare the native build against those references at the same logical window size and display scale. Compare the exported image separately. Only unavoidable macOS-owned chrome may be excluded from screenshot comparisons.
+
+## Known parity risks requiring work
+
+- Some legacy App.js and worker paths still call Electron IPC directly.
+- The native MediaEngine uses AVFoundation. It must be compared against the original OpenCV implementation for frame indices, codec/variable-frame-rate handling, image pixels, transforms, fade points, scene boundaries, colours, progress, and cancellation.
+- The face-api.js model-loading and full face-result parity must be verified inside the packaged WKWebView.
+- IndexedDB frame-cache behaviour must be reconciled with WKWebView's separate browser data store. Existing SQLite and Redux data must be preserved; no reset or destructive migration is acceptable.
+- PDF/print and less-common import/export modes remain unverified.
+- Existing native contact-sheet export fixes and Desktop diagnostic logging are not proof of end-to-end feature parity.
+
+## Removal policy
+
+Do not remove Electron packages, workers, IPC code, OpenCV bindings, or legacy persistence code until:
+
+- each feature has a mapped native implementation;
+- all legacy event/payload contracts have either been preserved or deliberately replaced with tested equivalents;
+- automated tests pass;
+- the native app has passed live macOS end-to-end tests using representative videos and copies of existing user data;
+- visual comparisons and export-output comparisons pass.
+
+After those gates pass, remove Electron dependencies, main-process/preload code, legacy worker windows, Electron-specific packaging, and obsolete native addons in one deliberate cleanup pass. Then run a repository-wide scan to prove the shipped app and build pipeline no longer contain Electron or Rosetta dependencies.
