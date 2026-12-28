@@ -194,11 +194,14 @@ class WorkerApp extends Component {
     }
 
     this.exportStarted = false;
-    const visibleThumbs = getVisibleThumbs(sentData.sheet.thumbsArray, sentData.visibilityFilter);
-    const frameSize = getFrameSize(sentData);
 
     if (platformRuntime.kind === 'native') {
       try {
+        const thumbsArray = Array.isArray(sentData.sheet.thumbsArray)
+          ? sentData.sheet.thumbsArray
+          : [];
+        const visibleThumbs = getVisibleThumbs(thumbsArray, sentData.visibilityFilter);
+        const frameSize = getFrameSize(sentData);
         const base64Object = await this.captureNativeThumbs(sentData, visibleThumbs, frameSize);
         this.setState({
           savingMoviePrint: true,
@@ -214,6 +217,8 @@ class WorkerApp extends Component {
       return;
     }
 
+    const visibleThumbs = getVisibleThumbs(sentData.sheet.thumbsArray, sentData.visibilityFilter);
+    const frameSize = getFrameSize(sentData);
     const base64Object = getBase64Object(
       sentData.file.path,
       sentData.file.useRatio,
