@@ -176,7 +176,6 @@ import {
   setDefaultTimelineViewMinDisplaySceneLengthInFrames,
   setDefaultTimelineViewSecondsPerRow,
   setDefaultTimelineViewWidthScale,
-  setEmailAddress,
   setView,
   setVisibilityFilter,
   setZoomLevel,
@@ -225,7 +224,6 @@ import {
   SORT_METHOD,
   THUMB_SELECTION,
   TRANSFORMOBJECT_INIT,
-  URL_FEEDBACK_FORM,
   URL_GITHUB_LATEST_RELEASE_API,
   URL_GITHUB_RELEASES_PAGE,
   VIEW,
@@ -362,7 +360,6 @@ class App extends Component {
   constructor() {
     super();
 
-    this.webviewRef = React.createRef();
     this.dropzoneRef = React.createRef();
     this.videoPlayer = React.createRef();
 
@@ -395,9 +392,6 @@ class App extends Component {
         which: undefined,
       },
       filesToLoad: [],
-      showFeedbackForm: false,
-      feedbackFormIsLoading: false,
-      intendToCloseFeedbackForm: false,
       opencvVideo: undefined,
       appInfo: undefined,
       showScrubWindow: false,
@@ -453,7 +447,6 @@ class App extends Component {
     this.onMergeSceneClick = this.onMergeSceneClick.bind(this);
     this.openMoviesDialog = this.openMoviesDialog.bind(this);
     this.onOpenFeedbackForm = this.onOpenFeedbackForm.bind(this);
-    this.onCloseFeedbackForm = this.onCloseFeedbackForm.bind(this);
     this.onSaveMoviePrint = this.onSaveMoviePrint.bind(this);
     this.onSaveAllMoviePrints = this.onSaveAllMoviePrints.bind(this);
 
@@ -1513,7 +1506,7 @@ class App extends Component {
     // this.props.keyPressAction(event.keyCode);
 
     // only listen to key events when feedback form is not shown
-    if (!this.state.showFeedbackForm && event.target.tagName !== 'INPUT') {
+    if (event.target.tagName !== 'INPUT') {
       const { dispatch } = this.props;
       const {
         currentFileId,
@@ -3695,11 +3688,6 @@ class App extends Component {
     });
   }
 
-  onCloseFeedbackForm() {
-    log.debug('onCloseFeedbackForm');
-    this.setState({ showFeedbackForm: false });
-  }
-
   onChangeRow = value => {
     this.setState({ thumbCountTemp: this.state.columnCountTemp * value });
     this.updateScaleValue();
@@ -4681,7 +4669,6 @@ ${exportObject}`;
   render() {
     const {
       dropzoneActive,
-      feedbackFormIsLoading,
       objectUrlObjects,
       scaleValueObject,
       opencvVideo,
@@ -5300,106 +5287,6 @@ ${exportObject}`;
                     )}
                   </div>
                 </div>
-                <Modal
-                  open={this.state.showFeedbackForm}
-                  onClose={() => this.setState({ intendToCloseFeedbackForm: true })}
-                  closeIcon
-                  // closeOnEscape={false}
-                  // closeOnRootNodeClick={false}
-                  // basic
-                  // size='fullscreen'
-                  // style={{
-                  //   marginTop: 0,
-                  //   height: '80vh',
-                  // }}
-                  className={styles.feedbackFormModal}
-                  onMount={() => {
-                    setTimeout(() => {
-                      this.webviewRef.current.addEventListener('ipc-message', event => {
-                        // log.debug(event);
-                        log.debug(event.channel);
-                        if (event.channel === 'wpcf7mailsent') {
-                          const rememberEmail =
-                            event.args[0].findIndex(argument => argument.name === 'checkbox-remember-email[]') >= 0;
-                          if (rememberEmail) {
-                            const emailAddressFromForm = event.args[0].find(argument => argument.name === 'your-email')
-                              .value;
-                            dispatch(setEmailAddress(emailAddressFromForm));
-                          }
-                          this.onCloseFeedbackForm();
-                        }
-                      });
-                      // stop showing loader when done loading
-                      this.webviewRef.current.addEventListener('did-stop-loading', () => {
-                        this.setState({
-                          feedbackFormIsLoading: false,
-                        });
-                      });
-                    }, 300); // wait a tiny bit until webview is mounted
-                  }}
-                >
-                  <Modal.Content
-                    // scrolling
-                    style={
-                      {
-                        // overflow: 'auto',
-                        // height: '80vh',
-                      }
-                    }
-                  >
-                    {feedbackFormIsLoading && (
-                      <Dimmer active inverted>
-                        <Loader inverted>Loading</Loader>
-                      </Dimmer>
-                    )}
-                    <webview
-                      autosize="true"
-                      // nodeintegration='true'
-                      // disablewebsecurity='true'
-                      className={styles.feedbackFormWebView}
-                      preload="./webViewPreload.js"
-                      ref={this.webviewRef}
-                      src={`${URL_FEEDBACK_FORM}?app-version=${encodeURIComponent(
-                        this.state.appInfo
-                          ? `${this.state.appInfo.platform}-${this.state.appInfo.systemVersion || 'unknown'}-${this.state.appInfo.name}-${this.state.appInfo.version}`
-                          : 'unknown',
-                      )}&your-email=${settings.emailAddress}`}
-                    />
-                    <Modal
-                      open={this.state.intendToCloseFeedbackForm}
-                      basic
-                      size="mini"
-                      style={{
-                        position: 'absolute',
-                        left: '50%',
-                        top: '50%',
-                        transform: 'translate(-50%, -50%)',
-                        margin: 'auto !important',
-                      }}
-                    >
-                      <Modal.Content>
-                        <p>Close the feedback form?</p>
-                      </Modal.Content>
-                      <Modal.Actions>
-                        <Button
-                          basic
-                          color="red"
-                          inverted
-                          onClick={() => this.setState({ intendToCloseFeedbackForm: false })}
-                        >
-                          <Icon name="remove" /> Cancel
-                        </Button>
-                        <Button
-                          color="green"
-                          inverted
-                          onClick={() => this.setState({ showFeedbackForm: false, intendToCloseFeedbackForm: false })}
-                        >
-                          <Icon name="checkmark" /> Close
-                        </Button>
-                      </Modal.Actions>
-                    </Modal>
-                  </Modal.Content>
-                </Modal>
                 <Footer
                   visibilitySettings={visibilitySettings}
                   file={file}
