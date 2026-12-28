@@ -43,7 +43,7 @@ test('native contact-sheet export waits for loaded thumbnails and avoids WKWebVi
   assert.ok(thumb.includes('`data:image/jpeg;base64,${base64}`'));
   assert.ok(!thumb.includes('`data:image/jpeg;base64, ${base64}`'));
   assert.ok(exporter.includes('await waitForImages(node)') || exporter.includes('return waitForImages(node)'));
-  assert.ok(exporter.includes('foreignObjectRendering: platformRuntime.kind !== \'native\''));
+  assert.ok(exporter.includes('foreignObjectRendering: false'));
   assert.ok(exporter.includes('clonedDocument.getElementById(\'nativeMoviePrintExportStage\')'));
   assert.ok(exporter.includes('canvasToBlob(canvas'));
   assert.ok(worker.includes('instead of an invalid empty data:image URL'));
