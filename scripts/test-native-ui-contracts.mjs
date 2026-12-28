@@ -106,3 +106,20 @@ test('contact sheet reserves space beneath the fixed quick bar', () => {
   assert.ok(app.includes('FLOATING_MENU_RESERVED_HEIGHT = 48'));
   assert.ok(app.includes('FLOATING_MENU_RESERVED_HEIGHT'));
 });
+
+
+test('native bridge adapter methods all have matching Swift handlers', () => {
+  const adapter = read('app/utils/runtimeAdapter.js');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const adapterMethods = [...adapter.matchAll(/bridge\\.request\\(\\s*['"]([^'"]+)['"]/g)]
+    .map(match => match[1]);
+  const nativeHandlers = [...nativeHost.matchAll(/case\\s+"([^"]+)"/g)]
+    .map(match => match[1]);
+  assert.ok(adapterMethods.length > 0, 'native adapter must declare bridge methods');
+  assert.equal(new Set(adapterMethods).size, adapterMethods.length, 'native adapter methods must be unique');
+  assert.deepEqual(
+    [...new Set(adapterMethods)].sort(),
+    [...new Set(nativeHandlers)].sort(),
+    'JavaScript adapter and Swift host must expose exactly the same request methods',
+  );
+});
