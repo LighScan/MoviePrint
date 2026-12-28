@@ -161,7 +161,7 @@ const Thumb = React.memo(
               : thumbImageObjectUrl !== undefined
               ? thumbImageObjectUrl
               : base64 !== undefined
-              ? `data:image/jpeg;base64, ${base64}`
+              ? `data:image/jpeg;base64,${base64}`
               : transparent
           }
           id={`thumbImage${indexForId}`}
