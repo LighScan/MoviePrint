@@ -1201,7 +1201,8 @@ class App extends Component {
       platformRuntime.kind === 'native' &&
       getObjectProperty(() => file.id) &&
       getObjectProperty(() => file.path) &&
-      getObjectProperty(() => prevProps.file.id) !== file.id
+      getObjectProperty(() => prevProps.file.id) !== file.id &&
+      !filesToLoad.some(item => item.id === file.id)
     ) {
       if (getObjectProperty(() => prevProps.file.id)) {
         platformRuntime.closeMediaSession(prevProps.file.id).catch(error => log.error(error));
