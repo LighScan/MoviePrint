@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -154,4 +154,21 @@ test('native macOS menus preserve MoviePrint undo, view, help and reset commands
   assert.ok(nativeHost.includes('emit(event: "send-zoom-level", arguments: [command])'));
   assert.ok(app.includes("platformRuntime.subscribe('undo'"));
   assert.ok(app.includes("platformRuntime.subscribe('redo'"));
+});
+
+
+test('legacy nativeBridge wrapper is not imported by the production renderer', () => {
+  const findImports = directory => readdirSync(new URL(`../${directory}/`, import.meta.url), { withFileTypes: true })
+    .flatMap(entry => {
+      const relativePath = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) return findImports(relativePath);
+      if (!/\\.jsx?$/.test(entry.name) || entry.name.endsWith('.test.js') || entry.name === 'nativeBridge.js') {
+        return [];
+      }
+      const source = read(relativePath);
+      return /(?:from\\s+|require\\()(['"])[^'"]*nativeBridge(?:\\.js)?\\1/.test(source)
+        ? [relativePath]
+        : [];
+    });
+  assert.deepEqual(findImports('app'), [], 'production code must use the single runtimeAdapter bridge');
 });
