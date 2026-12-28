@@ -113,7 +113,7 @@ The following are release blockers if absent or materially changed:
 
 ### Stage 4 — Packaging, validation and Intel removal
 
-- Package and sign only arm64 macOS builds.
+- Package and ad-hoc sign only arm64 macOS builds. CI now assembles a local `.app` bundle and publishes a ZIP artifact for manual testing; Developer ID signing and notarization remain release requirements.
 - Remove Windows/Linux packaging, Intel-specific code paths, x86_64 targets, Rosetta assumptions and Intel Homebrew paths after they are no longer referenced.
 - Run automated builds/tests on Apple Silicon macOS runners.
 - Inspect built app and every bundled native binary to confirm arm64-only architectures.
@@ -125,7 +125,8 @@ A successful compile is not sufficient. A release candidate must pass:
 
 1. Build on a real Apple Silicon macOS runner.
 2. Architecture audit: executable, frameworks and native libraries contain arm64 only.
-3. Automated unit/integration tests and native bridge contract tests.
+3. Launch the packaged app on a supported Apple Silicon Mac and verify first-run permissions, model loading and basic movie import/playback/export. CI packaging alone does not satisfy this manual gate.
+4. Automated unit/integration tests and native bridge contract tests.
 4. Screenshot/visual regression against the frozen UI baseline.
 5. End-to-end tests for every feature in the checklist.
 6. Existing-database upgrade tests, including non-empty frame/face scan tables.

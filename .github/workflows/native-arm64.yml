@@ -53,6 +53,15 @@ jobs:
           test ! -e app/dist/worker_opencv.prod.js
           test ! -e app/dist/worker_database.prod.js
 
+      - name: Upload renderer assets for native packaging
+        uses: actions/upload-artifact@v7
+        with:
+          name: movieprint-renderer-assets
+          path: app/dist/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
   renderer-tests:
     name: Validate renderer syntax and runtime contracts
     runs-on: ubuntu-latest
@@ -113,11 +122,18 @@ jobs:
           node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs
 
   swift-host:
-    name: Build Swift host (arm64)
+    name: Build and package native macOS app (arm64)
+    needs: renderer-browser
     runs-on: macos-26
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+
+      - name: Download browser renderer assets
+        uses: actions/download-artifact@v8
+        with:
+          name: movieprint-renderer-assets
+          path: app/dist
 
       - name: Verify the runner is Apple Silicon
         run: |
@@ -136,3 +152,26 @@ jobs:
           ARCHS="$(lipo -archs "$BIN_PATH/MoviePrintNativeHost")"
           echo "Built executable architectures: $ARCHS"
           test "$ARCHS" = "arm64"
+
+      - name: Assemble native macOS application bundle
+        env:
+          MOVIEPRINT_SKIP_RENDERER_BUILD: "1"
+          MOVIEPRINT_SKIP_SWIFT_BUILD: "1"
+        run: bash scripts/package-native-macos.sh
+
+      - name: Verify and archive the native app
+        run: |
+          test -x release/MoviePrint.app/Contents/MacOS/MoviePrintNativeHost
+          plutil -lint release/MoviePrint.app/Contents/Info.plist
+          codesign --verify --deep --strict release/MoviePrint.app
+          test "$(lipo -archs release/MoviePrint.app/Contents/MacOS/MoviePrintNativeHost)" = "arm64"
+          ditto -c -k --sequesterRsrc --keepParent release/MoviePrint.app release/MoviePrint-macos-arm64.zip
+
+      - name: Upload native macOS ARM64 development build
+        uses: actions/upload-artifact@v7
+        with:
+          name: movieprint-macos-arm64-local-build
+          path: release/MoviePrint-macos-arm64.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

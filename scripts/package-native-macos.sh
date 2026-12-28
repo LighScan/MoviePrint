@@ -12,8 +12,11 @@ if [[ "$(uname -m)" != "arm64" ]]; then
   exit 1
 fi
 
-if ! command -v yarn >/dev/null 2>&1; then
-  echo "Yarn is required. Install the project dependencies before packaging." >&2
+SKIP_RENDERER_BUILD="${MOVIEPRINT_SKIP_RENDERER_BUILD:-0}"
+SKIP_SWIFT_BUILD="${MOVIEPRINT_SKIP_SWIFT_BUILD:-0}"
+
+if [[ "$SKIP_RENDERER_BUILD" != "1" ]] && ! command -v yarn >/dev/null 2>&1; then
+  echo "Yarn is required unless MOVIEPRINT_SKIP_RENDERER_BUILD=1 is set." >&2
   exit 1
 fi
 
@@ -22,19 +25,36 @@ if ! command -v swift >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Building the existing React renderer assets..."
-cd "$ROOT_DIR"
-yarn includeInDist
-yarn build-renderer-native
-
-if [[ ! -f "$ROOT_DIR/app/dist/renderer.prod.js" ]]; then
-  echo "The React renderer bundle was not generated." >&2
-  exit 1
+if [[ "$SKIP_RENDERER_BUILD" != "1" ]]; then
+  echo "Building the existing React renderer assets..."
+  cd "$ROOT_DIR"
+  yarn includeInDist
+  yarn build-renderer-native
 fi
 
-echo "Building the native Swift host..."
-swift build --package-path "$NATIVE_PACKAGE" --configuration release
+for REQUIRED_FILE in \
+  "$ROOT_DIR/app/dist/renderer.prod.js" \
+  "$ROOT_DIR/app/dist/renderer.css" \
+  "$ROOT_DIR/app/dist/weights/ssd_mobilenetv1_model-weights_manifest.json" \
+  "$ROOT_DIR/app/dist/weights/face_landmark_68_model-weights_manifest.json" \
+  "$ROOT_DIR/app/dist/weights/age_gender_model-weights_manifest.json" \
+  "$ROOT_DIR/app/dist/weights/face_recognition_model-weights_manifest.json" \
+  "$NATIVE_RESOURCES/index.html"; do
+  if [[ ! -s "$REQUIRED_FILE" ]]; then
+    echo "Required native app resource is missing or empty: $REQUIRED_FILE" >&2
+    exit 1
+  fi
+done
+
+if [[ "$SKIP_SWIFT_BUILD" != "1" ]]; then
+  echo "Building the native Swift host..."
+  swift build --package-path "$NATIVE_PACKAGE" --configuration release
+fi
 BUILD_DIR="$(swift build --package-path "$NATIVE_PACKAGE" --configuration release --show-bin-path)"
+if [[ ! -x "$BUILD_DIR/MoviePrintNativeHost" ]]; then
+  echo "The native Swift executable is missing: $BUILD_DIR/MoviePrintNativeHost" >&2
+  exit 1
+fi
 
 echo "Assembling the macOS application bundle..."
 rm -rf "$APP_DIR"
@@ -77,6 +97,8 @@ PLIST
 # This unsigned/ad-hoc signed bundle is for local development only.
 # A Developer ID signing identity and notarization workflow are release requirements.
 codesign --force --deep --sign - "$APP_DIR"
+codesign --verify --deep --strict "$APP_DIR"
+plutil -lint "$APP_DIR/Contents/Info.plist"
 
 echo "Auditing every Mach-O binary in the application bundle..."
 MACHO_COUNT=0
@@ -99,4 +121,4 @@ fi
 
 echo "Native host package created: $APP_DIR"
 echo "Verified Mach-O files: $MACHO_COUNT (arm64 only)"
-echo "Note: renderer-to-native service migration is still in progress; this is not a feature-complete build."
+echo "Note: this is an ad-hoc-signed development build, not a notarized or feature-complete release."

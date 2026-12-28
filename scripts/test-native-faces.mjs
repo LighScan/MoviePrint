@@ -108,7 +108,7 @@ test('loads the original four local face-api networks and preserves the legacy r
   assert.equal(frameCall[2], 4);
   assert.deepEqual(frameCall[3], {
     useRatio: true, frameSize: 720, imageFormat: 'jpg', jpegQuality: 95,
-    transformObject: movie.transformObject, useAspectRatio: false,
+    transformObject: { rotationFlag: 1 }, useAspectRatio: false,
   });
   assert.deepEqual(images, [['ZmFrZS1mcmFtZQ==', 'image/jpeg']]);
   assert.deepEqual(progress, [100]);
@@ -262,4 +262,26 @@ test('omits threshold-filtered face rows without a facesArray before matching', 
 
   assert.equal(result, match);
   assert.deepEqual(matcherInput, [selectedFrame, noFaces]);
+});
+
+test('uses the saved movie transform only when no active-sheet transform is supplied', async () => {
+  const { api } = makeFaceApi([]);
+  const runtime = makeRuntime();
+  const scanner = createNativeFaceScanner({
+    faceApi: api,
+    createFaceId: () => 'face',
+    createImage: async () => ({}),
+    getWeightsUri: () => 'file:///weights/',
+    yieldControl: async () => {},
+  });
+
+  await scanner.scan({
+    file: movie,
+    frameNumbers: [2],
+    platformRuntime: runtime,
+    activeFileId: movie.id,
+  });
+
+  const frameCall = runtime.calls.find(call => call[0] === 'frame');
+  assert.deepEqual(frameCall[3].transformObject, movie.transformObject);
 });

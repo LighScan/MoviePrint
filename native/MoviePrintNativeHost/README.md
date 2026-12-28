@@ -10,6 +10,7 @@ The native branch uses a SwiftUI/AppKit application shell with the existing Reac
 - The original React/CSS screens, controls and print-grid components remain the UI. No SwiftUI redesign has been introduced.
 - Native movie selection, file metadata, MoviePrint PNG/JSON reading, text export, individual thumbnail export, PNG/JPG contact-sheet export, Finder actions and external links.
 - AVFoundation frame decoding, transforms, video preview/scrubbing, thumbnail-cache refresh, fade-point analysis and both existing shot-detection methods.
+- Face detection uses the original face-api.js models and descriptor schema, with AVFoundation frames and native SQLite persistence; face filters and find-face matching use the existing React logic.
 - The original scan SQLite table structure is retained; native operations write into it. PNG project exports retain the original MoviePrint `tEXt` metadata fields.
 - Native file operations use atomic writes, and the renderer can report progress and cancellation through the bridge.
 - The packaging script enforces an arm64-only executable and macOS 14 minimum version.
@@ -18,10 +19,11 @@ The native branch uses a SwiftUI/AppKit application shell with the existing Reac
 
 The native application is not yet a feature-complete replacement for Electron. In particular:
 
-- Face detection, face matching, age/gender estimates, face descriptors and face-group workflows still need a native implementation with compatibility tests.
-- Some movie-replacement/import flows and remaining worker/IPC operations still use legacy Electron assumptions.
+- Packaged face-model loading inside WKWebView and face-analysis parity against the Electron worker still need live macOS verification.
+- Remaining worker/IPC operations and less common import/export edge cases still need native integration.
 - PDF/print workflows and some less common export modes still need native integration.
-- Native frame output, transforms, scene boundaries, image colours, large contact-sheet rendering and PNG metadata need comparison against the original app on representative real videos.
+- PNG/JPEG export is connected through the existing React canvas layout and Swift file writer, but output fidelity, batch completion and embedded-metadata round-trips need validation. PDF/print remains unported.
+- Native frame output, transforms, scene boundaries, face results, image colours and large contact-sheet rendering need comparison against the original app on representative real videos.
 - The full user workflow—including restart/reopen, missing source media, permission changes and long-running batch jobs—has not yet been validated in a running macOS app.
 - Signing, notarization, updater/distribution and recovery procedures are not configured.
 
@@ -43,7 +45,7 @@ Run the renderer and Swift tests/build:
 ```bash
 yarn includeInDist
 yarn build-renderer-native
-node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs
+node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs
 swift test --package-path native/MoviePrintNativeHost
 swift build --package-path native/MoviePrintNativeHost --configuration release
 ```
@@ -54,7 +56,7 @@ Build the local app bundle:
 bash scripts/package-native-macos.sh
 ```
 
-The generated app is currently for local development. It is not signed/notarized for distribution and is not ready to replace the existing Electron app.
+The generated app is currently for local development and is ad-hoc signed only. It is not Developer ID signed or notarized, and it is not ready to replace the existing Electron app. CI publishes a short-lived macOS ARM64 test-build artifact after all packaging checks pass.
 
 ## Design and verification documents
 

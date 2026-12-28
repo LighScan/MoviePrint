@@ -100,7 +100,7 @@ export const createNativeFaceScanner = ({
     sheetId,
     faceSortMethod,
     updateSheet = false,
-    transformObject = {},
+    transformObject,
     frameSize = 720,
     defaultFaceConfidenceThreshold = 70,
     defaultFaceSizeThreshold = 10,
@@ -180,7 +180,7 @@ export const createNativeFaceScanner = ({
           frameSize,
           imageFormat: 'jpg',
           jpegQuality: 95,
-          transformObject: file.transformObject || transformObject,
+          transformObject: transformObject || file.transformObject || {},
           useAspectRatio: false,
         });
         if (token.cancelled) return { cancelled: true, detectionArray: [] };
