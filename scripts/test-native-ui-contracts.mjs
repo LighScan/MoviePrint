@@ -243,7 +243,8 @@ test('unsupported video containers use a bundled LGPL FFmpeg fallback', () => {
   assert.ok(ffmpegBuild.includes('--enable-nonfree'));
   assert.ok(workflow.includes('Test native core and bundled ARM64 FFmpeg on Apple Silicon'));
   assert.ok(workflow.includes('swift-tests:'));
-  assert.ok(workflow.includes('runs-on: macos-26'));
+  assert.ok(workflow.includes('runs-on: macos-15'));
+  assert.ok(workflow.includes('runs-on: macos-15-intel'));
   assert.ok(workflow.includes('test "$(uname -m)" = "arm64"'));
   assert.ok(workflow.includes('MOVIEPRINT_FFMPEG_PATH="$PWD/ffmpeg-dist/ffmpeg" swift test'));
   assert.ok(workflow.includes('Create legacy-container integration fixtures with bundled FFmpeg'));
