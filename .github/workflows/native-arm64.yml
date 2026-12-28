@@ -119,40 +119,16 @@ jobs:
           NODE
           node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs
 
-  ffmpeg-binaries:
-    name: Verify static LGPL FFmpeg for Apple Silicon
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Download and verify pinned FFmpeg
-        run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist
-
-      - name: Upload verified FFmpeg runtime
-        uses: actions/upload-artifact@v7
-        with:
-          name: movieprint-ffmpeg-arm64
-          path: ffmpeg-dist/
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
-
   swift-tests:
     name: Test native core and FFmpeg fallback on Apple Silicon
-    needs: [ffmpeg-binaries]
     runs-on: macos-26
     timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@v7
 
-      - name: Download verified FFmpeg runtime
-        uses: actions/download-artifact@v8
-        with:
-          name: movieprint-ffmpeg-arm64
-          path: ffmpeg-dist
+      - name: Download and verify pinned FFmpeg runtime
+        run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist
 
       - name: Create Matroska integration fixture
         run: |
@@ -167,9 +143,18 @@ jobs:
           MOVIEPRINT_FFMPEG_PATH: ${{ github.workspace }}/ffmpeg-dist/ffmpeg
         run: swift test --package-path native/MoviePrintNativeHost
 
+      - name: Upload verified FFmpeg runtime for app packaging
+        uses: actions/upload-artifact@v7
+        with:
+          name: movieprint-ffmpeg-arm64
+          path: ffmpeg-dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
   swift-host:
     name: Build and package native macOS app (arm64)
-    needs: [renderer-browser, renderer-tests, ffmpeg-binaries, swift-tests]
+    needs: [renderer-browser, renderer-tests, swift-tests]
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
