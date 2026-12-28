@@ -8,6 +8,7 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
+            .deletingLastPathComponent()
             .appendingPathComponent("resources/test_files/test_movie_1.mp4")
     }
 
