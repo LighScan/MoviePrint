@@ -71,6 +71,21 @@ test('native bundle includes the MoviePrint icon, v5.0 and Git revision metadata
   assert.ok(nativeHost.includes('"buildCommit"'));
 });
 
+test('native warnings, errors and uncaught exceptions are written to the Desktop diagnostic log', () => {
+  const logger = read('app/utils/logger.js');
+  const errorBoundary = read('app/components/ErrorBoundary.js');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  assert.ok(logger.includes("level === 'warn' || level === 'error'"));
+  assert.ok(logger.includes('runtime.log(level'));
+  assert.ok(errorBoundary.includes("addEventListener('error'"));
+  assert.ok(errorBoundary.includes("addEventListener('unhandledrejection'"));
+  assert.ok(errorBoundary.includes('info && info.componentStack'));
+  assert.ok(nativeHost.includes('MoviePrint-Error.log'));
+  assert.ok(nativeHost.includes('FileHandle(forWritingTo: logURL)'));
+  assert.ok(nativeHost.includes('try handle.write(contentsOf: Data(entry.utf8))'));
+  assert.ok(nativeHost.includes('message)\\n"'));
+});
+
 test('native scrub previews cache visited frames and coalesce obsolete mouse-move requests', () => {
   const scrub = read('app/components/Scrub.js');
   const engine = read('native/MoviePrintNativeHost/Sources/MoviePrintCore/MoviePrintMediaEngine.swift');
