@@ -573,6 +573,18 @@ class App extends Component {
       platformRuntime.deleteReduxState().catch(error => log.error(error));
       deleteTableFramelist();
     });
+
+    if (platformRuntime.kind === 'native') {
+      this.unsubscribeNativeFileDrop = platformRuntime.subscribe('native-files-dropped', (event, files) => {
+        this.onDrop(Array.isArray(files) ? files : []);
+      });
+      this.unsubscribeNativeFileDragEntered = platformRuntime.subscribe('native-files-drag-entered', () => {
+        this.onDragEnter();
+      });
+      this.unsubscribeNativeFileDragExited = platformRuntime.subscribe('native-files-drag-exited', () => {
+        this.onDragLeave();
+      });
+    }
   }
 
   static getDerivedStateFromProps(props, state) {
@@ -1456,6 +1468,9 @@ class App extends Component {
 
   componentWillUnmount() {
     if (platformRuntime.kind === 'native') {
+      [this.unsubscribeNativeFileDrop, this.unsubscribeNativeFileDragEntered, this.unsubscribeNativeFileDragExited]
+        .filter(unsubscribe => typeof unsubscribe === 'function')
+        .forEach(unsubscribe => unsubscribe());
       platformRuntime.closeAllMediaSessions().catch(error => log.error(error));
     }
     const { dispatch } = this.props;
