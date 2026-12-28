@@ -136,3 +136,22 @@ test('native renderer is transpiled for the Safari version bundled with macOS 14
   assert.ok(workflow.includes("MOVIEPRINT_NATIVE_BUILD: '1'"));
   assert.ok(packageScript.includes('MOVIEPRINT_NATIVE_BUILD=1 yarn build-renderer-native'));
 });
+
+
+test('native macOS menus preserve MoviePrint undo, view, help and reset commands', () => {
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const app = read('app/index.js');
+  assert.ok(nativeHost.includes('CommandGroup(replacing: .undoRedo)'));
+  assert.ok(nativeHost.includes('CommandMenu("View")'));
+  assert.ok(nativeHost.includes('Button("Fit MoviePrint")'));
+  assert.ok(nativeHost.includes('Button("Zoom In")'));
+  assert.ok(nativeHost.includes('Button("Zoom Out")'));
+  assert.ok(nativeHost.includes('Button("Reset application")'));
+  assert.ok(nativeHost.includes('WKWebsiteDataStore.allWebsiteDataTypes()'));
+  assert.ok(nativeHost.includes('https://movieprint.org/help/'));
+  assert.ok(nativeHost.includes('https://movieprint.org/credits/'));
+  assert.ok(nativeHost.includes('emit(event: command)'));
+  assert.ok(nativeHost.includes('emit(event: "send-zoom-level", arguments: [command])'));
+  assert.ok(app.includes("platformRuntime.subscribe('undo'"));
+  assert.ok(app.includes("platformRuntime.subscribe('redo'"));
+});
