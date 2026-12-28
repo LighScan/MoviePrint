@@ -109,6 +109,56 @@ const saveBlob = async (blob, sheetId, fileName, overwrite, dataToEmbed = undefi
   });
 };
 
+const waitForImages = async node => {
+  const images = Array.from(node.querySelectorAll('img'));
+  await Promise.all(images.map(image => {
+    if (image.complete) {
+      if (image.naturalWidth > 0) return Promise.resolve();
+      return Promise.reject(new Error('A contact-sheet thumbnail could not be loaded.'));
+    }
+    return new Promise((resolve, reject) => {
+      image.addEventListener('load', resolve, { once: true });
+      image.addEventListener('error', () => {
+        reject(new Error('A contact-sheet thumbnail could not be loaded.'));
+      }, { once: true });
+    });
+  }));
+};
+
+const canvasToBlob = (canvas, mimeType, quality) => new Promise((resolve, reject) => {
+  if (!canvas || canvas.width <= 0 || canvas.height <= 0) {
+    reject(new Error('The contact-sheet renderer returned an empty canvas.'));
+    return;
+  }
+
+  if (typeof canvas.toBlob === 'function') {
+    canvas.toBlob(blob => {
+      if (blob) {
+        resolve(blob);
+      } else {
+        reject(new Error('The contact-sheet image could not be encoded.'));
+      }
+    }, mimeType, quality);
+    return;
+  }
+
+  try {
+    const dataURL = canvas.toDataURL(mimeType, quality);
+    const base64 = dataURL.split(',')[1];
+    if (!base64) {
+      throw new Error('The contact-sheet image could not be encoded.');
+    }
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    resolve(new Blob([bytes], { type: mimeType }));
+  } catch (error) {
+    reject(error);
+  }
+});
+
 const saveMoviePrint = (
   elementId,
   exportPath,
@@ -155,23 +205,36 @@ const saveMoviePrint = (
     ? `rgba(${backgroundColor.r}, ${backgroundColor.g}, ${backgroundColor.b}, ${backgroundColor.a})`
     : `rgb(${backgroundColor.r}, ${backgroundColor.g}, ${backgroundColor.b})`;
 
-  return html2canvas(node, {
-    backgroundColor: backgroundColorDependentOnFormat,
-    allowTaint: true,
-    foreignObjectRendering: true,
-    scale,
-  })
-    .then(canvas => new Promise((resolve, reject) => {
-      try {
-        canvas.toBlob(blob => {
-          saveBlob(blob, sheetId, newFilePathAndName, overwrite, passOnDataToEmbed)
-            .then(resolve)
-            .catch(reject);
-        }, getMimeType(outputFormat), qualityArgument);
-      } catch (error) {
-        reject(error);
-      }
+  return waitForImages(node)
+    .then(() => new Promise(resolve => {
+      // Let WebKit finish the image and layout updates before taking the snapshot.
+      window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
     }))
+    .then(() => html2canvas(node, {
+      backgroundColor: backgroundColorDependentOnFormat,
+      allowTaint: true,
+      // SVG foreignObject rendering is unreliable in WKWebView. Use html2canvas's
+      // regular canvas renderer for the native app, while preserving Electron's
+      // original rendering path.
+      foreignObjectRendering: platformRuntime.kind !== 'native',
+      scale,
+      ...(platformRuntime.kind === 'native' && {
+        onclone: clonedDocument => {
+          // The live export stage is kept outside the visible window. Move only
+          // its cloned copy into the viewport so WebKit does not clip the export.
+          const stage = clonedDocument.getElementById('nativeMoviePrintExportStage');
+          if (stage) {
+            stage.style.position = 'fixed';
+            stage.style.left = '0';
+            stage.style.top = '0';
+            stage.style.zIndex = '2147483647';
+            stage.style.pointerEvents = 'none';
+          }
+        },
+      }),
+    }))
+    .then(canvas => canvasToBlob(canvas, getMimeType(outputFormat), qualityArgument))
+    .then(blob => saveBlob(blob, sheetId, newFilePathAndName, overwrite, passOnDataToEmbed))
     .then(async savedImage => {
       const savedPath = savedImage.path || newFilePathAndName;
       const newFilePathAndNameWithoutExtension = pathR.join(
