@@ -64,3 +64,63 @@ Do not remove Electron packages, workers, IPC code, OpenCV bindings, or legacy p
 - visual comparisons and export-output comparisons pass.
 
 After those gates pass, remove Electron dependencies, main-process/preload code, legacy worker windows, Electron-specific packaging, and obsolete native addons in one deliberate cleanup pass. Then run a repository-wide scan to prove the shipped app and build pipeline no longer contain Electron or Rosetta dependencies.
+
+
+## Detailed legacy IPC inventory (source scan)
+
+The current Electron main process contains these 22 named channels. The worker channel groups below are additional renderer/worker contracts, not interchangeable with native bridge methods.
+
+### Main-process channels
+
+- `reset-application`
+- `soft-reset-application`
+- `reload-application`
+- `reload-workerWindow`
+- `reload-opencvWorkerWindow`
+- `reload-databaseWorkerWindow`
+- `send-save-json-to-file`
+- `send-save-file`
+- `send-save-file-error`
+- `open-file-explorer`
+- `message-from-mainWindow-to-workerWindow`
+- `message-from-workerWindow-to-mainWindow`
+- `message-from-workerWindow-to-workerWindow`
+- `message-from-mainWindow-to-opencvWorkerWindow`
+- `message-from-databaseWorkerWindow-to-opencvWorkerWindow`
+- `message-from-mainWindow-to-databaseWorkerWindow`
+- `message-from-opencvWorkerWindow-to-mainWindow`
+- `message-from-opencvWorkerWindow-to-databaseWorkerWindow`
+- `message-from-databaseWorkerWindow-to-mainWindow`
+- `message-from-mainWindow-to-mainWindow`
+- `printPDF`
+- `readyToPrintPDF`
+
+### OpenCV worker inbound channels
+
+- `cancelFileScan`
+- `recapture-frames`
+- `send-get-file-details`
+- `send-get-poster-frame`
+- `send-get-in-and-outpoint`
+- `send-get-file-scan`
+- `clear-sceneQueue`
+- `get-some-scenes-from-sceneQueue`
+- `get-some-images-from-imageQueue`
+
+### Database worker inbound channels
+
+- `send-base64-frame`
+- `update-base64-frame`
+- `get-arrayOfObjectUrls`
+- `get-some-objectUrls-from-objectUrlQueue`
+- `start-setIntervalForImages-for-imageQueue`
+- `receive-some-images-from-imageQueue`
+- `send-find-face`
+
+### Main renderer event names
+
+The main React application listens for progress, file detail, poster frame, In/Out point, scene scan, thumbnail-cache, face-analysis, save completion/error, zoom, and worker lifecycle events. The current native event bridge must preserve payload shapes and event ordering for all these operations.
+
+### Current implementation conclusion
+
+The native bridge does not yet replace this entire IPC contract. Do not remove the Electron workers or their handlers until the corresponding native operations and UI event contracts are implemented and covered by tests. A method existing in Swift is not proof of parity: verify the caller, payload, result, cancellation behaviour, and persisted side effects.
