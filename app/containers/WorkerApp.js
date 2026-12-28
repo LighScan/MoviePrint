@@ -31,13 +31,34 @@ const electron = platformRuntime.kind === 'electron' && typeof window !== 'undef
 const ipcRenderer = electron && electron.ipcRenderer;
 
 const getFrameSize = sentData => {
-  const { newThumbWidth, aspectRatioInv } = sentData.scaleValueObject;
+  const { newThumbWidth, aspectRatioInv } = sentData.scaleValueObject || {};
   const { file } = sentData;
-  const newThumbHeight = newThumbWidth * aspectRatioInv;
-  return Math.floor(Math.max(
-    Math.min(newThumbHeight * 2, file.originalHeight),
-    Math.min(newThumbWidth * 2, file.originalWidth),
+  const originalWidth = Number(file && file.originalWidth);
+  const originalHeight = Number(file && file.originalHeight);
+  const thumbWidth = Number(newThumbWidth);
+  const ratio = Number(aspectRatioInv);
+
+  // Some files reach the export flow before native metadata has populated
+  // both dimensions. Never pass NaN/Infinity to the native frame decoder.
+  if (
+    !Number.isFinite(thumbWidth) ||
+    thumbWidth <= 0 ||
+    !Number.isFinite(ratio) ||
+    ratio <= 0 ||
+    !Number.isFinite(originalWidth) ||
+    originalWidth <= 0 ||
+    !Number.isFinite(originalHeight) ||
+    originalHeight <= 0
+  ) {
+    return 640;
+  }
+
+  const thumbHeight = thumbWidth * ratio;
+  const frameSize = Math.floor(Math.max(
+    Math.min(thumbHeight * 2, originalHeight),
+    Math.min(thumbWidth * 2, originalWidth),
   ));
+  return Number.isFinite(frameSize) && frameSize > 0 ? frameSize : 640;
 };
 
 class WorkerApp extends Component {
