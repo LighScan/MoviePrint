@@ -1,16 +1,11 @@
 import pathR from 'path';
 import log from './logger';
 import { DEFAULT_THUMB_JPG_QUALITY, DEFAULT_THUMB_FORMAT, TRANSFORMOBJECT_INIT } from './constants';
-import { ensureDirectoryExistence, getFilePathObject } from './utils';
-import { getBase64Object } from './utilsForOpencv';
+import { getFilePathObject } from './utils';
 import uuidV4 from 'uuid/v4';
 import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
-const electron = platformRuntime.kind === 'electron' ? window.require('electron') : undefined;
-const ipcRenderer = electron ? electron.ipcRenderer : undefined;
-const app = electron ? (electron.remote || electron).app : undefined;
-
 const saveThumb = (
   filePath,
   fileUseRatio,
@@ -27,10 +22,11 @@ const saveThumb = (
   fps = 25,
   throwOnError = false,
 ) => {
-  // The native runtime writes the captured bytes through the Swift file service;
-  // the Electron branch below retains the original OpenCV/IPC implementation.
-  if (platformRuntime.kind === 'native') {
-    return (async () => {
+  if (platformRuntime.kind !== 'native') {
+    return Promise.reject(new Error('MoviePrint frame export requires the native macOS media service.'));
+  }
+
+  return (async () => {
       const desktopPath = window.MoviePrintNativePaths && window.MoviePrintNativePaths.desktop;
       const newFolderName = saveToFolder || desktopPath;
       if (!newFolderName) {
@@ -90,59 +86,7 @@ const saveThumb = (
           log.debug('Could not close the temporary frame-save media session:', error);
         });
       }
-    })();
-  }
-
-  // save thumbs in folder with the same name as moviePrint
-  let newFolderName = app.getPath('desktop');
-  if (saveToFolder) {
-    newFolderName = saveToFolder;
-    ensureDirectoryExistence(newFolderName);
-  }
-
-  const frameSize = 0; // save frame in original size
-
-  const newFilePathObject = getFilePathObject(
-    movieFileName,
-    sheetName,
-    frameNumber,
-    fileNameTemplate,
-    defaultThumbFormat,
-    newFolderName,
-    overwrite,
-    fps,
-  );
-  const newFilePathAndName = pathR.join(newFilePathObject.dir, newFilePathObject.base);
-
-  const thumbFormatObject = {
-    defaultThumbFormat,
-    defaultThumbJpgQuality,
-  };
-
-  const base64Object = getBase64Object(
-    filePath,
-    fileUseRatio,
-    [
-      {
-        frameId,
-        frameNumber,
-      },
-    ],
-    frameSize,
-    transformObject,
-    thumbFormatObject,
-    true,
-  );
-  const base64 = base64Object[frameId];
-
-  if (base64 === '') {
-    ipcRenderer.send('message-from-workerWindow-to-mainWindow', 'received-saved-file-error', 'Frame is empty');
-  } else {
-    const buf = Buffer.from(base64, 'base64');
-
-    ipcRenderer.send('send-save-file', frameId, newFilePathAndName, buf);
-    log.debug(`Saving ${JSON.stringify({ newFilePathAndName, size: buf.length })}`);
-  }
+  })();
 };
 
 export default saveThumb;

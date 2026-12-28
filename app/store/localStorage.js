@@ -68,15 +68,13 @@ const isNativeSQLite = () =>
   Boolean(window.MoviePrintNativePaths) &&
   Boolean(window.MoviePrintNative && typeof window.MoviePrintNative.request === 'function');
 
-const getElectronSQLite = () => require('../utils/utilsForSqlite');
-
 const getSizeOfString = value =>
   typeof Buffer !== 'undefined'
     ? Buffer.byteLength(value, 'utf8')
     : new TextEncoder().encode(value).length;
 
 if (!isNativeSQLite()) {
-  getElectronSQLite().createTableReduxState(); // create table if not exist
+  throw new Error('MoviePrint requires the native macOS SQLite store.');
 }
 
 // needs to have the same file structure as in combineReducers
@@ -164,14 +162,7 @@ export const loadState = () => {
       return initialStateJSON;
     }
 
-    const row = getElectronSQLite().getReduxState(STATEID);
-    if (row === undefined || row.state === undefined || row.state === null) {
-      return initialStateJSON;
-    }
-    log.debug(`Loading reduxstate from ${row.timeStamp}`);
-    const serializedState = row.state;
-    log.debug(`Size of reduxstate: ${getSizeOfString(serializedState)} bytes`);
-    return JSON.parse(serializedState);
+    throw new Error('The native MoviePrint SQLite store is unavailable.');
   } catch (err) {
     log.error('localStorage.js - error in loadState');
     log.error(err);
@@ -201,18 +192,12 @@ export const saveState = state => {
         timeStamp,
         state: serializedState,
       }).catch(error => log.error('Could not save Redux state to native SQLite:', error));
-    } else {
-      getElectronSQLite().updateReduxState({
-        stateId: STATEID,
-        timeStamp,
-        state: serializedState,
-      });
     }
 
     log.debug(`Size of reduxstate: ${getSizeOfString(serializedState)} bytes`);
   } catch (err) {
     log.error('localStorage.js - error in saveState');
     log.error(err);
-    // Ignore write errors, matching the original Electron persistence behaviour.
+    // Ignore transient write errors; the diagnostic log records the failure.
   }
 };

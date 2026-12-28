@@ -154,6 +154,21 @@ test('native application manifests and active renderer contain no Electron runti
   assert.ok(!read('app/containers/WorkerApp.js').includes("window.require('electron')"));
   assert.ok(!read('app/components/VideoPlayer.js').includes("window.require('opencv4nodejs')"));
   assert.ok(!read('app/components/Scrub.js').includes("window.require('opencv4nodejs')"));
+  for (const path of [
+    'app/actions/index.js',
+    'app/components/ErrorBoundary.js',
+    'app/store/localStorage.js',
+    'app/utils/constants.js',
+    'app/utils/saveMoviePrint.js',
+    'app/utils/saveThumb.js',
+    'app/utils/utils.js',
+  ]) {
+    const source = read(path);
+    assert.ok(!source.includes('window.require'), path + ' must not use a Node/Electron bridge');
+    assert.ok(!source.includes('ipcRenderer'), path + ' must not use Electron IPC');
+    assert.ok(!source.includes('better-sqlite3'), path + ' must not use Node SQLite');
+  }
+
   assert.ok(!read('package.json').includes('electron-builder'));
   assert.ok(!read('yarn.lock').includes('electron-builder@'));
   assert.ok(!read('yarn.lock').includes('electron@7.1.11'));

@@ -2,25 +2,13 @@ import uuidV4 from 'uuid/v4';
 import log from '../utils/logger';
 import imageDB from '../utils/db';
 import { deleteTableFramelist } from '../utils/utilsForIndexedDB';
-import { resolveRendererRuntimeAdapter, subscribeNativeIPCEvent } from '../utils/runtimeAdapter';
+import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 import { captureNativeThumbFrames } from '../utils/nativeThumbnailPipeline';
 import { limitRange } from '../utils/utils';
 import { getIntervalArray, sortArray } from '../utils/utilsSortAndFilter';
 import { TRANSFORMOBJECT_INIT } from '../utils/constants';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
-const ipcRenderer = platformRuntime.kind === 'electron'
-  ? window.require('electron').ipcRenderer
-  : {
-      send: (channel, ...args) => {
-        platformRuntime.sendIPC(channel, ...args).catch(error => {
-          log.error('The native host has not migrated this IPC channel yet:', channel, error);
-        });
-      },
-      on: (channel, listener) =>
-        subscribeNativeIPCEvent(platformRuntime, channel, listener),
-    };
-
 // visibilitySettings
 export const setVisibilityFilter = filter => {
   log.debug(`action: setVisibilityFilter - ${filter}`);
@@ -735,19 +723,21 @@ export const addThumb = (file, sheetId, frameNumber, index, thumbId = uuidV4(), 
         log.debug(frames.length);
         if (frames.length === 0) {
           log.debug(`frame number: ${frameNumber} not yet in database - need(s) to be captured`);
-          ipcRenderer.send(
-            'message-from-mainWindow-to-opencvWorkerWindow',
-            'send-get-thumbs',
-            file.id,
-            file.path,
+          captureNativeThumbFrames({
+            file,
             sheetId,
-            [thumbId],
-            [frameId],
-            [newFrameNumberWithinBoundaries],
-            file.useRatio,
+            thumbIdArray: [thumbId],
+            frameIdArray: [frameId],
+            frameNumberArray: [newFrameNumberWithinBoundaries],
             frameSize,
-            file.transformObject || TRANSFORMOBJECT_INIT, // need INIT value as undefined is translated to null via IPC
-          );
+            transformObject: file.transformObject || TRANSFORMOBJECT_INIT,
+            platformRuntime,
+            imageDB,
+          }).catch(error => {
+            log.error('Could not capture the newly added native thumbnail:', error);
+            platformRuntime.sendEvent('progressMessage', 'error', error.message, 5000).catch(log.error);
+            platformRuntime.sendEvent('finished-getting-thumbs', file.id, sheetId).catch(log.error);
+          });
           log.debug('dispatch: ADD_THUMB');
           dispatch({
             type: 'ADD_THUMB',
@@ -1085,29 +1075,10 @@ export const addThumbs = (file, sheetId, frameNumberArray, frameSize = 0, thumbI
               platformRuntime.sendEvent('progressMessage', 'error', error.message, 5000).catch(log.error);
               platformRuntime.sendEvent('finished-getting-thumbs', file.id, sheetId).catch(log.error);
             });
-          } else {
-            // Keep the original OpenCV worker path for Electron.
-            ipcRenderer.send(
-              'message-from-mainWindow-to-opencvWorkerWindow',
-              'send-get-thumbs',
-              file.id,
-              file.path,
-              sheetId,
-              notExistingThumbIdsArray,
-              notExistingFrameIdArray,
-              notExistingFrameNumberArray,
-              file.useRatio,
-              frameSize,
-              file.transformObject || TRANSFORMOBJECT_INIT,
-            );
           }
         } else {
           // If all requested frames are cached, complete the same UI event.
-          if (platformRuntime.kind === 'native') {
-            platformRuntime.sendEvent('finished-getting-thumbs', file.id, sheetId).catch(log.error);
-          } else {
-            ipcRenderer.send('message-from-mainWindow-to-mainWindow', 'finished-getting-thumbs', file.id, sheetId);
-          }
+          platformRuntime.sendEvent('finished-getting-thumbs', file.id, sheetId).catch(log.error);
         }
 
         const concatenatedFrameIdArray = notExistingFrameIdArray.concat(alreadyExistingFrameIdsArray);
@@ -1169,20 +1140,6 @@ export const addNewThumbsWithOrder = (file, sheetId, frameNumberArray, frameSize
         platformRuntime.sendEvent('progressMessage', 'error', error.message, 5000).catch(log.error);
         platformRuntime.sendEvent('finished-getting-thumbs', file.id, sheetId).catch(log.error);
       });
-    } else {
-      ipcRenderer.send(
-        'message-from-mainWindow-to-opencvWorkerWindow',
-        'send-get-thumbs',
-        file.id,
-        file.path,
-        sheetId,
-        thumbIdArray,
-        frameIdArray,
-        frameNumberArray,
-        file.useRatio,
-        frameSize,
-        file.transformObject || TRANSFORMOBJECT_INIT,
-      );
     }
 
     log.debug('dispatch: ADD_THUMBS');
@@ -1230,20 +1187,6 @@ export const changeThumb = (sheetId, file, thumbId, newFrameNumber, frameSize = 
               log.error('Could not capture the changed native thumbnail:', error);
               platformRuntime.sendEvent('finished-getting-thumbs', file.id, sheetId).catch(log.error);
             });
-          } else {
-            ipcRenderer.send(
-              'message-from-mainWindow-to-opencvWorkerWindow',
-              'send-get-thumbs',
-              file.id,
-              file.path,
-              sheetId,
-              [thumbId],
-              [newFrameId],
-              [newFrameNumberWithinBoundaries],
-              file.useRatio,
-              frameSize,
-              file.transformObject || TRANSFORMOBJECT_INIT,
-            );
           }
           log.debug('dispatch: CHANGE_THUMB');
           return dispatch({

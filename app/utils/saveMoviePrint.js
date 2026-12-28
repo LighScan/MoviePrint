@@ -18,13 +18,6 @@ import {
 } from './constants';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
-const electron = platformRuntime.kind === 'electron' && typeof window !== 'undefined'
-  ? window.require('electron')
-  : undefined;
-const ipcRenderer = electron && electron.ipcRenderer;
-const app = electron && (electron.remote || electron).app;
-const fsR = electron ? window.require('fs') : undefined;
-
 const blobToBytes = blob => new Promise((resolve, reject) => {
   if (!blob) {
     reject(new Error('The MoviePrint canvas did not produce an image.'));
@@ -53,9 +46,7 @@ const saveBlob = async (blob, sheetId, fileName, overwrite, dataToEmbed = undefi
   // fields MoviePrint reads again when the user imports the exported sheet.
   if (dataToEmbed !== undefined) {
     const { filePath, transformObject, columnCount, frameNumberArray, sceneArray } = dataToEmbed;
-    const appInfo = platformRuntime.kind === 'native'
-      ? await platformRuntime.appInfo()
-      : { version: app.getVersion() };
+    const appInfo = await platformRuntime.appInfo();
 
     const version = text.encode('version', appInfo.version);
     const filePathChunk = text.encode('filePath', encodeURIComponent(filePath));
@@ -90,23 +81,7 @@ const saveBlob = async (blob, sheetId, fileName, overwrite, dataToEmbed = undefi
     );
   }
 
-  if (!fsR || !ipcRenderer || typeof Buffer === 'undefined') {
-    throw new Error('The Electron file writer is unavailable in this runtime.');
-  }
-
-  const buffer = Buffer.from(imageBytes);
-  return new Promise((resolve, reject) => {
-    fsR.writeFile(fileName, buffer, error => {
-      if (error) {
-        log.error(error);
-        reject(error);
-        return;
-      }
-      ipcRenderer.send('message-from-workerWindow-to-mainWindow', 'received-saved-file', sheetId, fileName);
-      log.debug(`Saving ${JSON.stringify({ fileName, size: blob.size })}`);
-      resolve({ saved: true, path: fileName });
-    });
-  });
+  throw new Error('MoviePrint file export requires the native macOS file service.');
 };
 
 const waitForImages = async node => {
@@ -213,13 +188,10 @@ const saveMoviePrint = (
     .then(() => html2canvas(node, {
       backgroundColor: backgroundColorDependentOnFormat,
       allowTaint: true,
-      // SVG foreignObject rendering is unreliable in WKWebView. Use html2canvas's
-      // regular canvas renderer for the native app, while preserving Electron's
-      // original rendering path.
-      foreignObjectRendering: platformRuntime.kind !== 'native',
+      // SVG foreignObject rendering is unreliable in WKWebView.
+      foreignObjectRendering: false,
       scale,
-      ...(platformRuntime.kind === 'native' && {
-        onclone: clonedDocument => {
+      onclone: clonedDocument => {
           // The live export stage is kept outside the visible window. Move only
           // its cloned copy into the viewport so WebKit does not clip the export.
           const stage = clonedDocument.getElementById('nativeMoviePrintExportStage');
@@ -231,7 +203,6 @@ const saveMoviePrint = (
             stage.style.pointerEvents = 'none';
           }
         },
-      }),
     }))
     .then(canvas => canvasToBlob(canvas, getMimeType(outputFormat), qualityArgument))
     .then(blob => saveBlob(blob, sheetId, newFilePathAndName, overwrite, passOnDataToEmbed))
@@ -266,29 +237,17 @@ const saveMoviePrint = (
         }
       }
 
-      if (platformRuntime.kind === 'native') {
-        await platformRuntime.sendEvent(
-          'received-saved-file',
-          sheetId,
-          savedImage.path || newFilePathAndName,
-          false,
-        );
-      } else {
-        ipcRenderer.send('message-from-workerWindow-to-workerWindow', 'action-saved-MoviePrint-done');
-      }
+      await platformRuntime.sendEvent(
+        'received-saved-file',
+        sheetId,
+        savedImage.path || newFilePathAndName,
+        false,
+      );
 
       return savedImage;
     })
     .catch(error => {
       log.error('Could not export MoviePrint:', error);
-      if (platformRuntime.kind === 'electron' && ipcRenderer) {
-        ipcRenderer.send(
-          'message-from-workerWindow-to-mainWindow',
-          'received-saved-file-error',
-          error && error.message ? error.message : String(error),
-        );
-        ipcRenderer.send('message-from-workerWindow-to-workerWindow', 'action-saved-MoviePrint-done');
-      }
       throw error;
     });
 };

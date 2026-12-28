@@ -41,6 +41,7 @@ if (process.argv.includes('--renderer')) {
     /\brequire\s*\(\s*['"]electron['"]\s*\)/,
     /window\.require\s*\(\s*['"](?:opencv4nodejs|better-sqlite3|@tensorflow\/tfjs-node)['"]\s*\)/,
     /electron-log/,
+    /window\\.require\\s*\\(\\s*['\"]fs['\"]\\s*\\)/,
   ];
   for (const pattern of forbidden) {
     if (pattern.test(bundle)) throw new Error(`Native renderer includes forbidden runtime reference: ${pattern}`);

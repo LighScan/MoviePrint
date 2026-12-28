@@ -6,9 +6,6 @@ import imageDB from '../utils/db';
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
-const electron = platformRuntime.kind === 'electron' ? window.require('electron') : undefined;
-const ipcRenderer = electron ? electron.ipcRenderer : undefined;
-
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
@@ -60,38 +57,30 @@ class ErrorBoundary extends Component {
 
   onReloadClick() {
     log.info('reloadclick');
-    if (platformRuntime.kind === 'native') {
-      Promise.resolve(this.diagnosticLogPromise)
-        .catch(() => undefined)
-        .then(() => window.location.reload());
-      return;
-    }
-    ipcRenderer.send('reload-application');
+    Promise.resolve(this.diagnosticLogPromise)
+      .catch(() => undefined)
+      .then(() => window.location.reload());
   }
 
   onResetClick() {
     log.info('resetclick');
-    if (platformRuntime.kind === 'native') {
-      Promise.all([
-        imageDB.delete(),
-        platformRuntime.deleteReduxState(),
-        platformRuntime.deleteFrameScanTables(),
-      ])
-        .then(() => {
-          try {
-            window.localStorage.clear();
-            window.sessionStorage.clear();
-          } catch (storageError) {
-            log.warn('Could not clear browser storage during reset:', storageError);
-          }
-          window.location.reload();
-        })
-        .catch(error => {
-          log.error('Could not reset MoviePrint in the native runtime:', error);
-        });
-      return;
-    }
-    ipcRenderer.send('reset-application');
+    Promise.all([
+      imageDB.delete(),
+      platformRuntime.deleteReduxState(),
+      platformRuntime.deleteFrameScanTables(),
+    ])
+      .then(() => {
+        try {
+          window.localStorage.clear();
+          window.sessionStorage.clear();
+        } catch (storageError) {
+          log.warn('Could not clear browser storage during reset:', storageError);
+        }
+        window.location.reload();
+      })
+      .catch(error => {
+        log.error('Could not reset MoviePrint in the native runtime:', error);
+      });
   }
 
   render() {
@@ -101,7 +90,7 @@ class ErrorBoundary extends Component {
         <div className={`${styles.ErrorContainer}`}>
           <div className={`${styles.ErrorContent}`}>
             SOMETHING WENT WRONG
-            {platformRuntime.kind === 'native' && (
+            {(
               <div className={styles.ErrorDetails}>
                 A diagnostic log is being saved to your Desktop:
                 <br />

@@ -4,10 +4,7 @@ import { RotateFlags } from './openCVProperties';
 import { resolveRuntimePaths } from './runtimePaths';
 
 const nativePaths = typeof window !== 'undefined' ? window.MoviePrintNativePaths : undefined;
-const legacyGetPath = nativePaths
-  ? undefined
-  : name => window.require('electron').remote.app.getPath(name);
-export const APP_PATHS = resolveRuntimePaths({ nativePaths, getPath: legacyGetPath });
+export const APP_PATHS = resolveRuntimePaths({ nativePaths });
 export const DEFAULT_OUTPUT_PATH = APP_PATHS.desktop;
 
 export const URL_CHANGE_LOG = 'https://movieprint.org/download/';
