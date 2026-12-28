@@ -36,6 +36,9 @@ const makeImageDB = () => {
         else rows.push(row);
       },
       async get(frameId) { return rows.find(item => item.frameId === frameId); },
+      toCollection() {
+        return { async primaryKeys() { return rows.map(item => item.frameId); } };
+      },
     },
   };
   return { db, rows };
@@ -348,4 +351,116 @@ test('recaptures the poster even when a movie has no sheets', async () => {
   assert.deepEqual(result.failedFiles, []);
   assert.deepEqual(rows.map(row => [row.frameId, row.frameNumber]), [['poster-only', 11]]);
   assert.deepEqual(calls.map(call => call.method), ['open', 'poster', 'close']);
+});
+
+
+test('only-missing recapture preserves existing WebKit cache rows and rebuilds missing frames', async () => {
+  const { db, rows } = makeImageDB();
+  const cachedBlob = new Blob(['already-cached'], { type: 'image/jpeg' });
+  rows.push(
+    { frameId: 'cached-thumb', fileId: 'file-restore', frameNumber: 10, data: cachedBlob },
+    { frameId: 'cached-poster', fileId: 'file-restore', frameNumber: 51, data: cachedBlob },
+  );
+
+  const calls = [];
+  const runtime = {
+    async openMediaSession(fileId, filePath) {
+      calls.push({ method: 'open', fileId, filePath });
+    },
+    async readMediaFrames(fileId, frameNumbers, options) {
+      calls.push({ method: 'frames', fileId, frameNumbers, options });
+      return [{ frameNumber: 20, base64: 'bWlzc2luZw==', mimeType: 'image/jpeg' }];
+    },
+    async readMediaFrame() {
+      throw new Error('The existing poster is already cached and must not be recaptured.');
+    },
+    async closeMediaSession(fileId) {
+      calls.push({ method: 'close', fileId });
+    },
+  };
+
+  const result = await recaptureNativeFrames({
+    files: [{
+      id: 'file-restore',
+      name: 'Film.mp4',
+      path: '/Movies/Film.mp4',
+      frameCount: 100,
+      posterFrameId: 'cached-poster',
+    }],
+    sheetsByFileId: {
+      'file-restore': {
+        'sheet-1': {
+          thumbsArray: [
+            { frameId: 'cached-thumb', frameNumber: 10 },
+            { frameId: 'missing-thumb', frameNumber: 20 },
+          ],
+        },
+      },
+    },
+    frameSize: 640,
+    platformRuntime: runtime,
+    imageDB: db,
+    onlyMissing: true,
+    activeFileId: undefined,
+    createObjectURL: () => 'blob:restored-thumb',
+  });
+
+  assert.equal(result.requestedCount, 1);
+  assert.equal(result.capturedCount, 1);
+  assert.equal(result.emptyCount, 0);
+  assert.deepEqual(result.failedFiles, []);
+  assert.deepEqual(Object.keys(result.objectUrlsByFrameId), ['missing-thumb']);
+  assert.deepEqual(calls.filter(item => item.method === 'frames').map(item => item.frameNumbers), [[20]]);
+  assert.equal(calls.some(item => item.method === 'poster'), false);
+  assert.equal(rows.find(item => item.frameId === 'cached-thumb').data, cachedBlob);
+  assert.equal(rows.find(item => item.frameId === 'cached-poster').data, cachedBlob);
+  assert.deepEqual(
+    rows.map(item => [item.frameId, item.frameNumber]).sort((a, b) => a[0].localeCompare(b[0])),
+    [
+      ['cached-poster', 51],
+      ['cached-thumb', 10],
+      ['missing-thumb', 20],
+    ],
+  );
+});
+
+test('only-missing recapture avoids opening a movie when all its thumbnails are cached', async () => {
+  const { db, rows } = makeImageDB();
+  const cachedBlob = new Blob(['cached'], { type: 'image/jpeg' });
+  rows.push(
+    { frameId: 'thumb-1', fileId: 'file-complete', frameNumber: 10, data: cachedBlob },
+    { frameId: 'poster-1', fileId: 'file-complete', frameNumber: 51, data: cachedBlob },
+  );
+  const calls = [];
+  const runtime = {
+    async openMediaSession(...args) { calls.push(['open', ...args]); },
+    async readMediaFrames(...args) { calls.push(['frames', ...args]); return []; },
+    async readMediaFrame(...args) { calls.push(['poster', ...args]); return {}; },
+    async closeMediaSession(...args) { calls.push(['close', ...args]); },
+  };
+
+  const result = await recaptureNativeFrames({
+    files: [{
+      id: 'file-complete',
+      path: '/Movies/Complete.mp4',
+      frameCount: 100,
+      posterFrameId: 'poster-1',
+    }],
+    sheetsByFileId: {
+      'file-complete': {
+        'sheet-1': { thumbsArray: [{ frameId: 'thumb-1', frameNumber: 10 }] },
+      },
+    },
+    frameSize: 640,
+    platformRuntime: runtime,
+    imageDB: db,
+    onlyMissing: true,
+  });
+
+  assert.equal(result.requestedCount, 0);
+  assert.equal(result.capturedCount, 0);
+  assert.equal(result.processedFileCount, 1);
+  assert.deepEqual(result.failedFiles, []);
+  assert.deepEqual(calls, []);
+  assert.equal(rows.length, 2);
 });

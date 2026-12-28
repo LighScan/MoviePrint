@@ -1125,16 +1125,25 @@ class App extends Component {
     // keeps its original synchronous check; the native host queries FileManager.
     if (files.length > 0) {
       if (platformRuntime.kind === 'native') {
-        Promise.all(files.map(item =>
+        this.nativeFileAvailabilityPromise = Promise.all(files.map(item =>
           platformRuntime.getFileInfo(item.path).then(info => ({
             id: item.id,
             exists: info !== null && info !== undefined,
           }))
         ))
-          .then(results => results.forEach(result => {
-            if (!result.exists) dispatch(updateFileMissingStatus(result.id, true));
-          }))
-          .catch(error => log.error('Could not verify stored movie files:', error));
+          .then(results => {
+            const availableIds = new Set(results.filter(result => result.exists).map(result => result.id));
+            results.forEach(result => {
+              const storedFile = files.find(item => item.id === result.id);
+              if (!result.exists || (storedFile && storedFile.fileMissingStatus === true)) {
+                dispatch(updateFileMissingStatus(result.id, !result.exists));
+              }
+            });
+            return files.filter(item => availableIds.has(item.id));
+          });
+        this.nativeFileAvailabilityPromise.catch(error => {
+          log.error('Could not verify stored movie files:', error);
+        });
       } else {
         files.forEach(item => {
           if (doesFileFolderExist(item.path) === false) {
@@ -1157,12 +1166,27 @@ class App extends Component {
     }
 
     if (platformRuntime.kind === 'native') {
-      this.loadNativeCachedObjectUrls().catch(error => log.error('Could not restore native thumbnail cache:', error));
-      if (file && file.id && file.path) {
-        platformRuntime.openMediaSession(file.id, file.path).catch(error => {
+      // Restore IndexedDB rows before opening the current movie. Electron's
+      // Chromium cache is separate from the WKWebView cache used by this app.
+      this.nativeRestoringThumbnailCache = true;
+      this.loadNativeCachedObjectUrls()
+        .then(() => this.restoreNativeThumbnailCache())
+        .catch(error => {
+          log.error('Could not restore the native thumbnail cache:', error);
+        })
+        .then(() => {
+          const activeFile = this.props.file;
+          if (activeFile && activeFile.id && activeFile.path && activeFile.fileMissingStatus !== true) {
+            return platformRuntime.openMediaSession(activeFile.id, activeFile.path);
+          }
+          return undefined;
+        })
+        .catch(error => {
           log.error('Could not open the active movie in the native media engine:', error);
+        })
+        .finally(() => {
+          this.nativeRestoringThumbnailCache = false;
         });
-      }
     } else {
       // get objecturls from all frames in imagedb
       ipcRenderer.send('message-from-mainWindow-to-databaseWorkerWindow', 'get-arrayOfObjectUrls');
@@ -1202,7 +1226,8 @@ class App extends Component {
       getObjectProperty(() => file.id) &&
       getObjectProperty(() => file.path) &&
       getObjectProperty(() => prevProps.file.id) !== file.id &&
-      !filesToLoad.some(item => item.id === file.id)
+      !filesToLoad.some(item => item.id === file.id) &&
+      !this.nativeRestoringThumbnailCache
     ) {
       if (getObjectProperty(() => prevProps.file.id)) {
         platformRuntime.closeMediaSession(prevProps.file.id).catch(error => log.error(error));
@@ -1831,6 +1856,91 @@ class App extends Component {
       });
     }
   }
+
+
+  restoreNativeThumbnailCache = async () => {
+    const { files, settings, sheetsByFileId } = this.props;
+    let availableFiles = files.filter(file => file.fileMissingStatus !== true);
+    if (this.nativeFileAvailabilityPromise) {
+      try {
+        availableFiles = await this.nativeFileAvailabilityPromise;
+      } catch (error) {
+        log.error('Could not verify movie availability before thumbnail restoration:', error);
+      }
+    }
+
+    if (availableFiles.length === 0) {
+      return { requestedCount: 0, capturedCount: 0, emptyCount: 0, failedFiles: [] };
+    }
+
+    const toastId = uuidV4();
+    this.showMessage('Restoring saved thumbnail cache', false, 'info', toastId);
+    try {
+      const result = await recaptureNativeFrames({
+        files: availableFiles,
+        sheetsByFileId,
+        frameSize: settings.defaultCachedFramesSize,
+        platformRuntime,
+        imageDB,
+        // Close all restoration sessions; componentDidMount opens the active
+        // movie once after every missing cache row has been rebuilt.
+        activeFileId: undefined,
+        defaultTransformObject: TRANSFORMOBJECT_INIT,
+        onlyMissing: true,
+        onProgress: ({ processedFileCount, totalFiles }) => {
+          this.updateMessage(
+            'Restoring saved thumbnails (' + processedFileCount + '/' + totalFiles + ')',
+            false,
+            'info',
+            toastId,
+          );
+        },
+      });
+
+      this.setState(state => {
+        const objectUrlObjects = { ...state.objectUrlObjects };
+        Object.entries(result.objectUrlsByFrameId).forEach(([frameId, objectUrl]) => {
+          if (objectUrlObjects[frameId] && objectUrlObjects[frameId] !== objectUrl) {
+            window.URL.revokeObjectURL(objectUrlObjects[frameId]);
+          }
+          objectUrlObjects[frameId] = objectUrl;
+        });
+        return { objectUrlObjects };
+      });
+
+      result.failedFiles.forEach(item => {
+        log.error('Could not restore thumbnails for ' + item.fileName + ': ' + item.message);
+      });
+
+      if (result.failedFiles.length > 0) {
+        this.updateMessage(
+          'Restored ' + result.capturedCount + ' thumbnail(s); ' + result.failedFiles.length + ' movie(s) could not be restored.',
+          8000,
+          'error',
+          toastId,
+        );
+      } else if (result.capturedCount > 0) {
+        this.updateMessage(
+          'Restored ' + result.capturedCount + ' saved thumbnail(s).',
+          5000,
+          'success',
+          toastId,
+        );
+      } else {
+        toast.dismiss(toastId);
+      }
+      return result;
+    } catch (error) {
+      log.error('Could not restore missing native thumbnails:', error);
+      this.updateMessage(
+        error.message || 'Could not restore the saved thumbnail cache.',
+        8000,
+        'error',
+        toastId,
+      );
+      return undefined;
+    }
+  };
 
   loadNativeCachedObjectUrls = async () => {
     if (!imageDB.isOpen()) {

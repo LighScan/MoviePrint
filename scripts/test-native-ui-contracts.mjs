@@ -221,3 +221,18 @@ test('native movie import does not open the same media session twice', () => {
   assert.ok(app.includes('!filesToLoad.some(item => item.id === file.id)'));
   assert.ok(app.includes('this.loadNativeMovie(firstFile.id, firstFile.path, firstFile.posterFrameId)'));
 });
+
+
+test('native startup restores missing thumbnails without changing saved project state', () => {
+  const app = read('app/containers/App.js');
+  const pipeline = read('app/utils/nativeThumbnailPipeline.js');
+  const tests = read('scripts/test-native-thumbnails.mjs');
+  assert.ok(app.includes('this.loadNativeCachedObjectUrls()'));
+  assert.ok(app.includes('this.restoreNativeThumbnailCache()'));
+  assert.ok(app.includes('onlyMissing: true'));
+  assert.ok(app.includes('!this.nativeRestoringThumbnailCache'));
+  assert.ok(pipeline.includes('frameList.toCollection().primaryKeys()'));
+  assert.ok(pipeline.includes('existingFrameIds.has(thumb.frameId)'));
+  assert.ok(tests.includes('only-missing recapture preserves existing WebKit cache rows'));
+  assert.ok(tests.includes('avoids opening a movie when all its thumbnails are cached'));
+});

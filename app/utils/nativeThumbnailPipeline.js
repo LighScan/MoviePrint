@@ -154,6 +154,7 @@ export const recaptureNativeFrames = async ({
   createObjectURL = blob => URL.createObjectURL(blob),
   batchSize = 6,
   onProgress,
+  onlyMissing = false,
 }) => {
   if (
     !Array.isArray(files) ||
@@ -174,6 +175,12 @@ export const recaptureNativeFrames = async ({
     await imageDB.open();
   }
 
+  // Electron Chromium and WKWebView own separate IndexedDB stores. During
+  // native startup, rebuild only frame IDs absent from WebKit's cache.
+  const existingFrameIds = onlyMissing
+    ? new Set(await imageDB.frameList.toCollection().primaryKeys())
+    : undefined;
+
   const objectUrlsByFrameId = {};
   const failedFiles = [];
   let requestedCount = 0;
@@ -189,6 +196,7 @@ export const recaptureNativeFrames = async ({
     }
     const blob = blobFromBase64(frame.base64, frame.mimeType || 'image/jpeg');
     await imageDB.frameList.put({ frameId, fileId, frameNumber, data: blob });
+    if (existingFrameIds) existingFrameIds.add(frameId);
     if (!objectUrlsByFrameId[frameId]) {
       objectUrlsByFrameId[frameId] = createObjectURL(blob);
     }
@@ -209,12 +217,30 @@ export const recaptureNativeFrames = async ({
       continue;
     }
 
+    const sheetsWithThumbs = sheets.map(sheet => ({
+      sheet,
+      thumbs: sheet.thumbsArray.filter(
+        thumb => thumb && thumb.frameId && Number.isInteger(thumb.frameNumber) &&
+          (!existingFrameIds || !existingFrameIds.has(thumb.frameId)),
+      ),
+    }));
+    const shouldCapturePoster = Boolean(
+      file.posterFrameId && (!existingFrameIds || !existingFrameIds.has(file.posterFrameId)),
+    );
+    const missingThumbCount = sheetsWithThumbs.reduce((total, item) => total + item.thumbs.length, 0);
+
+    // Skip decoding entirely when this movie's WebKit cache is already complete.
+    if (onlyMissing && missingThumbCount === 0 && !shouldCapturePoster) {
+      processedFileCount += 1;
+      if (typeof onProgress === 'function') {
+        onProgress({ fileId: file.id, processedFileCount, totalFiles: files.length });
+      }
+      continue;
+    }
+
     try {
       await platformRuntime.openMediaSession(file.id, file.path);
-      for (const sheet of sheets) {
-        const thumbs = sheet.thumbsArray.filter(
-          thumb => thumb && thumb.frameId && Number.isInteger(thumb.frameNumber),
-        );
+      for (const { thumbs } of sheetsWithThumbs) {
         for (let offset = 0; offset < thumbs.length; offset += batchSize) {
           const batch = thumbs.slice(offset, offset + batchSize);
           const frameNumbers = batch.map(thumb => thumb.frameNumber);
@@ -242,7 +268,7 @@ export const recaptureNativeFrames = async ({
         }
       }
 
-      if (file.posterFrameId && Number.isInteger(file.frameCount) && file.frameCount > 0) {
+      if (shouldCapturePoster && Number.isInteger(file.frameCount) && file.frameCount > 0) {
         const posterFrameNumber = Math.floor(file.frameCount / 2);
         const poster = await platformRuntime.readMediaFrame(file.id, posterFrameNumber, {
           useRatio: file.useRatio,
