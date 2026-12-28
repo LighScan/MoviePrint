@@ -349,6 +349,11 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     private func resetApplicationData() async {
         guard let webView else { return }
         await mediaEngine.closeAllSessions()
+        do {
+            try MoviePrintFFmpegProxy.clearCache()
+        } catch {
+            NSLog("MoviePrint could not clear cached video proxies during reset: %@", error.localizedDescription)
+        }
 
         do {
             let localDatabase = try databaseInstance()
