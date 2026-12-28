@@ -37,6 +37,14 @@ struct MoviePrintNativeHostApp: App {
                 }
             }
 
+            CommandGroup(replacing: .newItem) {}
+
+            CommandGroup(after: .windowArrangement) {
+                Button("Main window") {
+                    NSApp.keyWindow?.makeKeyAndOrderFront(nil)
+                }
+            }
+
             CommandGroup(replacing: .undoRedo) {
                 Button("Undo") {
                     NotificationCenter.default.post(name: .moviePrintMenuCommand, object: nil, userInfo: ["command": "undo"])
