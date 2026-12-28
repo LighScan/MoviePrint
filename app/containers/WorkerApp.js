@@ -21,11 +21,9 @@ import {
   VIEW,
   TRANSFORMOBJECT_INIT,
 } from '../utils/constants';
-import { getBase64Object } from '../utils/utilsForOpencv';
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
-const ipcRenderer = undefined;
 
 const getFrameSize = sentData => {
   const { newThumbWidth, aspectRatioInv } = sentData.scaleValueObject || {};
@@ -74,49 +72,27 @@ class WorkerApp extends Component {
   componentDidMount() {
     log.debug('MoviePrint export renderer mounted');
 
-    if (platformRuntime.kind === 'native') {
-      if (this.props.sentData) {
-        this.prepareSentData(this.props.sentData);
-      }
+    if (platformRuntime.kind !== 'native') {
+      log.error('The MoviePrint export renderer requires the native macOS host.');
       return;
     }
-
-    ipcRenderer.on('action-saved-MoviePrint-done', this.onMoviePrintSaved);
-    ipcRenderer.on('action-save-MoviePrint', this.onSaveMoviePrintRequested);
+    if (this.props.sentData) {
+      this.prepareSentData(this.props.sentData);
+    }
   }
 
   componentWillUnmount() {
-    if (ipcRenderer && typeof ipcRenderer.removeListener === 'function') {
-      ipcRenderer.removeListener('action-saved-MoviePrint-done', this.onMoviePrintSaved);
-      ipcRenderer.removeListener('action-save-MoviePrint', this.onSaveMoviePrintRequested);
-    }
+    // The native export renderer has no worker-window IPC subscriptions to clean up.
   }
-
-  onMoviePrintSaved = () => {
-    const debugKeepView = false;
-    this.exportStarted = false;
-    this.setState({
-      debugKeepView,
-      savingMoviePrint: false,
-      ...(!debugKeepView && { sentData: {} }),
-      ...(!debugKeepView && { visibleThumbs: [] }),
-      ...(!debugKeepView && { thumbObjectBase64s: {} }),
-    });
-  };
-
-  onSaveMoviePrintRequested = (event, sentData) => {
-    log.debug('legacy worker received action-save-MoviePrint');
-    this.prepareSentData(sentData);
-  };
 
   sendSaveError = message => {
     if (platformRuntime.kind === 'native') {
       platformRuntime.sendEvent('received-saved-file-error', message).catch(error => {
         log.error('Could not report the native MoviePrint export error:', error);
       });
-    } else {
-      ipcRenderer.send('message-from-workerWindow-to-mainWindow', 'received-saved-file-error', message);
+      return;
     }
+    log.error('MoviePrint export error:', message);
   };
 
   finishNativeExport = () => {
@@ -178,9 +154,15 @@ class WorkerApp extends Component {
   };
 
   prepareSentData = async sentData => {
+    if (platformRuntime.kind !== 'native') {
+      this.sendSaveError('MoviePrint export requires the native macOS host.');
+      this.finishNativeExport();
+      return;
+    }
+
     if (!sentData || !sentData.file || !sentData.sheet) {
       this.sendSaveError('The selected MoviePrint is missing its export data.');
-      if (platformRuntime.kind === 'native') this.finishNativeExport();
+      this.finishNativeExport();
       return;
     }
 
@@ -188,13 +170,13 @@ class WorkerApp extends Component {
       this.sendSaveError(
         `MoviePrint could not be saved due to sizelimit (width > ${MOVIEPRINT_WIDTH_HEIGHT_SIZE_LIMIT})`,
       );
-      if (platformRuntime.kind === 'native') this.finishNativeExport();
+      this.finishNativeExport();
       return;
     }
 
     this.exportStarted = false;
 
-    if (platformRuntime.kind === 'native') {
+    {
       try {
         const thumbsArray = Array.isArray(sentData.sheet.thumbsArray)
           ? sentData.sheet.thumbsArray
@@ -216,22 +198,6 @@ class WorkerApp extends Component {
       return;
     }
 
-    const visibleThumbs = getVisibleThumbs(sentData.sheet.thumbsArray, sentData.visibilityFilter);
-    const frameSize = getFrameSize(sentData);
-    const base64Object = getBase64Object(
-      sentData.file.path,
-      sentData.file.useRatio,
-      visibleThumbs,
-      frameSize,
-      sentData.file.transformObject,
-    );
-
-    this.setState({
-      savingMoviePrint: true,
-      sentData,
-      visibleThumbs,
-      thumbObjectBase64s: base64Object,
-    });
   };
 
   componentDidUpdate() {
@@ -268,19 +234,13 @@ class WorkerApp extends Component {
       sentData.settings.defaultThumbJpgQuality,
     );
 
-    if (platformRuntime.kind === 'native') {
-      Promise.resolve(savePromise)
-        .then(() => this.finishNativeExport())
-        .catch(error => {
-          log.error('Native MoviePrint export failed:', error);
-          this.sendSaveError(error && error.message ? error.message : String(error));
-          this.finishNativeExport();
-        });
-    } else {
-      Promise.resolve(savePromise).catch(error => {
-        log.error('legacy MoviePrint export failed:', error);
+    Promise.resolve(savePromise)
+      .then(() => this.finishNativeExport())
+      .catch(error => {
+        log.error('Native MoviePrint export failed:', error);
+        this.sendSaveError(error && error.message ? error.message : String(error));
+        this.finishNativeExport();
       });
-    }
   }
 
   render() {
