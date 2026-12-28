@@ -1,10 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+const rootManifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const manifests = [
-  ['package.json', JSON.parse(fs.readFileSync('package.json', 'utf8'))],
+  ['package.json', rootManifest],
   ['app/package.json', JSON.parse(fs.readFileSync('app/package.json', 'utf8'))],
 ];
+if (rootManifest.resolutions?.['get-intrinsic'] !== '1.3.0') {
+  throw new Error('The Webpack 4 CommonJS build requires get-intrinsic 1.3.0 until the bundler is modernised.');
+}
 const forbiddenDirect = /^(?:electron(?:-|$)|devtron$|spectron(?:-|$)|node-sass$)/i;
 const obsoleteNative = new Set(['@tensorflow/tfjs-node', 'better-sqlite3', 'opencv4nodejs']);
 
