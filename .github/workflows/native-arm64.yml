@@ -121,32 +121,35 @@ jobs:
 
   swift-tests:
     name: Test native core and FFmpeg fallback on Apple Silicon
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@v7
 
-      - name: Verify the test runner is native Apple Silicon
+      - name: Verify native Intel test runner
         run: |
           echo "Runner architecture: $(uname -m)"
-          test "$(uname -m)" = "arm64"
+          test "$(uname -m)" = "x86_64"
 
-      - name: Download and verify pinned FFmpeg runtime
+      - name: Download and verify pinned ARM64 FFmpeg runtime
         run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist
+
+      - name: Install native test FFmpeg
+        run: brew install ffmpeg
 
       - name: Create legacy-container integration fixtures
         run: |
           set -euo pipefail
-          ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
+          ffmpeg -y -hide_banner -loglevel error \
             -i resources/test_files/test_movie_1.mp4 \
             -map 0:v:0 -an -c:v copy -f matroska \
             resources/test_files/test_movie_1.mkv
-          ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
+          ffmpeg -y -hide_banner -loglevel error \
             -i resources/test_files/test_movie_1.mp4 \
             -map 0:v:0 -an -c:v libvpx -deadline realtime -cpu-used 8 \
             -b:v 500k -f ogv resources/test_files/test_movie_1.ogg
-          ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
+          ffmpeg -y -hide_banner -loglevel error \
             -i resources/test_files/test_movie_1.mp4 \
             -map 0:v:0 -an -c:v mpeg2video -q:v 5 -f mpeg \
             resources/test_files/test_movie_1.vob
@@ -158,10 +161,16 @@ jobs:
             test -s "resources/test_files/test_movie_1.$fixture"
           done
 
+      - name: Verify native test FFmpeg formats and codecs
+        run: |
+          ffmpeg -hide_banner -formats 2>&1 | grep -qi matroska
+          ffmpeg -hide_banner -formats 2>&1 | grep -qi ogv
+          ffmpeg -hide_banner -codecs 2>&1 | grep -qi h264
+          ffmpeg -hide_banner -codecs 2>&1 | grep -qi mpeg2video
+          ffmpeg -hide_banner -encoders 2>&1 | grep -qi libvpx
+
       - name: Test native core and real video formats
-        env:
-          MOVIEPRINT_FFMPEG_PATH: ${{ github.workspace }}/ffmpeg-dist/ffmpeg
-        run: swift test --package-path native/MoviePrintNativeHost
+        run: MOVIEPRINT_FFMPEG_PATH="$(command -v ffmpeg)" swift test --package-path native/MoviePrintNativeHost
 
       - name: Upload verified FFmpeg runtime for app packaging
         uses: actions/upload-artifact@v7
