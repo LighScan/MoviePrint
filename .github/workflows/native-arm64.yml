@@ -154,6 +154,14 @@ jobs:
           name: movieprint-ffmpeg-arm64
           path: ffmpeg-dist
 
+      - name: Create Matroska integration fixture
+        run: |
+          ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
+            -i resources/test_files/test_movie_1.mp4 \
+            -map 0:v:0 -an -c:v copy -f matroska \
+            resources/test_files/test_movie_1.mkv
+          test -s resources/test_files/test_movie_1.mkv
+
       - name: Test native core and real video formats
         env:
           MOVIEPRINT_FFMPEG_PATH: ${{ github.workspace }}/ffmpeg-dist/ffmpeg
@@ -179,14 +187,6 @@ jobs:
         with:
           name: movieprint-ffmpeg-arm64
           path: ffmpeg-dist
-
-      - name: Create Matroska integration fixture
-        run: |
-          ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
-            -i resources/test_files/test_movie_1.mp4 \
-            -map 0:v:0 -an -c:v copy -f matroska \
-            resources/test_files/test_movie_1.mkv
-          test -s resources/test_files/test_movie_1.mkv
 
       - name: Set up Node for package asset verification
         uses: actions/setup-node@v7
