@@ -68,3 +68,64 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
         await engine.closeSession(fileId: fileId)
     }
 }
+
+
+    func testFFmpegFallbackOpensAndReadsMatroskaVideo() async throws {
+        let matroskaURL = sampleMovieURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("test_movie_1.mkv")
+        try XCTSkipUnless(
+            FileManager.default.fileExists(atPath: matroskaURL.path),
+            "The workflow generates the Matroska fixture with the bundled FFmpeg binary."
+        )
+
+        let engine = MoviePrintMediaEngine()
+        let fileId = "native-matroska-integration-fixture"
+        let metadata = try await engine.openSession(
+            fileId: fileId,
+            filePath: matroskaURL.path
+        )
+
+        XCTAssertGreaterThan(metadata.frameCount, 0)
+        XCTAssertGreaterThan(metadata.width, 0)
+        XCTAssertGreaterThan(metadata.height, 0)
+        XCTAssertGreaterThan(metadata.duration, 0)
+
+        let transform = MoviePrintTransform()
+        let request = try MoviePrintFrameCaptureRequest(
+            fileId: fileId,
+            frameNumber: 0,
+            useRatio: false,
+            frameSize: 320,
+            imageFormat: .jpg,
+            jpegQuality: 85,
+            transformObject: transform,
+            useAspectRatio: false
+        )
+        let frame = try await engine.readFrame(request, transform: transform)
+        XCTAssertFalse(frame.data.isEmpty)
+        XCTAssertEqual(frame.mimeType, "image/jpeg")
+
+        await engine.closeSession(fileId: fileId)
+    }
+
+    func testFFmpegCanTranscodeMatroskaToAVFoundationCompatibleVideo() throws {
+        let matroskaURL = sampleMovieURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("test_movie_1.mkv")
+        try XCTSkipUnless(
+            FileManager.default.fileExists(atPath: matroskaURL.path),
+            "The workflow generates the Matroska fixture with the bundled FFmpeg binary."
+        )
+
+        let proxyURL = try MoviePrintFFmpegProxy.prepareProxy(
+            for: matroskaURL,
+            fileId: "native-matroska-transcode-fixture",
+            forceTranscode: true
+        )
+        XCTAssertTrue(FileManager.default.fileExists(atPath: proxyURL.path))
+        XCTAssertGreaterThan(
+            (try FileManager.default.attributesOfItem(atPath: proxyURL.path)[.size] as? NSNumber)?.intValue ?? 0,
+            0
+        )
+    }
