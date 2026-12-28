@@ -11,9 +11,9 @@ const obsoleteNative = new Set(['@tensorflow/tfjs-node', 'better-sqlite3', 'open
 for (const [file, manifest] of manifests) {
   for (const section of ['dependencies', 'devDependencies', 'optionalDependencies']) {
     for (const name of Object.keys(manifest[section] || {})) {
-      if (forbiddenDirect.test(name)) throw new Error(\`\${file} still declares \${name}\`);
+      if (forbiddenDirect.test(name)) throw new Error(file + ' still declares ' + name);
       if (file === 'app/package.json' && obsoleteNative.has(name)) {
-        throw new Error(\`\${file} still declares obsolete native module \${name}\`);
+        throw new Error(file + ' still declares obsolete native module ' + name);
       }
     }
   }
@@ -25,7 +25,7 @@ const headers = text => text.split(/\r?\n/).map(line => line.replace(/^"|"$/g, '
 for (const [name, lock] of [['root', rootLock], ['app', appLock]]) {
   for (const packageName of ['electron@', 'electron-builder@', 'electron-log@', 'electron-rebuild@', 'node-sass@']) {
     if (headers(lock).some(header => header.startsWith(packageName))) {
-      throw new Error(\`\${name} yarn.lock still contains \${packageName}\`);
+      throw new Error(name + ' yarn.lock still contains ' + packageName);
     }
   }
 }
@@ -35,7 +35,7 @@ if (!rootHeaders.includes('sass@^1.99.0:') || !rootHeaders.includes('sass-loader
 }
 for (const packageName of ['opencv4nodejs@', 'better-sqlite3@', '@tensorflow/tfjs-node@']) {
   if (headers(appLock).some(header => header.startsWith(packageName))) {
-    throw new Error(\`app/yarn.lock still contains \${packageName}\`);
+    throw new Error('app/yarn.lock still contains ' + packageName);
   }
 }
 
@@ -55,16 +55,16 @@ const forbiddenRuntimePatterns = [
 for (const file of walk('app').filter(file => /\.(?:js|jsx|mjs|cjs)$/.test(file))) {
   const source = fs.readFileSync(file, 'utf8');
   for (const pattern of forbiddenRuntimePatterns) {
-    if (pattern.test(source)) throw new Error(\`\${file} contains a forbidden Electron/Node runtime reference: \${pattern}\`);
+    if (pattern.test(source)) throw new Error(file + ' contains a forbidden Electron/Node runtime reference: ' + pattern);
   }
 }
 
 if (process.argv.includes('--renderer')) {
   const bundlePath = 'app/dist/renderer.prod.js';
-  if (!fs.existsSync(bundlePath)) throw new Error(\`Missing native renderer: \${bundlePath}\`);
+  if (!fs.existsSync(bundlePath)) throw new Error('Missing native renderer: ' + bundlePath);
   const bundle = fs.readFileSync(bundlePath, 'utf8');
   for (const pattern of forbiddenRuntimePatterns) {
-    if (pattern.test(bundle)) throw new Error(\`Native renderer includes forbidden runtime reference: \${pattern}\`);
+    if (pattern.test(bundle)) throw new Error('Native renderer includes forbidden runtime reference: ' + pattern);
   }
 }
 
