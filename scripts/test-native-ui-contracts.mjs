@@ -318,3 +318,13 @@ test('native contact-sheet export no longer contains the unbundled Electron work
   assert.ok(worker.includes('requires the native macOS host'));
   assert.ok(worker.includes('platformRuntime.readMediaFrames'));
 });
+
+test('native UI has no Electron webview or feedback preload path', () => {
+  const app = read('app/containers/App.js');
+  const header = read('app/components/HeaderComponent.js');
+  assert.ok(!app.includes('<webview'));
+  assert.ok(!app.includes('webViewPreload.js'));
+  assert.ok(!app.includes('ipc-message'));
+  assert.ok(header.includes('onOpenFeedbackForm'));
+  assert.ok(app.includes("mailto:lighscan.mm@gmail.com"));
+});
