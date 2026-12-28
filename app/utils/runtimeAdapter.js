@@ -62,18 +62,22 @@ export const createNativeRuntimeAdapter = bridge => {
     if (typeof event !== 'string' || event.length === 0) {
       return Promise.reject(new TypeError('A native event name is required.'));
     }
-    const listeners = localListeners.get(event);
-    if (listeners) {
-      const nativeEvent = Object.freeze({ type: 'movieprint-native-event', name: event });
-      Array.from(listeners).forEach(listener => {
-        try {
-          listener(nativeEvent, ...args);
-        } catch (error) {
-          console.error('MoviePrint native event listener failed:', error);
-        }
-      });
-    }
-    return Promise.resolve({ emitted: true });
+    // Preserve the asynchronous delivery behaviour of the former bridge request
+    // without sending renderer-owned events out to Swift and back again.
+    return Promise.resolve().then(() => {
+      const listeners = localListeners.get(event);
+      if (listeners) {
+        const nativeEvent = Object.freeze({ type: 'movieprint-native-event', name: event });
+        Array.from(listeners).forEach(listener => {
+          try {
+            listener(nativeEvent, ...args);
+          } catch (error) {
+            console.error('MoviePrint native event listener failed:', error);
+          }
+        });
+      }
+      return { emitted: true };
+    });
   };
 
   return Object.freeze({
