@@ -158,8 +158,17 @@ public actor MoviePrintMediaEngine {
 
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = false
-        generator.requestedTimeToleranceBefore = .zero
-        generator.requestedTimeToleranceAfter = .zero
+
+        // A zero tolerance often rejects perfectly valid frame timestamps for
+        // fractional frame rates (for example 23.976 and 29.97 fps). Accept the
+        // nearest frame within half a nominal frame interval; readFrame retries
+        // with AVFoundation's unrestricted nearest-frame behaviour if needed.
+        let frameSeekTolerance = CMTime(
+            seconds: 0.5 / nominalFrameRate,
+            preferredTimescale: 60_000
+        )
+        generator.requestedTimeToleranceBefore = frameSeekTolerance
+        generator.requestedTimeToleranceAfter = frameSeekTolerance
 
         let metadata = MoviePrintProbedMedia(
             frameCount: frameCount,
@@ -523,17 +532,43 @@ public actor MoviePrintMediaEngine {
         }
 
         let lastFrameIndex = max(1, session.metadata.frameCount - 1)
-        let seconds = request.useRatio
+        let frameDuration = 1.0 / session.metadata.fps
+        let lastFrameTime = max(0, session.metadata.duration - frameDuration)
+        let requestedSeconds = request.useRatio
             ? session.metadata.duration * Double(request.frameNumber) / Double(lastFrameIndex)
             : Double(request.frameNumber) / session.metadata.fps
+        // The ratio calculation maps its final index to the asset's duration,
+        // which is just beyond the final decodable frame. Clamp it to the
+        // nominal start time of the final frame.
+        let seconds = min(max(0, requestedSeconds), lastFrameTime)
         let requestedTime = CMTime(seconds: seconds, preferredTimescale: 60_000)
+        let frameSeekTolerance = CMTime(
+            seconds: 0.5 / session.metadata.fps,
+            preferredTimescale: 60_000
+        )
+        session.generator.requestedTimeToleranceBefore = frameSeekTolerance
+        session.generator.requestedTimeToleranceAfter = frameSeekTolerance
         var actualTime = CMTime.zero
 
         let sourceCGImage: CGImage
         do {
             sourceCGImage = try session.generator.copyCGImage(at: requestedTime, actualTime: &actualTime)
         } catch {
-            throw MoviePrintMediaEngineError.frameUnavailable(error.localizedDescription)
+            // Variable-frame-rate media may not have a frame within half of
+            // the nominal interval. Retry using AVFoundation's default
+            // nearest-frame tolerance rather than failing the whole capture.
+            session.generator.requestedTimeToleranceBefore = .positiveInfinity
+            session.generator.requestedTimeToleranceAfter = .positiveInfinity
+            actualTime = .zero
+            do {
+                sourceCGImage = try session.generator.copyCGImage(at: requestedTime, actualTime: &actualTime)
+            } catch {
+                session.generator.requestedTimeToleranceBefore = frameSeekTolerance
+                session.generator.requestedTimeToleranceAfter = frameSeekTolerance
+                throw MoviePrintMediaEngineError.frameUnavailable(error.localizedDescription)
+            }
+            session.generator.requestedTimeToleranceBefore = frameSeekTolerance
+            session.generator.requestedTimeToleranceAfter = frameSeekTolerance
         }
 
         guard let processedCGImage = process(
@@ -551,7 +586,10 @@ public actor MoviePrintMediaEngine {
             quality: request.jpegQuality
         )
         let colorArray = averageHSVColorArray(processedCGImage)
-        let actualFrame = Int((actualTime.seconds * session.metadata.fps).rounded())
+        let actualFrame = min(
+            session.metadata.frameCount - 1,
+            max(0, Int((actualTime.seconds * session.metadata.fps).rounded()))
+        )
 
         return MoviePrintCapturedFrame(
             requestedFrameNumber: request.frameNumber,

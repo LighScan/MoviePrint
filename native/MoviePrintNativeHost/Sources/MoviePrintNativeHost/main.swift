@@ -527,26 +527,48 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             var capturedFrames: [[String: Any]] = []
             capturedFrames.reserveCapacity(frameNumbers.count)
             for frameNumber in frameNumbers {
-                let request = try MoviePrintFrameCaptureRequest(
-                    fileId: fileId,
-                    frameNumber: frameNumber,
-                    useRatio: parameters["useRatio"] as? Bool ?? false,
-                    frameSize: parameters["frameSize"] as? Int ?? 0,
-                    imageFormat: format,
-                    jpegQuality: parameters["jpegQuality"] as? Int ?? 90,
-                    transformObject: transform,
-                    useAspectRatio: parameters["useAspectRatio"] as? Bool ?? false
-                )
-                let captured = try await mediaEngine.readFrame(request, transform: transform)
-                capturedFrames.append([
-                    "requestedFrameNumber": captured.requestedFrameNumber,
-                    "frameNumber": captured.actualFrameNumber,
-                    "width": captured.width,
-                    "height": captured.height,
-                    "mimeType": captured.mimeType,
-                    "colorArray": captured.colorArray,
-                    "base64": captured.data.base64EncodedString()
-                ])
+                do {
+                    let request = try MoviePrintFrameCaptureRequest(
+                        fileId: fileId,
+                        frameNumber: frameNumber,
+                        useRatio: parameters["useRatio"] as? Bool ?? false,
+                        frameSize: parameters["frameSize"] as? Int ?? 0,
+                        imageFormat: format,
+                        jpegQuality: parameters["jpegQuality"] as? Int ?? 90,
+                        transformObject: transform,
+                        useAspectRatio: parameters["useAspectRatio"] as? Bool ?? false
+                    )
+                    let captured = try await mediaEngine.readFrame(request, transform: transform)
+                    capturedFrames.append([
+                        "requestedFrameNumber": captured.requestedFrameNumber,
+                        "frameNumber": captured.actualFrameNumber,
+                        "width": captured.width,
+                        "height": captured.height,
+                        "mimeType": captured.mimeType,
+                        "colorArray": captured.colorArray,
+                        "base64": captured.data.base64EncodedString()
+                    ])
+                } catch {
+                    // A single damaged/unseekable frame must not discard the
+                    // rest of this thumbnail batch. The renderer keeps an
+                    // empty placeholder and shows a consolidated warning.
+                    NSLog(
+                        "MoviePrint thumbnail decode failed for %@ at frame %d: %@",
+                        fileId,
+                        frameNumber,
+                        error.localizedDescription
+                    )
+                    capturedFrames.append([
+                        "requestedFrameNumber": frameNumber,
+                        "frameNumber": frameNumber,
+                        "width": 0,
+                        "height": 0,
+                        "mimeType": format == .jpg ? "image/jpeg" : "image/png",
+                        "colorArray": [0, 0, 0],
+                        "base64": "",
+                        "error": error.localizedDescription
+                    ])
+                }
             }
             return capturedFrames
 

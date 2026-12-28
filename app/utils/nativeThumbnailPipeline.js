@@ -49,6 +49,7 @@ export const captureNativeThumbFrames = async ({
   const objectURLsByFrameId = new Map();
   let capturedCount = 0;
   let emptyCount = 0;
+  const failedFrames = [];
 
   for (let offset = 0; offset < frameNumberArray.length; offset += batchSize) {
     const batchFrameNumbers = frameNumberArray.slice(offset, offset + batchSize);
@@ -94,6 +95,10 @@ export const captureNativeThumbFrames = async ({
         // Keep the Redux thumb entry even when a damaged frame cannot be decoded.
         // No cache row is written, so a later recapture can try that frame again.
         emptyCount += 1;
+        failedFrames.push({
+          frameNumber: batchFrameNumbers[index],
+          message: frame.error || 'The native decoder returned no image data.',
+        });
       }
 
       frameNumberAndColorArray.push({
@@ -111,6 +116,13 @@ export const captureNativeThumbFrames = async ({
   }
   if (frameNumberAndColorArray.length > 0) {
     await platformRuntime.sendEvent('update-frameNumber-and-colorArray', frameNumberAndColorArray);
+  }
+  if (failedFrames.length > 0) {
+    const firstFailure = failedFrames[0].message;
+    const message = capturedCount === 0
+      ? 'MoviePrint could not decode any of the ' + requestedCount + ' requested thumbnails. ' + firstFailure
+      : 'MoviePrint could not decode ' + emptyCount + ' of ' + requestedCount + ' thumbnails. The remaining thumbnails were loaded. ' + firstFailure;
+    await platformRuntime.sendEvent('progressMessage', 'error', message, capturedCount === 0 ? 8000 : 5000);
   }
   await platformRuntime.sendEvent('finished-getting-thumbs', file.id, sheetId);
 
