@@ -139,9 +139,29 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  swift-tests:
+    name: Test native core and FFmpeg fallback on Apple Silicon
+    needs: [ffmpeg-binaries]
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Download verified FFmpeg runtime
+        uses: actions/download-artifact@v8
+        with:
+          name: movieprint-ffmpeg-arm64
+          path: ffmpeg-dist
+
+      - name: Test native core and real video formats
+        env:
+          MOVIEPRINT_FFMPEG_PATH: ${{ github.workspace }}/ffmpeg-dist/ffmpeg
+        run: swift test --package-path native/MoviePrintNativeHost
+
   swift-host:
     name: Build and package native macOS app (arm64)
-    needs: [renderer-browser, renderer-tests, ffmpeg-binaries]
+    needs: [renderer-browser, renderer-tests, ffmpeg-binaries, swift-tests]
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
@@ -180,11 +200,6 @@ jobs:
           test "$(uname -m)" = "x86_64"
           swift --version
           xcode-select -p
-
-      - name: Test native core
-        env:
-          MOVIEPRINT_FFMPEG_PATH: ${{ github.workspace }}/ffmpeg-dist/ffmpeg
-        run: swift test --package-path native/MoviePrintNativeHost
 
       - name: Cross-compile native host for Apple Silicon
         run: swift build --package-path native/MoviePrintNativeHost --configuration release --arch arm64
