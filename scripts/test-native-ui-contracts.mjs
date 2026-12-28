@@ -34,6 +34,19 @@ test('quick bar remains horizontally centered', () => {
   assert.match(quickBar, /transform:\s*translate\(-50%\);/);
 });
 
+test('native contact-sheet export waits for loaded thumbnails and avoids WKWebView foreignObject rendering', () => {
+  const app = read('app/containers/App.js');
+  const worker = read('app/containers/WorkerApp.js');
+  const exporter = read('app/utils/saveMoviePrint.js');
+  assert.ok(app.includes('id="nativeMoviePrintExportStage"'));
+  assert.ok(exporter.includes('await waitForImages(node)') || exporter.includes('return waitForImages(node)'));
+  assert.ok(exporter.includes('foreignObjectRendering: platformRuntime.kind !== \'native\''));
+  assert.ok(exporter.includes('clonedDocument.getElementById(\'nativeMoviePrintExportStage\')'));
+  assert.ok(exporter.includes('canvasToBlob(canvas'));
+  assert.ok(worker.includes('instead of an invalid empty data:image URL'));
+  assert.ok(worker.includes(': undefined;'));
+});
+
 test('native MoviePrint export validates the selected sheet and guards missing media dimensions', () => {
   const app = read('app/containers/App.js');
   const worker = read('app/containers/WorkerApp.js');
