@@ -127,16 +127,36 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
+      - name: Verify the test runner is native Apple Silicon
+        run: |
+          echo "Runner architecture: $(uname -m)"
+          test "$(uname -m)" = "arm64"
+
       - name: Download and verify pinned FFmpeg runtime
         run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist
 
-      - name: Create Matroska integration fixture
+      - name: Create legacy-container integration fixtures
         run: |
+          set -euo pipefail
           ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
             -i resources/test_files/test_movie_1.mp4 \
             -map 0:v:0 -an -c:v copy -f matroska \
             resources/test_files/test_movie_1.mkv
-          test -s resources/test_files/test_movie_1.mkv
+          ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
+            -i resources/test_files/test_movie_1.mp4 \
+            -map 0:v:0 -an -c:v libvpx -deadline realtime -cpu-used 8 \
+            -b:v 500k -f ogv resources/test_files/test_movie_1.ogg
+          ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
+            -i resources/test_files/test_movie_1.mp4 \
+            -map 0:v:0 -an -c:v mpeg2video -q:v 5 -f mpeg \
+            resources/test_files/test_movie_1.vob
+          ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
+            -i resources/test_files/test_movie_1.mp4 \
+            -map 0:v:0 -an -c:v mpeg4 -q:v 5 -f avi \
+            resources/test_files/test_movie_1.divx
+          for fixture in mkv ogg vob divx; do
+            test -s "resources/test_files/test_movie_1.$fixture"
+          done
 
       - name: Test native core and real video formats
         env:

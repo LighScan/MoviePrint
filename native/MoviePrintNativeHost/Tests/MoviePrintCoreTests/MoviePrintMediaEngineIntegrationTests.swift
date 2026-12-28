@@ -107,6 +107,43 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
         await engine.closeSession(fileId: fileId)
     }
 
+
+    func testFFmpegFallbackOpensAndReadsLegacyVideoContainers() async throws {
+        let fixtureDirectory = sampleMovieURL.deletingLastPathComponent()
+        let engine = MoviePrintMediaEngine()
+
+        for fileExtension in ["ogg", "vob", "divx"] {
+            let videoURL = fixtureDirectory.appendingPathComponent("test_movie_1.\\(fileExtension)")
+            XCTAssertTrue(
+                FileManager.default.fileExists(atPath: videoURL.path),
+                "The workflow must generate the .\\(fileExtension) integration fixture."
+            )
+            XCTAssertTrue(MoviePrintFFmpegProxy.requiresProxy(for: videoURL))
+
+            let fileId = "native-\\(fileExtension)-integration-fixture"
+            let metadata = try await engine.openSession(fileId: fileId, filePath: videoURL.path)
+            XCTAssertGreaterThan(metadata.frameCount, 0)
+            XCTAssertGreaterThan(metadata.width, 0)
+            XCTAssertGreaterThan(metadata.height, 0)
+            XCTAssertGreaterThan(metadata.duration, 0)
+
+            let transform = MoviePrintTransform()
+            let request = try MoviePrintFrameCaptureRequest(
+                fileId: fileId,
+                frameNumber: 0,
+                useRatio: false,
+                frameSize: 320,
+                imageFormat: .jpg,
+                jpegQuality: 85,
+                transformObject: transform,
+                useAspectRatio: false
+            )
+            let frame = try await engine.readFrame(request, transform: transform)
+            XCTAssertFalse(frame.data.isEmpty, "The .\\(fileExtension) fixture must yield a decoded frame.")
+            await engine.closeSession(fileId: fileId)
+        }
+    }
+
     func testFFmpegCanTranscodeMatroskaToAVFoundationCompatibleVideo() async throws {
         let matroskaURL = sampleMovieURL
             .deletingLastPathComponent()

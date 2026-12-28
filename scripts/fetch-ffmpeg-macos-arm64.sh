@@ -33,7 +33,7 @@ if grep -qi -- '--enable-nonfree' <<<"$BUILD_CONFIG"; then
 fi
 
 FORMATS="$("$TEMP_DIR/unpacked/ffmpeg" -hide_banner -formats 2>&1)"
-for format in matroska ogg mpeg; do
+for format in matroska ogg ogv avi mpeg; do
   grep -qi "$format" <<<"$FORMATS" || {
     echo "FFmpeg is missing required container support: $format" >&2
     exit 1
@@ -49,10 +49,12 @@ for codec in h264 mpeg4 mpeg2video theora vp8 vp9; do
 done
 
 ENCODERS="$("$TEMP_DIR/unpacked/ffmpeg" -hide_banner -encoders 2>&1)"
-grep -qi "h264_videotoolbox" <<<"$ENCODERS" || {
-  echo "FFmpeg is missing the VideoToolbox H.264 encoder required for native proxy conversion." >&2
-  exit 1
-}
+for encoder in h264_videotoolbox libvpx; do
+  grep -qi "$encoder" <<<"$ENCODERS" || {
+    echo "FFmpeg is missing required encoder: $encoder" >&2
+    exit 1
+  }
+done
 
 NONSYSTEM_LINKS="$(otool -L "$TEMP_DIR/unpacked/ffmpeg" | tail -n +2 | awk '{print $1}' | grep -vE '^/usr/lib/|^/System/Library/' || true)"
 if [[ -n "$NONSYSTEM_LINKS" ]]; then
