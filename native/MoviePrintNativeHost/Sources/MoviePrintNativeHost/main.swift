@@ -134,6 +134,64 @@ struct MoviePrintWindow: View {
     }
 }
 
+private func isSupportedMovieURL(_ url: URL) -> Bool {
+    let fileExtension = url.pathExtension.lowercased()
+    if ["divx", "mkv", "ogg", "vob"].contains(fileExtension) {
+        return true
+    }
+    guard let contentType = UTType(filenameExtension: fileExtension) else {
+        return false
+    }
+    return contentType.conforms(to: .movie) || contentType.conforms(to: .video)
+}
+
+final class MoviePrintDropWebView: WKWebView {
+    weak var fileDropHandler: MoviePrintBridge?
+
+    override init(frame: CGRect, configuration: WKWebViewConfiguration) {
+        super.init(frame: frame, configuration: configuration)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    private func droppedFileURLs(_ sender: NSDraggingInfo) -> [URL] {
+        sender.draggingPasteboard.readObjects(
+            forClasses: [NSURL.self],
+            options: [.urlReadingFileURLsOnly: true]
+        ) as? [URL] ?? []
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard droppedFileURLs(sender).contains(where: isSupportedMovieURL) else {
+            return []
+        }
+        fileDropHandler?.handleFileDragEntered()
+        return .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        fileDropHandler?.handleFileDragExited()
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        droppedFileURLs(sender).contains(where: isSupportedMovieURL)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let urls = droppedFileURLs(sender).filter(isSupportedMovieURL)
+        guard !urls.isEmpty, let fileDropHandler else {
+            return false
+        }
+        fileDropHandler.handleDroppedFiles(urls)
+        fileDropHandler.handleFileDragExited()
+        return true
+    }
+}
+
 struct MoviePrintWebView: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let contentController = WKUserContentController()
@@ -151,7 +209,8 @@ struct MoviePrintWebView: NSViewRepresentable {
         configuration.userContentController = contentController
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
 
-        let webView = WKWebView(frame: .zero, configuration: configuration)
+        let webView = MoviePrintDropWebView(frame: .zero, configuration: configuration)
+        webView.fileDropHandler = bridge
         webView.navigationDelegate = context.coordinator
         webView.underPageBackgroundColor = moviePrintBackground
         webView.setValue(false, forKey: "drawsBackground")
@@ -503,14 +562,6 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 return count
             }
             return NSNull()
-
-        case "app.emitEvent":
-            guard let event = parameters["event"] as? String, !event.isEmpty else {
-                throw MoviePrintBridgeError.invalidParameters("An event name is required.")
-            }
-            let arguments = parameters["arguments"] as? [Any] ?? []
-            emit(event: event, arguments: arguments)
-            return ["emitted": true]
 
         case "app.dataDirectory":
             let supportDirectory = try FileManager.default.url(
@@ -965,6 +1016,20 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             return nil
         }
         return movieFileDescriptor(for: selectedURL)
+    }
+
+    func handleFileDragEntered() {
+        emit(event: "native-files-drag-entered")
+    }
+
+    func handleFileDragExited() {
+        emit(event: "native-files-drag-exited")
+    }
+
+    func handleDroppedFiles(_ urls: [URL]) {
+        let descriptors = urls.filter(isSupportedMovieURL).map { movieFileDescriptor(for: $0) }
+        guard !descriptors.isEmpty else { return }
+        emit(event: "native-files-dropped", arguments: [descriptors])
     }
 
     private func chooseVideos() -> [[String: Any]] {
