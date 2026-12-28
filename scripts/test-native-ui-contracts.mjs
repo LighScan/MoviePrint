@@ -75,6 +75,7 @@ test('native warnings, errors and uncaught exceptions are written to the Desktop
   const logger = read('app/utils/logger.js');
   const errorBoundary = read('app/components/ErrorBoundary.js');
   const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const packageScript = read('scripts/package-native-macos.sh');
   assert.ok(logger.includes("level === 'warn' || level === 'error'"));
   assert.ok(logger.includes('return runtime.log(level'));
   assert.ok(errorBoundary.includes("addEventListener('error'"));
@@ -83,6 +84,8 @@ test('native warnings, errors and uncaught exceptions are written to the Desktop
   assert.ok(errorBoundary.includes('this.diagnosticLogPromise'));
   assert.ok(errorBoundary.includes('MoviePrint-Error.log'));
   assert.ok(nativeHost.includes('MoviePrint-Error.log'));
+  assert.ok(packageScript.includes('NSDesktopFolderUsageDescription'));
+  assert.ok(packageScript.includes('saves diagnostic logs on your Desktop'));
   assert.ok(nativeHost.includes('FileHandle(forWritingTo: logURL)'));
   assert.ok(nativeHost.includes('try handle.write(contentsOf: Data(entry.utf8))'));
   assert.ok(nativeHost.includes('message)\\n"'));
