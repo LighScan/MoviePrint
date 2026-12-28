@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   renderer-browser:
@@ -31,11 +31,11 @@ jobs:
           node-version: 22
           cache: yarn
 
-      - name: Install root build dependencies without native postinstall scripts
-        run: yarn install --ignore-scripts --frozen-lockfile --non-interactive --network-timeout 600000
+      - name: Refresh all root dependencies within their supported version ranges
+        run: yarn upgrade --ignore-scripts --non-interactive --network-timeout 600000
 
-      - name: Install browser-only face analysis and font dependencies
-        run: yarn --cwd app install --ignore-scripts --frozen-lockfile --non-interactive --network-timeout 600000
+      - name: Refresh browser-only face analysis and font dependencies
+        run: yarn --cwd app upgrade --ignore-scripts --non-interactive --network-timeout 600000
 
       - name: Verify native-only dependency manifests and lockfiles
         run: node scripts/verify-native-dependencies.mjs
@@ -65,6 +65,17 @@ jobs:
           path: app/dist/
           if-no-files-found: error
           retention-days: 7
+          compression-level: 0
+
+      - name: Upload refreshed dependency lockfiles for the update commit
+        uses: actions/upload-artifact@v7
+        with:
+          name: movieprint-refreshed-lockfiles
+          path: |
+            yarn.lock
+            app/yarn.lock
+          if-no-files-found: error
+          retention-days: 1
           compression-level: 0
 
   renderer-tests:
@@ -183,6 +194,47 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+
+  commit-compatible-dependencies:
+    name: Commit refreshed compatible dependency versions
+    needs: [renderer-browser, renderer-tests, swift-tests, commit-compatible-dependencies]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Download refreshed dependency lockfiles
+        uses: actions/download-artifact@v8
+        with:
+          name: movieprint-refreshed-lockfiles
+          path: .dependency-refresh
+
+      - name: Commit the refreshed lockfiles
+        env:
+          GH_REF_NAME: ${{ github.ref_name }}
+          GH_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          test -s .dependency-refresh/yarn.lock
+          test -s .dependency-refresh/app/yarn.lock
+          cp .dependency-refresh/yarn.lock yarn.lock
+          cp .dependency-refresh/app/yarn.lock app/yarn.lock
+          if git diff --quiet -- yarn.lock app/yarn.lock; then
+            echo "All compatible dependency versions are already current."
+            exit 0
+          fi
+          if [ "$GH_EVENT_NAME" = "pull_request" ]; then
+            echo "Dependency lockfile changes are validated but are not pushed from pull requests."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add yarn.lock app/yarn.lock
+          git commit -m "Refresh compatible dependency versions for native macOS build"
+          git push origin "HEAD:$GH_REF_NAME"
 
   swift-host:
     name: Build and package native macOS app (arm64)
