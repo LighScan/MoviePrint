@@ -145,7 +145,7 @@ jobs:
           ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
             -i resources/test_files/test_movie_1.mp4 \
             -map 0:v:0 -an -c:v libvpx -deadline realtime -cpu-used 8 \
-            -b:v 500k -f ogv resources/test_files/test_movie_1.ogg
+            -b:v 500k -f ogg resources/test_files/test_movie_1.ogg
           ffmpeg-dist/ffmpeg -y -hide_banner -loglevel error \
             -i resources/test_files/test_movie_1.mp4 \
             -map 0:v:0 -an -c:v mpeg2video -q:v 5 -f mpeg \
