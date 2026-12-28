@@ -55,9 +55,12 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
             useRatio: false,
             threshold: 6,
             transform: transform,
-            detectionMethod: .meanAverage
+            detectionMethod: .meanAverage,
+            progress: { _ in
+                await engine.cancelSceneScan(fileId: fileId)
+            }
         )
-        XCTAssertFalse(scan.cancelled)
+        XCTAssertTrue(scan.cancelled)
         XCTAssertGreaterThan(scan.frameCount, 0)
         XCTAssertEqual(scan.records.count, scan.frameCount)
         XCTAssertTrue(scan.records.contains { $0.differenceValue != nil })
