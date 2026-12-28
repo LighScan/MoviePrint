@@ -25,7 +25,7 @@ for (const [name, lock] of [['root', rootLock], ['app', appLock]]) {
     if (lock.includes(packageName)) throw new Error(`${name} yarn.lock still contains ${packageName}`);
   }
 }
-if (!rootLock.includes('sass@^1.99.0:') || !rootLock.includes('sass-loader@^10.4.1:')) {
+if (!rootLock.includes('\"sass@^1.99.0\":') || !rootLock.includes('sass-loader@^10.4.1:')) {
   throw new Error('Dart Sass or its Webpack-compatible loader is not locked.');
 }
 for (const packageName of ['opencv4nodejs@', 'better-sqlite3@', '@tensorflow/tfjs-node@']) {
