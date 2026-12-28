@@ -115,8 +115,8 @@ public actor MoviePrintMediaEngine {
         guard !fileId.isEmpty else {
             throw MoviePrintMediaEngineError.emptyFileIdentifier
         }
-        let url = URL(fileURLWithPath: filePath)
-        guard FileManager.default.fileExists(atPath: url.path) else {
+        let sourceURL = URL(fileURLWithPath: filePath)
+        guard FileManager.default.fileExists(atPath: sourceURL.path) else {
             throw MoviePrintMediaEngineError.fileNotFound
         }
 
@@ -124,6 +124,41 @@ public actor MoviePrintMediaEngine {
             previousSession.generator.cancelAllCGImageGeneration()
         }
 
+        if MoviePrintFFmpegProxy.requiresProxy(for: sourceURL) {
+            let remuxURL = try MoviePrintFFmpegProxy.prepareProxy(for: sourceURL, fileId: fileId)
+            do {
+                return try await openAVFoundationSession(fileId: fileId, url: remuxURL)
+            } catch {
+                let transcodedURL = try MoviePrintFFmpegProxy.prepareProxy(
+                    for: sourceURL,
+                    fileId: fileId,
+                    forceTranscode: true
+                )
+                return try await openAVFoundationSession(fileId: fileId, url: transcodedURL)
+            }
+        }
+
+        do {
+            return try await openAVFoundationSession(fileId: fileId, url: sourceURL)
+        } catch {
+            let remuxURL = try MoviePrintFFmpegProxy.prepareProxy(for: sourceURL, fileId: fileId)
+            do {
+                return try await openAVFoundationSession(fileId: fileId, url: remuxURL)
+            } catch {
+                let transcodedURL = try MoviePrintFFmpegProxy.prepareProxy(
+                    for: sourceURL,
+                    fileId: fileId,
+                    forceTranscode: true
+                )
+                return try await openAVFoundationSession(fileId: fileId, url: transcodedURL)
+            }
+        }
+    }
+
+    private func openAVFoundationSession(
+        fileId: String,
+        url: URL
+    ) async throws -> MoviePrintProbedMedia {
         let asset = AVURLAsset(url: url)
         let tracks = try await asset.loadTracks(withMediaType: .video)
         guard let track = tracks.first else {
@@ -159,16 +194,22 @@ public actor MoviePrintMediaEngine {
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = false
 
-        // A zero tolerance often rejects perfectly valid frame timestamps for
-        // fractional frame rates (for example 23.976 and 29.97 fps). Accept the
-        // nearest frame within half a nominal frame interval; readFrame retries
-        // with AVFoundation's unrestricted nearest-frame behaviour if needed.
         let frameSeekTolerance = CMTime(
             seconds: 0.5 / nominalFrameRate,
             preferredTimescale: 60_000
         )
         generator.requestedTimeToleranceBefore = frameSeekTolerance
         generator.requestedTimeToleranceAfter = frameSeekTolerance
+
+        // Verify that the first frame is genuinely decodable before accepting
+        // this asset. Some containers expose metadata through AVFoundation even
+        // when their video codec cannot be decoded; those files need FFmpeg.
+        var firstFrameActualTime = CMTime.zero
+        do {
+            _ = try generator.copyCGImage(at: .zero, actualTime: &firstFrameActualTime)
+        } catch {
+            throw MoviePrintMediaEngineError.frameUnavailable(error.localizedDescription)
+        }
 
         let metadata = MoviePrintProbedMedia(
             frameCount: frameCount,
