@@ -685,7 +685,8 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             let level = parameters["level"] as? String ?? "info"
             let message = parameters["message"] as? String ?? ""
             NSLog("[MoviePrint][%@] %@", level, message)
-            return ["logged": true]
+            let logURL = try appendDiagnosticLog(level: level, message: message)
+            return ["logged": true, "path": logURL.path]
 
         default:
             throw MoviePrintBridgeError.notImplemented(method)
@@ -961,6 +962,44 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         if let index = securityScopedURLs.firstIndex(of: url) {
             securityScopedURLs.remove(at: index).stopAccessingSecurityScopedResource()
         }
+    }
+
+    private func appendDiagnosticLog(level: String, message: String) throws -> URL {
+        let fileManager = FileManager.default
+        guard let desktopURL = fileManager.urls(for: .desktopDirectory, in: .userDomainMask).first else {
+            throw MoviePrintBridgeError.operationFailed("The macOS Desktop folder could not be located.")
+        }
+
+        try fileManager.createDirectory(
+            at: desktopURL,
+            withIntermediateDirectories: true
+        )
+        let logURL = desktopURL.appendingPathComponent("MoviePrint-Error.log", isDirectory: false)
+
+        if !fileManager.fileExists(atPath: logURL.path) {
+            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
+            let buildCommit = Bundle.main.infoDictionary?["MoviePrintGitCommit"] as? String ?? "unknown"
+            let systemVersion = ProcessInfo.processInfo.operatingSystemVersionString
+            let header = """
+            MoviePrint diagnostic log
+            Version: \(version)
+            Build: \(buildCommit)
+            macOS: \(systemVersion)
+            ----------------------------------------
+
+            """
+            guard fileManager.createFile(atPath: logURL.path, contents: Data(header.utf8)) else {
+                throw MoviePrintBridgeError.operationFailed("The diagnostic log could not be created on the Desktop.")
+            }
+        }
+
+        let timestamp = ISO8601DateFormatter().string(from: Date())
+        let entry = "\(timestamp) [\(level.uppercased())] \(message)\\n"
+        let handle = try FileHandle(forWritingTo: logURL)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(entry.utf8))
+        return logURL
     }
 
     private func reply(id: String, succeeded: Bool, value: Any? = nil, error: String? = nil) {
