@@ -113,14 +113,14 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
         let engine = MoviePrintMediaEngine()
 
         for fileExtension in ["ogg", "vob", "divx"] {
-            let videoURL = fixtureDirectory.appendingPathComponent("test_movie_1.\\(fileExtension)")
+            let videoURL = fixtureDirectory.appendingPathComponent("test_movie_1.\(fileExtension)")
             XCTAssertTrue(
                 FileManager.default.fileExists(atPath: videoURL.path),
-                "The workflow must generate the .\\(fileExtension) integration fixture."
+                "The workflow must generate the .\(fileExtension) integration fixture."
             )
             XCTAssertTrue(MoviePrintFFmpegProxy.requiresProxy(for: videoURL))
 
-            let fileId = "native-\\(fileExtension)-integration-fixture"
+            let fileId = "native-\(fileExtension)-integration-fixture"
             let metadata = try await engine.openSession(fileId: fileId, filePath: videoURL.path)
             XCTAssertGreaterThan(metadata.frameCount, 0)
             XCTAssertGreaterThan(metadata.width, 0)
@@ -139,7 +139,7 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
                 useAspectRatio: false
             )
             let frame = try await engine.readFrame(request, transform: transform)
-            XCTAssertFalse(frame.data.isEmpty, "The .\\(fileExtension) fixture must yield a decoded frame.")
+            XCTAssertFalse(frame.data.isEmpty, "The .\(fileExtension) fixture must yield a decoded frame.")
             await engine.closeSession(fileId: fileId)
         }
     }
