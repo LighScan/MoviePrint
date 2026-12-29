@@ -474,7 +474,7 @@ test('Flow 0.340 uses current configuration and repository-maintained libdefs', 
   assert.ok(!config.includes('[lints]'));
   assert.ok(!config.includes('missing-local-annot='));
   assert.ok(!config.includes('esproposal.'));
-  const ignoredPaths = config.split(/\\r?\\n/);
+  const ignoredPaths = config.split(/\r?\n/);
   assert.ok(!ignoredPaths.includes('node_modules/**'));
   assert.ok(ignoredPaths.includes('app/node_modules/**'));
   
