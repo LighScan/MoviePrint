@@ -62,7 +62,38 @@ import {
 } from '../utils/constants';
 import getScaleValueObject from '../utils/getScaleValueObject';
 
-const renderSliderHandle = (handleNode, { value }) => (
+type SettingsListProps = {
+  [string]: any,
+};
+
+type SettingsListState = {
+  changeSceneCount: boolean,
+  showSliders: boolean,
+  displayColorPicker: {
+    moviePrintBackgroundColor: boolean,
+    frameninfoBackgroundColor: boolean,
+    frameinfoColor: boolean,
+  },
+  previewMoviePrintName: string,
+  previewSingleThumbName: string,
+  previewAllThumbsName: string,
+  focusReference: HTMLInputElement | HTMLTextAreaElement | void,
+  activeIndex: number,
+  [string]: any,
+};
+
+type SettingsEvent = React.SyntheticEvent<HTMLElement>;
+type CheckboxChangeData = { checked: boolean };
+type ValueChangeData = { value: any };
+type ColorPickerId = 'moviePrintBackgroundColor' | 'frameninfoBackgroundColor' | 'frameinfoColor';
+type OutputSizeOption = {
+  value: number,
+  otherdim: number,
+  text: string,
+  'data-tid': string,
+};
+
+const renderSliderHandle = (handleNode: React.Node, { value }: { value: string | number }): React.Node => (
   <Tooltip
     prefixCls="rc-tooltip"
     overlay={value}
@@ -73,24 +104,24 @@ const renderSliderHandle = (handleNode, { value }) => (
   </Tooltip>
 );
 
-const SliderWithTooltip = props => (
+const SliderWithTooltip = (props: { [string]: any }): React.Node => (
   <Slider {...props} handleRender={renderSliderHandle} />
 );
 
 const getOutputSizeOptions = (
-  baseSizeArray,
-  file = {
+  baseSizeArray: Array<number>,
+  file: { width: number, height: number, [string]: any } = {
     width: DEFAULT_MOVIE_WIDTH,
     height: DEFAULT_MOVIE_HEIGHT,
   },
-  columnCountTemp,
-  thumbCountTemp,
-  settings,
-  visibilitySettings,
-  sceneArray,
-  secondsPerRowTemp,
-  isGridView,
-) => {
+  columnCountTemp: number,
+  thumbCountTemp: number,
+  settings: { [string]: any },
+  visibilitySettings: { [string]: any },
+  sceneArray: Array<any>,
+  secondsPerRowTemp: number,
+  isGridView: boolean,
+): Array<OutputSizeOption> => {
   const newScaleValueObject = getScaleValueObject(
     file,
     settings,
@@ -154,8 +185,8 @@ const getOutputSizeOptions = (
   return moviePrintSizeArray;
 };
 
-class SettingsList extends Component {
-  constructor(props) {
+class SettingsList extends Component<SettingsListProps, SettingsListState> {
+  constructor(props: SettingsListProps) {
     super(props);
 
     this.state = {
@@ -178,62 +209,21 @@ class SettingsList extends Component {
       1000,
       { leading: false },
     );
-    this.onChangeDefaultMoviePrintNameThrottled = this.onChangeDefaultMoviePrintNameThrottled.bind(this);
     this.onChangeDefaultSingleThumbNameThrottled = throttle(
       value => this.props.onChangeDefaultSingleThumbName(value),
       1000,
       { leading: false },
     );
-    this.onChangeDefaultSingleThumbNameThrottled = this.onChangeDefaultSingleThumbNameThrottled.bind(this);
     this.onChangeDefaultAllThumbsNameThrottled = throttle(
       value => this.props.onChangeDefaultAllThumbsName(value),
       1000,
       { leading: false },
     );
-    this.onChangeDefaultAllThumbsNameThrottled = this.onChangeDefaultAllThumbsNameThrottled.bind(this);
 
     // this.onToggleSliders = this.onToggleSliders.bind(this);
-    this.onGetPreviewCustomFileName = this.onGetPreviewCustomFileName.bind(this);
-    this.onShowSliders = this.onShowSliders.bind(this);
-    this.onChangeSceneCount = this.onChangeSceneCount.bind(this);
-    this.onChangePaperAspectRatio = this.onChangePaperAspectRatio.bind(this);
-    this.onChangeShowPaperPreview = this.onChangeShowPaperPreview.bind(this);
-    this.onChangeOutputPathFromMovie = this.onChangeOutputPathFromMovie.bind(this);
-    this.onChangeTimelineViewFlow = this.onChangeTimelineViewFlow.bind(this);
-    this.onChangeDetectInOutPoint = this.onChangeDetectInOutPoint.bind(this);
-    this.onChangeReCapture = this.onChangeReCapture.bind(this);
-    this.onChangeShowHeader = this.onChangeShowHeader.bind(this);
-    this.onChangeShowPathInHeader = this.onChangeShowPathInHeader.bind(this);
-    this.onChangeShowDetailsInHeader = this.onChangeShowDetailsInHeader.bind(this);
-    this.onChangeShowTimelineInHeader = this.onChangeShowTimelineInHeader.bind(this);
-    this.onChangeRoundedCorners = this.onChangeRoundedCorners.bind(this);
-    this.onChangeShowHiddenThumbs = this.onChangeShowHiddenThumbs.bind(this);
-    this.onChangeThumbInfo = this.onChangeThumbInfo.bind(this);
-    this.onChangeOutputFormat = this.onChangeOutputFormat.bind(this);
-    this.onChangeThumbFormat = this.onChangeThumbFormat.bind(this);
-    this.onChangeFrameinfoPosition = this.onChangeFrameinfoPosition.bind(this);
-    this.onChangeCachedFramesSize = this.onChangeCachedFramesSize.bind(this);
-    this.onChangeOverwrite = this.onChangeOverwrite.bind(this);
-    this.onChangeIncludeIndividual = this.onChangeIncludeIndividual.bind(this);
-    this.onChangeEmbedFrameNumbers = this.onChangeEmbedFrameNumbers.bind(this);
-    this.onChangeEmbedFilePath = this.onChangeEmbedFilePath.bind(this);
-    this.onChangeOpenFileExplorerAfterSaving = this.onChangeOpenFileExplorerAfterSaving.bind(this);
-    this.onChangeThumbnailScale = this.onChangeThumbnailScale.bind(this);
-    this.onChangeMoviePrintWidth = this.onChangeMoviePrintWidth.bind(this);
-    this.onChangeShotDetectionMethod = this.onChangeShotDetectionMethod.bind(this);
-    this.onSubmitDefaultMoviePrintName = this.onSubmitDefaultMoviePrintName.bind(this);
-    this.onSubmitDefaultSingleThumbName = this.onSubmitDefaultSingleThumbName.bind(this);
-    this.setFocusReference = this.setFocusReference.bind(this);
-    this.addAttributeIntoInput = this.addAttributeIntoInput.bind(this);
-    this.onSubmitDefaultAllThumbsName = this.onSubmitDefaultAllThumbsName.bind(this);
-    this.onChangeColumnCountViaInput = this.onChangeColumnCountViaInput.bind(this);
-    this.onChangeColumnCountViaInputAndApply = this.onChangeColumnCountViaInputAndApply.bind(this);
-    this.onChangeRowViaInput = this.onChangeRowViaInput.bind(this);
-    this.onChangeTimelineViewSecondsPerRowViaInput = this.onChangeTimelineViewSecondsPerRowViaInput.bind(this);
-    this.handleClick = this.handleClick.bind(this);
   }
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps: SettingsListProps): void {
     const { file, sheetName, settings } = this.props;
     if (
       file !== undefined &&
@@ -262,7 +252,7 @@ class SettingsList extends Component {
   //   }));
   // }
 
-  handleClick = (e, titleProps) => {
+  handleClick = (e: SettingsEvent, titleProps: { index: number }): void => {
     const { index } = titleProps;
     const { activeIndex } = this.state;
     const newIndex = activeIndex === index ? -1 : index;
@@ -270,26 +260,26 @@ class SettingsList extends Component {
     this.setState({ activeIndex: newIndex });
   };
 
-  onGetPreviewCustomFileName = (customFileName, props = this.props) => {
+  onGetPreviewCustomFileName = (customFileName: string, props: SettingsListProps = this.props): string => {
     const { file, settings, sheetName } = props;
     const previewName = getCustomFileName(file !== undefined ? file.name : '', sheetName, `000000`, customFileName);
     return previewName;
   };
 
-  onShowSliders = (e, { checked }) => {
+  onShowSliders = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.setState({
       showSliders: !checked,
     });
   };
 
-  setFocusReference = e => {
-    const ref = e.target;
+  setFocusReference = (e: React.SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
+    const ref = e.currentTarget;
     this.setState({
       focusReference: ref,
     });
   };
 
-  addAttributeIntoInput = attribute => {
+  addAttributeIntoInput = (attribute: string): void => {
     const { focusReference } = this.state;
     if (focusReference !== undefined) {
       // console.log(focusReference);
@@ -316,8 +306,8 @@ class SettingsList extends Component {
     }
   };
 
-  onSubmitDefaultMoviePrintName = e => {
-    const value = sanitizeString(e.target.value);
+  onSubmitDefaultMoviePrintName = (e: React.SyntheticEvent<HTMLInputElement>): void => {
+    const value = sanitizeString(e.currentTarget.value);
     const previewMoviePrintName = this.onGetPreviewCustomFileName(value);
     this.setState({
       previewMoviePrintName,
@@ -325,8 +315,8 @@ class SettingsList extends Component {
     this.onChangeDefaultMoviePrintNameThrottled(value);
   };
 
-  onSubmitDefaultSingleThumbName = e => {
-    const value = sanitizeString(e.target.value);
+  onSubmitDefaultSingleThumbName = (e: React.SyntheticEvent<HTMLInputElement>): void => {
+    const value = sanitizeString(e.currentTarget.value);
     const previewSingleThumbName = this.onGetPreviewCustomFileName(value);
     this.setState({
       previewSingleThumbName,
@@ -334,8 +324,8 @@ class SettingsList extends Component {
     this.onChangeDefaultSingleThumbNameThrottled(value);
   };
 
-  onSubmitDefaultAllThumbsName = e => {
-    const value = sanitizeString(e.target.value);
+  onSubmitDefaultAllThumbsName = (e: React.SyntheticEvent<HTMLInputElement>): void => {
+    const value = sanitizeString(e.currentTarget.value);
     const previewAllThumbsName = this.onGetPreviewCustomFileName(value);
     this.setState({
       previewAllThumbsName,
@@ -343,143 +333,143 @@ class SettingsList extends Component {
     this.onChangeDefaultAllThumbsNameThrottled(value);
   };
 
-  onChangeColumnCountViaInput = e => {
+  onChangeColumnCountViaInput = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter') {
-      const value = limitRange(Math.floor(e.target.value), 1, 100);
+      const value = limitRange(Math.floor(e.currentTarget.value), 1, 100);
       this.props.onChangeColumn(value);
     }
   };
 
-  onChangeColumnCountViaInputAndApply = e => {
+  onChangeColumnCountViaInputAndApply = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter') {
-      const value = limitRange(Math.floor(e.target.value), 1, 100);
+      const value = limitRange(Math.floor(e.currentTarget.value), 1, 100);
       this.props.onChangeColumnAndApply(value);
     }
   };
 
-  onChangeRowViaInput = e => {
+  onChangeRowViaInput = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter') {
-      const value = limitRange(Math.floor(e.target.value), 1, 100);
+      const value = limitRange(Math.floor(e.currentTarget.value), 1, 100);
       this.props.onChangeRow(value);
     }
   };
 
-  onChangeTimelineViewSecondsPerRowViaInput = e => {
+  onChangeTimelineViewSecondsPerRowViaInput = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter') {
-      const value = limitRange(Math.floor(e.target.value), 1, 20000); // 1 second to 5 hours
+      const value = limitRange(Math.floor(e.currentTarget.value), 1, 20000); // 1 second to 5 hours
       this.props.onChangeTimelineViewSecondsPerRow(value);
     }
   };
 
-  onChangeSceneCount = (e, { checked }) => {
+  onChangeSceneCount = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.setState({ changeSceneCount: checked });
   };
 
-  onChangeTimelineViewFlow = (e, { checked }) => {
+  onChangeTimelineViewFlow = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onTimelineViewFlowClick(checked);
   };
 
-  onChangeShowPaperPreview = (e, { checked }) => {
+  onChangeShowPaperPreview = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onShowPaperPreviewClick(checked);
   };
 
-  onChangeOutputPathFromMovie = (e, { checked }) => {
+  onChangeOutputPathFromMovie = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onOutputPathFromMovieClick(checked);
   };
 
-  onChangePaperAspectRatio = (e, { value }) => {
+  onChangePaperAspectRatio = (e: SettingsEvent, { value }: ValueChangeData): void => {
     this.props.onPaperAspectRatioClick(value);
   };
 
-  onChangeDetectInOutPoint = (e, { checked }) => {
+  onChangeDetectInOutPoint = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onDetectInOutPointClick(checked);
   };
 
-  onChangeReCapture = (e, { checked }) => {
+  onChangeReCapture = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onReCaptureClick(checked);
   };
 
-  onChangeShowHeader = (e, { checked }) => {
+  onChangeShowHeader = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onToggleHeaderClick(checked);
   };
 
-  onChangeShowPathInHeader = (e, { checked }) => {
+  onChangeShowPathInHeader = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onShowPathInHeaderClick(checked);
   };
 
-  onChangeShowFaceRect = (e, { checked }) => {
+  onChangeShowFaceRect = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onChangeShowFaceRectClick(checked);
   };
 
-  onChangeShowDetailsInHeader = (e, { checked }) => {
+  onChangeShowDetailsInHeader = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onShowDetailsInHeaderClick(checked);
   };
 
-  onChangeShowTimelineInHeader = (e, { checked }) => {
+  onChangeShowTimelineInHeader = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onShowTimelineInHeaderClick(checked);
   };
 
-  onChangeRoundedCorners = (e, { checked }) => {
+  onChangeRoundedCorners = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onRoundedCornersClick(checked);
   };
 
-  onChangeShowHiddenThumbs = (e, { checked }) => {
+  onChangeShowHiddenThumbs = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onShowHiddenThumbsClick(checked);
   };
 
-  onChangeThumbInfo = (e, { value }) => {
+  onChangeThumbInfo = (e: SettingsEvent, { value }: ValueChangeData): void => {
     this.props.onThumbInfoClick(value);
   };
 
-  onChangeOutputFormat = (e, { value }) => {
+  onChangeOutputFormat = (e: SettingsEvent, { value }: ValueChangeData): void => {
     this.props.onOutputFormatClick(value);
   };
 
-  onChangeThumbFormat = (e, { value }) => {
+  onChangeThumbFormat = (e: SettingsEvent, { value }: ValueChangeData): void => {
     this.props.onThumbFormatClick(value);
   };
 
-  onChangeFrameinfoPosition = (e, { value }) => {
+  onChangeFrameinfoPosition = (e: SettingsEvent, { value }: ValueChangeData): void => {
     this.props.onFrameinfoPositionClick(value);
   };
 
-  onChangeCachedFramesSize = (e, { value }) => {
+  onChangeCachedFramesSize = (e: SettingsEvent, { value }: ValueChangeData): void => {
     this.props.onCachedFramesSizeClick(value);
   };
 
-  onChangeOverwrite = (e, { checked }) => {
+  onChangeOverwrite = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onOverwriteClick(checked);
   };
 
-  onChangeIncludeIndividual = (e, { checked }) => {
+  onChangeIncludeIndividual = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onIncludeIndividualClick(checked);
   };
 
-  onChangeEmbedFrameNumbers = (e, { checked }) => {
+  onChangeEmbedFrameNumbers = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onEmbedFrameNumbersClick(checked);
   };
 
-  onChangeEmbedFilePath = (e, { checked }) => {
+  onChangeEmbedFilePath = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onEmbedFilePathClick(checked);
   };
 
-  onChangeOpenFileExplorerAfterSaving = (e, { checked }) => {
+  onChangeOpenFileExplorerAfterSaving = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onOpenFileExplorerAfterSavingClick(checked);
   };
 
-  onChangeThumbnailScale = (e, { value }) => {
+  onChangeThumbnailScale = (e: SettingsEvent, { value }: ValueChangeData): void => {
     this.props.onThumbnailScaleClick(value);
   };
 
-  onChangeMoviePrintWidth = (e, { value }) => {
+  onChangeMoviePrintWidth = (e: SettingsEvent, { value }: ValueChangeData): void => {
     this.props.onMoviePrintWidthClick(value);
   };
 
-  onChangeShotDetectionMethod = (e, { value }) => {
+  onChangeShotDetectionMethod = (e: SettingsEvent, { value }: ValueChangeData): void => {
     this.props.onShotDetectionMethodClick(value);
   };
 
-  colorPickerHandleClick = (e, id) => {
+  colorPickerHandleClick = (e: SettingsEvent, id: ColorPickerId): void => {
     e.stopPropagation();
     this.setState({
       displayColorPicker: {
@@ -489,7 +479,7 @@ class SettingsList extends Component {
     });
   };
 
-  colorPickerHandleClose = (e, id) => {
+  colorPickerHandleClose = (e: SettingsEvent, id: ColorPickerId): void => {
     e.stopPropagation();
     this.setState({
       displayColorPicker: {
@@ -499,13 +489,13 @@ class SettingsList extends Component {
     });
   };
 
-  colorPickerHandleChange = (colorLocation, color) => {
+  colorPickerHandleChange = (colorLocation: ColorPickerId, color: { rgb: any }): void => {
     console.log(colorLocation);
     console.log(color);
     this.props.onMoviePrintBackgroundColorClick(colorLocation, color.rgb);
   };
 
-  render() {
+  render(): React.Node {
     const {
       columnCountTemp,
       file,
