@@ -834,6 +834,7 @@ test('React 19 components receive dnd-kit refs and do not rely on retired functi
 test('ESLint 10 uses flat config and preserves React, Flow, import, promise and browser checks', () => {
   const manifest = JSON.parse(read('package.json'));
   const config = read('eslint.config.mjs');
+  const workflow = read('.github/workflows/native-arm64.yml');
 
   assert.equal(manifest.devDependencies.eslint, '^10.17.0');
   assert.equal(manifest.devDependencies['eslint-stylistic-airbnb'], '^3.2.0');
@@ -850,6 +851,8 @@ test('ESLint 10 uses flat config and preserves React, Flow, import, promise and 
   assert.equal(manifest.devDependencies['eslint-config-prettier'], '^10.2.0');
   assert.equal(manifest.devDependencies.prettier, '^3.10.3');
   assert.equal(manifest.devDependencies['lint-staged'], '^17.7.1');
+  assert.equal(manifest.scripts.lint, 'eslint --cache --suppressions-location eslint-suppressions.json --prune-suppressions .');
+  assert.equal(manifest.scripts['lint-baseline'], 'eslint --cache --suppress-all --suppressions-location eslint-suppressions.json .');
 
   assert.ok(config.includes("from 'hermes-eslint'"));
   assert.ok(config.includes("from '@eslint/compat'"));
@@ -868,6 +871,9 @@ test('ESLint 10 uses flat config and preserves React, Flow, import, promise and 
   assert.ok(config.includes("'react/static-property-placement': 'off'"));
   assert.ok(config.includes("version: '19.3'"));
   assert.ok(config.includes("from 'eslint-config-prettier/flat'"));
+  assert.ok(workflow.includes('yarn lint-baseline'));
+  assert.ok(workflow.includes('movieprint-eslint-suppressions'));
+  assert.ok(workflow.includes('eslint-suppressions.json'));
   assert.ok(!config.includes('babel-eslint'));
 
   assert.equal(existsSync(new URL('../.eslintrc.js', import.meta.url)), false);
