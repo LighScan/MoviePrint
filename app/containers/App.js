@@ -1504,12 +1504,14 @@ class App extends Component {
       [this.unsubscribeNativeFileDrop, this.unsubscribeNativeFileDragEntered, this.unsubscribeNativeFileDragExited]
         .filter(unsubscribe => typeof unsubscribe === 'function')
         .forEach(unsubscribe => unsubscribe());
-      platformRuntime.closeAllMediaSessions().catch(error => log.error(error));
-      (files || []).forEach(file => {
-        if (file.path) {
-          platformRuntime.stopFileAccess(file.path).catch(error => log.error(error));
-        }
-      });
+      platformRuntime.closeAllMediaSessions()
+        .catch(error => log.error(error))
+        .then(() => Promise.all(
+          (files || [])
+            .filter(file => file.path)
+            .map(file => platformRuntime.stopFileAccess(file.path).catch(error => log.error(error))),
+        ))
+        .catch(error => log.error('Could not finish native movie cleanup while closing MoviePrint:', error));
     }
     Object.values(objectUrlObjects).forEach(objectUrl => {
       if (objectUrl) window.URL.revokeObjectURL(objectUrl);

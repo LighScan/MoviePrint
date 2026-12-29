@@ -1176,3 +1176,18 @@ test('movie-import filter tolerates files with a missing MIME type', () => {
   assert.ok(actions.includes("(files[key].type || '').match('video.*')"));
   assert.ok(actions.includes("(files[key].name || '').match(/.divx|.mkv|.ogg|.VOB/i)"));
 });
+
+
+test('native movie cleanup keeps security-scoped file access until media readers are closed', () => {
+  const app = read('app/containers/App.js');
+  const actions = read('app/actions/index.js');
+  const removeStart = actions.indexOf('export const removeMovieListItem');
+  const removeEnd = actions.indexOf('export const updateSheetFilter', removeStart);
+  const removeAction = actions.slice(removeStart, removeEnd);
+  const clearStart = actions.indexOf('export const clearMovieList');
+  const clearEnd = actions.indexOf('export const ', clearStart + 10);
+  const clearAction = actions.slice(clearStart, clearEnd);
+  assert.ok(removeAction.indexOf('closeMediaSession(fileId)') < removeAction.indexOf('stopFileAccess(filePath)'));
+  assert.ok(clearAction.indexOf('closeAllMediaSessions()') < clearAction.indexOf('stopFileAccess(file.path)'));
+  assert.ok(app.includes('closeAllMediaSessions()\n        .catch(error => log.error(error))\n        .then(() => Promise.all('));
+});
