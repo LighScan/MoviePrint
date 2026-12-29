@@ -306,7 +306,7 @@ SortedVisibleThumbGrid.propTypes = {
   ),
   currentSheetId: PropTypes.string,
   emptyColorsArray: PropTypes.array.isRequired,
-  inputRef: PropTypes.func.isRequired,
+  inputRef: PropTypes.func,
   isGridView: PropTypes.bool.isRequired,
   defaultOutputPath: PropTypes.string,
   defaultOutputPathFromMovie: PropTypes.bool,
