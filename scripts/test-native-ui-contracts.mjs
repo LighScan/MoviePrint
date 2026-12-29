@@ -782,7 +782,7 @@ test('Flow types the scene controls and sortable scene grid state boundary', () 
   const fileListElement = read('app/components/FileListElement.js');
   assert.ok(scene.includes('type SceneProps ='));
   assert.ok(scene.includes('type DragHandleProps ='));
-  assert.ok(scene.includes('}: SceneProps) => {'));
+  assert.ok(scene.includes('}: SceneProps): React.Node => {'));
   for (const handler of ['onForwardWithStop', 'onBackWithStop', 'onSelectWithStop', 'onOverWithStop']) {
     assert.ok(scene.includes(`function ${handler}(e: any)`), handler);
   }
