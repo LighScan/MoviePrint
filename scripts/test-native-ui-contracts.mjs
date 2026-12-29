@@ -449,7 +449,8 @@ test('native React renderer does not retain retired hot-reload infrastructure', 
   const babel = read('babel.config.js');
   const manifest = JSON.parse(read('package.json'));
 
-  assert.ok(entry.includes('<Root store={store} history={history} />'));
+  assert.ok(entry.includes('<Root store={store} />'));
+  assert.ok(!entry.includes('history={history}'));
   assert.ok(entry.includes("import { createRoot } from 'react-dom/client';"));
   assert.ok(!entry.includes("from 'react-dom';"));
   assert.ok(!entry.includes('ReactDOM.render'));
