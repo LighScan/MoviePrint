@@ -40,8 +40,9 @@ const configureStore = (initialState: any): any => {
   };
   // If Redux DevTools Extension is installed use it, otherwise use Redux compose
   /* eslint-disable no-underscore-dangle */
-  const composeEnhancers = window.__REDUX_DEVTOOLS_EXTENSION_COMPOSE__
-    ? window.__REDUX_DEVTOOLS_EXTENSION_COMPOSE__({
+  const reduxDevToolsCompose = (window as any).__REDUX_DEVTOOLS_EXTENSION_COMPOSE__;
+  const composeEnhancers = reduxDevToolsCompose
+    ? reduxDevToolsCompose({
         // Options: http://extension.remotedev.io/docs/API/Arguments.html
         actionCreators
       })
