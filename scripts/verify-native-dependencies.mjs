@@ -20,24 +20,24 @@ if (rootManifest.devDependencies?.['@babel/core'] !== '^7.29.21' ||
   throw new Error('The renderer requires the current compatible Babel 7 presets and transforms.');
 }
 if (rootManifest.devDependencies?.['flow-bin'] !== '^0.340.0' ||
-    rootManifest.devDependencies?.['flow-typed'] !== '^4.2.0') {
-  throw new Error('Flow and flow-typed must use the current 0.353/4.2 toolchain.');
+    rootManifest.devDependencies?.['flow-typed']) {
+  throw new Error('Flow must use 0.340 and must not rely on the removed flow-typed installer.');
 }
 const flowConfig = fs.readFileSync('.flowconfig', 'utf8');
 if (flowConfig.includes('missing-local-annot=') || flowConfig.includes('suppress_comment=')) {
   throw new Error('The Flow configuration contains lint/suppression options unsupported by Flow 0.340.');
 }
-
-if (!/^\\[libs\\]\\r?\\nflow-typed\\/\\r?$/m.test(flowConfig) ||
-    flowConfig.includes('flow-typed/npm/**') ||
-    flowConfig.includes('flow-typed/environments/**')) {
-  throw new Error('The Flow project must load generated flow-typed definitions as libraries.');
+if (!flowConfig.includes('[libs]\\nflow-typed/')) {
+  throw new Error('The Flow project must load the checked-in flow-typed library directory.');
 }
-if (fs.readFileSync('.flowconfig', 'utf8').includes('esproposal.')) {
-  throw new Error('The .flowconfig still includes Flow options removed from current releases.');
+if (flowConfig.includes('flow-typed/npm/**') ||
+    flowConfig.includes('flow-typed/environments/**') ||
+    flowConfig.includes('esproposal.')) {
+  throw new Error('The Flow configuration still contains obsolete ignore or parser options.');
 }
-if (!fs.existsSync('flow-typed.config.json')) {
-  throw new Error('flow-typed.config.json is required to install current runtime library definitions.');
+const flowModuleStub = fs.readFileSync('flow-typed/module_vx.x.x.js', 'utf8');
+if (!flowModuleStub.includes("declare module '*'") ) {
+  throw new Error('The checked-in Flow module stub must cover untyped external packages.');
 }
 if (rootManifest.devDependencies?.['path-browserify'] !== '^1.0.1') {
   throw new Error('The Webpack 5 renderer requires the browser path polyfill.');
@@ -211,10 +211,8 @@ for (const packageName of ['history@', 'connected-react-router@']) {
 if (!hasLockSelector('@babel/core@^7.29.21')) {
   throw new Error('The lockfile must resolve the Babel 7.29.21 toolchain used by babel-loader 10.');
 }
-for (const selector of ['flow-bin@^0.340.0', 'flow-typed@^4.2.0']) {
-  if (!hasLockSelector(selector)) {
-    throw new Error('The lockfile must resolve Flow tooling selector ' + selector);
-  }
+if (!hasLockSelector('flow-bin@^0.340.0')) {
+  throw new Error('The lockfile must resolve Flow 0.340.');
 }
 for (const selector of [
   '@babel/preset-env@^7.29.20',
