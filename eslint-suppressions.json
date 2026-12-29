@@ -22,9 +22,6 @@
     },
     "no-unused-vars": {
       "count": 1
-    },
-    "react/display-name": {
-      "count": 1
     }
   },
   "app/components/EditTransformModal.js": {
