@@ -38,12 +38,32 @@ type FaceDisplayProps = {
   thumbHover?: boolean,
 };
 
-type AllFacesProps = FaceDisplayProps & {
+type AllFacesProps = {
   facesArray: Array<FaceData>,
+  thumbWidth: number,
+  thumbHeight: number,
+  ageFilterEnabled: boolean,
+  uniqueFilterEnabled: boolean,
+  faceCountFilterEnabled: boolean,
+  faceOccurrenceFilterEnabled: boolean,
+  sizeFilterEnabled: boolean,
+  genderFilterEnabled: boolean,
+  isExpanded: boolean,
+  thumbHover?: boolean,
 };
 
-type FaceRectProps = FaceDisplayProps & {
+type FaceRectProps = {
   face: FaceData,
+  thumbWidth: number,
+  thumbHeight: number,
+  ageFilterEnabled: boolean,
+  uniqueFilterEnabled: boolean,
+  faceCountFilterEnabled: boolean,
+  faceOccurrenceFilterEnabled: boolean,
+  sizeFilterEnabled: boolean,
+  genderFilterEnabled: boolean,
+  isExpanded: boolean,
+  thumbHover?: boolean,
 };
 
 const FaceRect = ({
