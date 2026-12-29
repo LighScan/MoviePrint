@@ -13,9 +13,15 @@ if (rootManifest.devDependencies?.webpack !== '^5.114.4' ||
 }
 const lintToolchain = {
   eslint: '^10.17.0',
+  '@eslint/compat': '^2.1.1',
   'eslint-stylistic-airbnb': '^3.2.0',
   '@stylistic/eslint-plugin': '^6.1.0',
   'eslint-config-prettier': '^10.2.0',
+  'eslint-plugin-compat': '^7.0.2',
+  'eslint-plugin-ft-flow': '^3.0.11',
+  'eslint-plugin-import-x': '^4.20.5',
+  'eslint-plugin-jsx-a11y': '^6.10.2',
+  'eslint-plugin-promise': '^7.3.0',
   'eslint-plugin-react': '^7.37.5',
   'eslint-plugin-react-hooks': '^7.1.1',
   'hermes-eslint': '^0.37.0',
@@ -160,8 +166,8 @@ const retiredRendererTooling = new Set([
 ]);
 const retiredDevelopmentTooling = new Set([
   'babel-eslint', 'eslint-config-airbnb', 'eslint-config-erb', 'eslint-formatter-pretty',
-  'eslint-plugin-compat', 'eslint-plugin-flowtype', 'eslint-plugin-import',
-  'eslint-plugin-jsx-a11y', 'eslint-plugin-prettier', 'eslint-plugin-promise', 'husky',
+  'eslint-plugin-flowtype', 'eslint-plugin-import',
+  'eslint-plugin-prettier', 'husky',
   'concurrently', 'detect-port', 'eslint-import-resolver-webpack', 'eslint-plugin-jest',
   'express', 'flow-runtime', 'identity-obj-proxy', 'minimist', 'npm-logical-tree',
   'rimraf', 'stylefmt', 'webpack-dev-server',
