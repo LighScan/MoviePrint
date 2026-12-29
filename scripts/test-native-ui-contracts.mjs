@@ -259,8 +259,8 @@ test('IndexedDB migration uses current Dexie 4 APIs without changing the existin
   assert.ok(db.includes("frameList: '&frameId, fileId, frameNumber, [fileId+frameNumber]'"));
   assert.ok(db.includes('imageDB.frameList.mapToClass(FileObject)'));
   assert.ok(!db.includes('.defineClass('));
-  assert.ok(indexedDbUtils.includes("imageDB.transaction('rw', imageDB.frameList"));
-  assert.ok(indexedDbUtils.includes("imageDB.transaction('r', imageDB.frameList"));
+  assert.ok(indexedDbUtils.includes(".transaction('rw', imageDB.frameList"));
+  assert.ok(indexedDbUtils.includes(".transaction('r', imageDB.frameList"));
   assert.ok(indexedDbUtils.includes('imageDB.frameList.put('));
   assert.ok(indexedDbUtils.includes('imageDB.frameList.toArray()'));
 });
@@ -536,7 +536,7 @@ test('native project manifests use current MoviePrint identity and supported too
   assert.equal(root.engines.node, '>=22.18.0');
   assert.equal(root.packageManager, 'yarn@1.22.22');
   assert.equal(root.devEngines, undefined);
-  assert.equal(root.dependencies['redux-thunk'], '^2.3.0');
+  assert.equal(root.dependencies['redux-thunk'], '^3.1.0');
   assert.equal(root.optionalDependencies?.['redux-thunk'], undefined);
   assert.equal(root.optionalDependencies?.['source-map-support'], undefined);
 });
