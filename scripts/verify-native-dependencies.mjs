@@ -47,7 +47,7 @@ const flowConfig = fs.readFileSync('.flowconfig', 'utf8');
 if (flowConfig.includes('missing-local-annot=') || flowConfig.includes('suppress_comment=')) {
   throw new Error('The Flow configuration contains lint/suppression options unsupported by Flow 0.340.');
 }
-if (!flowConfig.includes('[libs]\\nflow-typed/')) {
+if (!flowConfig.includes('[libs]\nflow-typed/')) {
   throw new Error('The Flow project must load the checked-in flow-typed library directory.');
 }
 if (flowConfig.includes('flow-typed/npm/**') ||
