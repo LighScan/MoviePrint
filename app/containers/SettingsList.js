@@ -275,7 +275,7 @@ class SettingsList extends Component<SettingsListProps, SettingsListState> {
   };
 
   setFocusReference = (e: React.SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
-    const ref = (e.currentTarget: HTMLInputElement | HTMLTextAreaElement);
+    const ref = e.currentTarget as HTMLInputElement | HTMLTextAreaElement;
     this.setState({
       focusReference: ref,
     });
