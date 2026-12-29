@@ -91,7 +91,7 @@
     "eslint-plugin-promise": "^4.2.1",
     "eslint-plugin-react": "^7.18.0",
     "fbjs-scripts": "^1.0.1",
-    "flow-bin": "^0.353.0",
+    "flow-bin": "^0.340.0",
     "husky": "^4.2.1",
     "lint-staged": "^10.0.7",
     "prettier": "^1.14.2",

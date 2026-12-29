@@ -468,7 +468,7 @@ test('Flow 0.353 checks app code without parsing obsolete third-party libdefs', 
   const manifest = JSON.parse(read('package.json'));
   const config = read('.flowconfig');
   const moduleStubs = read('flow-typed/module_vx.x.x.js');
-  assert.equal(manifest.devDependencies['flow-bin'], '^0.353.0');
+  assert.equal(manifest.devDependencies['flow-bin'], '^0.340.0');
   assert.equal(manifest.devDependencies['flow-typed'], undefined);
   assert.equal(manifest.scripts['flow-check'], 'flow check');
   assert.equal(manifest.scripts['flow-install-definitions'], undefined);

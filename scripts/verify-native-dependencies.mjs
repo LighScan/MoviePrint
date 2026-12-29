@@ -19,7 +19,7 @@ if (rootManifest.devDependencies?.['@babel/core'] !== '^7.29.21' ||
     rootManifest.devDependencies?.['@babel/plugin-transform-class-properties'] !== '^7.29.17') {
   throw new Error('The renderer requires the current compatible Babel 7 presets and transforms.');
 }
-if (rootManifest.devDependencies?.['flow-bin'] !== '^0.353.0' ||
+if (rootManifest.devDependencies?.['flow-bin'] !== '^0.340.0' ||
     rootManifest.devDependencies?.['flow-typed'] !== '^4.2.0') {
   throw new Error('Flow and flow-typed must use the current 0.353/4.2 toolchain.');
 }
@@ -201,7 +201,7 @@ for (const packageName of ['history@', 'connected-react-router@']) {
 if (!hasLockSelector('@babel/core@^7.29.21')) {
   throw new Error('The lockfile must resolve the Babel 7.29.21 toolchain used by babel-loader 10.');
 }
-for (const selector of ['flow-bin@^0.353.0', 'flow-typed@^4.2.0']) {
+for (const selector of ['flow-bin@^0.340.0', 'flow-typed@^4.2.0']) {
   if (!hasLockSelector(selector)) {
     throw new Error('The lockfile must resolve Flow tooling selector ' + selector);
   }
