@@ -366,6 +366,21 @@ test('UUID and semantic-version comparison use current ESM-compatible utility re
   assert.ok(!app.includes("import compareVersions from 'compare-versions';"));
 });
 
+
+test('build-only dependencies are not shipped with the renderer runtime', () => {
+  const manifest = JSON.parse(read('package.json'));
+  const includeInDist = read('scripts/includeInDist.js');
+  assert.equal(manifest.dependencies.dotenv, undefined);
+  assert.equal(manifest.dependencies.ajv, undefined);
+  assert.equal(manifest.dependencies.shelljs, undefined);
+  assert.equal(manifest.devDependencies.shelljs, '^0.10.0');
+  assert.equal(manifest.devDependencies['cross-env'], '^10.1.0');
+  assert.equal(manifest.dependencies['semantic-ui-css'], '^2.5.0');
+  assert.ok(includeInDist.includes("require('shelljs')"));
+  assert.ok(includeInDist.includes('shell.cp('));
+  assert.equal(manifest.dependencies['semantic-ui-react'], '^0.88.2');
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');

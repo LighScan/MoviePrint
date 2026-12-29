@@ -68,6 +68,16 @@ for (const [name, version] of Object.entries(utilityVersions)) {
     throw new Error(name + ' must use ' + version);
   }
 }
+if (rootManifest.dependencies?.['semantic-ui-css'] !== '^2.5.0' ||
+    rootManifest.devDependencies?.['cross-env'] !== '^10.1.0' ||
+    rootManifest.devDependencies?.shelljs !== '^0.10.0') {
+  throw new Error('Build tooling and Semantic UI CSS must use their current compatible release ranges.');
+}
+for (const unused of ['dotenv', 'ajv', 'shelljs']) {
+  if (rootManifest.dependencies?.[unused]) {
+    throw new Error(unused + ' must not be a renderer runtime dependency.');
+  }
+}
 const compatibleUtilityVersions = {
   'core-js': '^3.52.0',
   lodash: '^4.18.1',
@@ -179,6 +189,11 @@ for (const selector of [
 for (const selector of ['uuid@^14.0.3', 'compare-versions@^6.1.1']) {
   if (!hasLockSelector(selector)) {
     throw new Error('The lockfile must resolve utility dependency selector ' + selector);
+  }
+}
+for (const selector of ['semantic-ui-css@^2.5.0', 'cross-env@^10.1.0', 'shelljs@^0.10.0']) {
+  if (!hasLockSelector(selector)) {
+    throw new Error('The lockfile must resolve build dependency selector ' + selector);
   }
 }
 for (const selector of [
