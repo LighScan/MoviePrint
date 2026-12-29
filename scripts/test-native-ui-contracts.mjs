@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const normalizeCssDataUris = require('./normalize-css-data-uris-loader.cjs').normalizeCssDataUris;
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -534,6 +538,16 @@ test('Babel core is current Babel 7 and satisfies the modern loader requirements
   assert.equal(manifest.engines.node, '>=22.18.0');
 });
 
+test('third-party CSS data URI normalization only fixes malformed double-semicolon font URLs', () => {
+  const malformed = 'src: url(data:application/x-font-ttf;charset=utf-8;;base64,AAECAw==);';
+  const valid = 'src: url(data:font/woff2;base64,AAECAw==);';
+  assert.equal(
+    normalizeCssDataUris(malformed),
+    'src: url(data:application/x-font-ttf;charset=utf-8;base64,AAECAw==);'
+  );
+  assert.equal(normalizeCssDataUris(valid), valid);
+});
+
 test('Webpack 5 native CSS and Asset Modules preserve the renderer output contract', () => {
   const manifest = JSON.parse(read('package.json'));
   const renderer = read('configs/webpack.config.renderer.prod.babel.js');
@@ -553,6 +567,11 @@ test('Webpack 5 native CSS and Asset Modules preserve the renderer output contra
   assert.ok(base.includes('fileURLToPath(import.meta.url)'));
   assert.ok(base.includes('fallback: {'));
   assert.ok(base.includes('fs: false'));
+  assert.ok(base.includes("path: 'path-browserify'"));
+  assert.ok(base.includes('fullySpecified: false'));
+  assert.equal(manifest.devDependencies['path-browserify'], '^1.0.1');
+  assert.ok(renderer.includes("type: 'css/auto'"));
+  assert.ok(renderer.includes('normalize-css-data-uris-loader.cjs'));
   assert.ok(renderer.includes("from './webpack.config.base.js'"));
   assert.ok(nativeRenderer.includes("from './webpack.config.renderer.prod.babel.js'"));
   assert.ok(!globalCss.includes("@import '~"));

@@ -34,8 +34,12 @@ export default {
   // renderer uses its browser adapter, so do not bundle Node's filesystem.
   resolve: {
     fallback: {
-      fs: false
+      fs: false,
+      path: 'path-browserify'
     },
+    // Webpack 4 resolved extensionless ESM imports from dependencies. Keep
+    // that behaviour for packages still publishing extensionless subpaths.
+    fullySpecified: false,
     extensions: ['.js', '.jsx', '.json'],
     modules: [path.join(__dirname, '..', 'app'), 'node_modules']
   },

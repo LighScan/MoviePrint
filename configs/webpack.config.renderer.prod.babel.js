@@ -56,7 +56,15 @@ export default merge(baseConfig, {
       {
         test: /\.css$/i,
         include: /node_modules/,
-        type: 'css'
+        type: 'css/auto',
+        use: [
+          {
+            loader: path.resolve(
+              __dirname,
+              '../scripts/normalize-css-data-uris-loader.cjs'
+            )
+          }
+        ]
       },
 
       // Preserve MoviePrint's global stylesheet and component CSS Modules.
