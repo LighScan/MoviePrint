@@ -9,9 +9,9 @@
     "lint": "eslint --cache --suppressions-location eslint-suppressions.json --prune-suppressions .",
     "lint-baseline": "eslint --cache --suppress-all --suppressions-location eslint-suppressions.json .",
     "lint-fix": "eslint --cache --fix .",
-    "lint-styles": "stylelint --ignore-path .eslintignore --custom-syntax postcss-scss '**/*.{css,scss}'",
+    "lint-styles": "stylelint --ignore-path .prettierignore --custom-syntax postcss-scss '**/*.{css,scss}'",
     "lint-styles-fix": "yarn --silent lint-styles --fix; exit 0",
-    "postlint-fix": "prettier --ignore-path .eslintignore --write '**/*.{js,jsx,mjs,cjs,json,html,css,less,scss,yml}'",
+    "postlint-fix": "prettier --ignore-path .prettierignore --write '**/*.{js,jsx,mjs,cjs,json,html,css,less,scss,yml}'",
     "precommit": "lint-staged",
     "test": "node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs scripts/test-dnd-migration.mjs",
     "test-watch": "node --experimental-default-type=module --test --watch scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs scripts/test-dnd-migration.mjs",
@@ -28,17 +28,17 @@
   "lint-staged": {
     "*.{js,jsx,mjs,cjs}": [
       "eslint --cache --fix",
-      "prettier --ignore-path .eslintignore --write"
+      "prettier --ignore-path .prettierignore --write"
     ],
     "{*.json,.{babelrc,prettierrc,stylelintrc}}": [
-      "prettier --ignore-path .eslintignore --parser json --write"
+      "prettier --ignore-path .prettierignore --parser json --write"
     ],
     "*.{css,scss}": [
-      "stylelint --ignore-path .eslintignore --custom-syntax postcss-scss --fix",
-      "prettier --ignore-path .eslintignore --single-quote --write"
+      "stylelint --ignore-path .prettierignore --custom-syntax postcss-scss --fix",
+      "prettier --ignore-path .prettierignore --single-quote --write"
     ],
     "*.{html,md,yml}": [
-      "prettier --ignore-path .eslintignore --single-quote --write"
+      "prettier --ignore-path .prettierignore --single-quote --write"
     ]
   },
   "repository": {
