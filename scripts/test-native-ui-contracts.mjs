@@ -1123,7 +1123,8 @@ test('native movie removal and clear release decoder sessions and file access', 
   assert.ok(actions.includes('platformRuntime.closeMediaSession(fileId)'));
   assert.ok(actions.includes('platformRuntime.stopFileAccess(filePath)'));
   assert.ok(actions.includes('platformRuntime.closeAllMediaSessions()'));
-  assert.ok(actions.includes('filesToClear.forEach(file =>'));
+  assert.ok(actions.includes('.filter(file => file && file.path)'));
+  assert.ok(actions.includes('map(file => platformRuntime.stopFileAccess(file.path)'));
   assert.ok(app.includes('dispatch(removeMovieListItem(fileId, file && file.path))'));
   assert.ok(app.includes('dispatch(clearMovieList(files))'));
   assert.ok(app.includes('platformRuntime.stopFileAccess(file.path)'));

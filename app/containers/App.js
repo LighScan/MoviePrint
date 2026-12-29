@@ -2156,6 +2156,7 @@ class App extends Component {
     }
     return false;
   }
+
   checkForUpdates() {
     this.setState({
       isCheckingForUpdates: true,
