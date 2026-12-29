@@ -10,7 +10,7 @@ test('Contact us opens the configured default mail app and shows the requested t
   assert.ok(header.includes('content="Contact us"'));
   assert.ok(app.includes("mailto:lighscan.mm@gmail.com"));
   assert.ok(app.includes("platformRuntime.openExternal"));
-  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   assert.ok(nativeHost.includes('url.scheme == "mailto"'));
 });
 
@@ -62,7 +62,7 @@ test('native MoviePrint export validates the selected sheet and guards missing m
 
 test('native bundle includes the MoviePrint icon, v5.0 and Git revision metadata', () => {
   const packageScript = read('scripts/package-native-macos.sh');
-  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   assert.ok(packageScript.includes('resources/icon.icns'));
   assert.ok(packageScript.includes('CFBundleIconFile'));
   assert.ok(packageScript.includes('<string>5.0</string>'));
@@ -74,7 +74,7 @@ test('native bundle includes the MoviePrint icon, v5.0 and Git revision metadata
 test('native warnings, errors and uncaught exceptions are written to the Desktop diagnostic log', () => {
   const logger = read('app/utils/logger.js');
   const errorBoundary = read('app/components/ErrorBoundary.js');
-  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   const packageScript = read('scripts/package-native-macos.sh');
   assert.ok(logger.includes("level === 'warn' || level === 'error'"));
   assert.ok(logger.includes('return runtime.log(level'));
@@ -110,7 +110,7 @@ test('contact sheet reserves space beneath the fixed quick bar', () => {
 
 test('native bridge adapter methods all have matching Swift handlers', () => {
   const adapter = read('app/utils/runtimeAdapter.js');
-  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   const adapterMethods = [...adapter.matchAll(/bridge\.request\(\s*['"]([^'"]+)['"]/g)]
     .map(match => match[1]);
   const nativeHandlers = [...nativeHost.matchAll(/case\s+"([a-z]+\.[^"]+)"/g)]
@@ -175,7 +175,7 @@ test('native application manifests and active renderer contain no Electron runti
 });
 
 test('native macOS menus preserve MoviePrint undo, view, help and reset commands', () => {
-  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   const app = read('app/index.js');
   assert.ok(nativeHost.includes('CommandGroup(replacing: .newItem) {}'));
   assert.ok(nativeHost.includes('Button("Main window")'));
@@ -212,7 +212,7 @@ test('the renderer uses one native bridge implementation', () => {
 });
 
 test('native Finder drag-and-drop preserves the original MoviePrint dropzone flow', () => {
-  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   const app = read('app/containers/App.js');
   assert.ok(nativeHost.includes('final class MoviePrintDropWebView: WKWebView'));
   assert.ok(nativeHost.includes('registerForDraggedTypes([.fileURL])'));
@@ -231,7 +231,7 @@ test('unsupported video containers use a bundled LGPL FFmpeg fallback', () => {
   const ffmpegBuild = read('scripts/fetch-ffmpeg-macos-arm64.sh');
   const workflow = read('.github/workflows/native-arm64.yml');
   const packageScript = read('scripts/package-native-macos.sh');
-  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   const integrationTests = read('native/MoviePrintNativeHost/Tests/MoviePrintCoreTests/MoviePrintMediaEngineIntegrationTests.swift');
 
   assert.ok(mediaEngine.includes('MoviePrintFFmpegProxy.requiresProxy(for: sourceURL)'));
@@ -287,7 +287,7 @@ test('native startup restores missing thumbnails without changing saved project 
 test('native HTML5 playback uses an authorised range-capable stream rather than a filesystem URL', () => {
   const videoPlayer = read('app/components/VideoPlayer.js');
   const runtimeAdapter = read('app/utils/runtimeAdapter.js');
-  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift');
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   const schemeHandler = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintVideoSchemeHandler.swift');
   const byteRange = read('native/MoviePrintNativeHost/Sources/MoviePrintCore/MoviePrintByteRange.swift');
   assert.ok(videoPlayer.includes('platformRuntime.playbackURL(file.id, path)'));
@@ -397,4 +397,10 @@ test('native React renderer does not retain retired hot-reload infrastructure', 
   assert.equal(manifest.dependencies['react-dom'], '^16.14.0');
   assert.equal(manifest.devDependencies.webpack, '^4.47.0');
   assert.equal(manifest.devDependencies['webpack-cli'], '^3.3.12');
+});
+
+test('SwiftUI @main entry point is kept outside the special main.swift filename', () => {
+  const appPath = '../native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift';
+  assert.equal(existsSync(new URL('../native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift', import.meta.url)), false);
+  assert.ok(read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift').includes('@main'));
 });

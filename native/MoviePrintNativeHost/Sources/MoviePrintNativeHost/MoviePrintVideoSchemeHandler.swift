@@ -137,7 +137,7 @@ final class MoviePrintVideoSchemeHandler: NSObject, WKURLSchemeHandler {
                 guard !isCancelled(taskId) else { return }
                 let requestedCount = Int(min(remaining, 1024 * 1024))
                 guard let chunk = try handle.read(upToCount: requestedCount), !chunk.isEmpty else {
-                    throw CocoaError(.fileReadUnexpectedEOF)
+                    throw CocoaError(.fileReadCorruptFile)
                 }
                 task.didReceive(chunk)
                 remaining -= Int64(chunk.count)
