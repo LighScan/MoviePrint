@@ -48,8 +48,7 @@ const DragHandle = React.memo<DragHandleProps>(({ width, height, thumbId, handle
   />
 ));
 
-const Thumb = React.memo(
-  ({
+const ThumbComponent = ({
     base64,
     borderRadius,
     color,
@@ -223,8 +222,9 @@ const Thumb = React.memo(
         </div>
       </div>
     );
-  },
-) as React.ComponentType<ThumbProps>;
+};
+
+const Thumb: React.ComponentType<ThumbProps> = React.memo(ThumbComponent);
 
 Thumb.propTypes = {
   borderRadius: PropTypes.number.isRequired,
