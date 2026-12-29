@@ -2,14 +2,18 @@
  * Browser renderer build shared by the WKWebView macOS host.
  */
 
-import path from 'path';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import webpack from 'webpack';
 import { BundleAnalyzerPlugin } from 'webpack-bundle-analyzer';
 import { merge } from 'webpack-merge';
-import baseConfig from './webpack.config.base';
-import CheckNodeEnv from '../internals/scripts/CheckNodeEnv';
+import baseConfig from './webpack.config.base.js';
 
-CheckNodeEnv('production');
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+if (process.env.NODE_ENV !== 'production') {
+  throw new Error('NODE_ENV must be "production" to build the native renderer.');
+}
 
 export default merge(baseConfig, {
   devtool: 'source-map',
@@ -117,7 +121,7 @@ export default merge(baseConfig, {
         }
       },
 
-      // Preserve url-loader's 8 KB default inline threshold for raster images.
+      // Preserve the previous 8 KB inline threshold for raster images.
       {
         test: /\.(?:ico|gif|png|jpg|jpeg|webp)$/i,
         type: 'asset',

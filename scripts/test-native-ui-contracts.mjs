@@ -370,7 +370,7 @@ test('native project manifests use current MoviePrint identity and supported too
     assert.equal(manifest.repository.url, 'git+https://github.com/LighScan/MoviePrint.git');
     assert.equal(manifest.bugs.url, 'https://github.com/LighScan/MoviePrint/issues');
   }
-  assert.equal(root.engines.node, '>=20.0.0');
+  assert.equal(root.engines.node, '>=22.18.0');
   assert.equal(root.packageManager, 'yarn@1.22.22');
   assert.equal(root.devEngines, undefined);
   assert.equal(root.dependencies['redux-thunk'], '^2.3.0');
@@ -530,6 +530,8 @@ test('Webpack 5 native CSS and Asset Modules preserve the renderer output contra
   const manifest = JSON.parse(read('package.json'));
   const renderer = read('configs/webpack.config.renderer.prod.babel.js');
   const nativeRenderer = read('configs/webpack.config.native.renderer.babel.js');
+  const base = read('configs/webpack.config.base.js');
+  const globalCss = read('app/app.global.css');
   assert.ok(renderer.includes('css: true'));
   assert.ok(renderer.includes("type: 'css/module'"));
   assert.ok(renderer.includes("type: 'css'"));
@@ -537,12 +539,23 @@ test('Webpack 5 native CSS and Asset Modules preserve the renderer output contra
   assert.ok(renderer.includes("cssFilename: '[name].css'"));
   assert.ok(renderer.includes("type: 'asset'"));
   assert.ok(renderer.includes("type: 'asset/resource'"));
-  assert.ok(!renderer.includes('mini-css-extract-plugin'));
-  assert.ok(!renderer.includes('css-loader'));
-  assert.ok(!renderer.includes('url-loader'));
+  assert.ok(base.includes("from 'node:url'"));
+  assert.ok(base.includes('fileURLToPath(import.meta.url)'));
+  assert.ok(base.includes('fallback: {'));
+  assert.ok(base.includes('fs: false'));
+  assert.ok(renderer.includes("from './webpack.config.base.js'"));
+  assert.ok(nativeRenderer.includes("from './webpack.config.renderer.prod.babel.js'"));
+  assert.ok(!globalCss.includes("@import '~"));
   assert.ok(nativeRenderer.includes("type: 'var'"));
-  assert.equal(manifest.devDependencies['mini-css-extract-plugin'], undefined);
-  assert.equal(manifest.devDependencies['css-loader'], undefined);
-  assert.equal(manifest.devDependencies['url-loader'], undefined);
-  assert.equal(manifest.devDependencies['file-loader'], undefined);
+  for (const dependency of [
+    'mini-css-extract-plugin',
+    'css-loader',
+    'url-loader',
+    'file-loader',
+    'style-loader',
+    'optimize-css-assets-webpack-plugin',
+    'terser-webpack-plugin',
+  ]) {
+    assert.equal(manifest.devDependencies[dependency], undefined);
+  }
 });

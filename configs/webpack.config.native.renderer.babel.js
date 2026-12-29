@@ -1,7 +1,7 @@
 /**
  * Native macOS renderer build for the Swift/WKWebView host.
  */
-import browserRendererConfig from './webpack.config.renderer.prod.babel';
+import browserRendererConfig from './webpack.config.renderer.prod.babel.js';
 
 const nativeRendererConfig = Object.assign({}, browserRendererConfig, {
   target: 'web',

@@ -2,12 +2,18 @@
  * Shared Webpack 5 configuration for the browser renderer.
  */
 
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import webpack from 'webpack';
-import { dependencies as externals } from '../app/package.json';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const appManifest = JSON.parse(
+  fs.readFileSync(new URL('../app/package.json', import.meta.url), 'utf8')
+);
 
 export default {
-  externals: Object.keys(externals || {}),
+  externals: Object.keys(appManifest.dependencies || {}),
 
   module: {
     rules: [
