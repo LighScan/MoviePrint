@@ -948,6 +948,7 @@ test('native-only cleanup retires unused Jest and development-server scaffolding
     'identity-obj-proxy',
     'minimist',
     'npm-logical-tree',
+    'react-modal',
     'rimraf',
     'stylefmt',
     'webpack-dev-server',
