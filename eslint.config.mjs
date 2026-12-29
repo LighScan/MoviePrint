@@ -5,6 +5,7 @@ import globals from 'globals';
 import compat from 'eslint-plugin-compat';
 import ftFlow from 'eslint-plugin-ft-flow';
 import importX from 'eslint-plugin-import-x';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
 import promise from 'eslint-plugin-promise';
 import hermesParser from 'hermes-eslint';
 import react from 'eslint-plugin-react';
@@ -54,6 +55,22 @@ export default [
 
   // Preserve the promise checks previously enabled by eslint-config-erb.
   promise.configs['flat/recommended'],
+  {
+    rules: {
+      'import-x/no-unresolved': 'error',
+      'import-x/no-extraneous-dependencies': 'off',
+    },
+  },
+  {
+    files: ['**/*.{js,jsx}'],
+    plugins: {
+      'jsx-a11y': fixupPluginRules(jsxA11y),
+    },
+    rules: {
+      ...jsxA11y.configs.recommended.rules,
+      'jsx-a11y/anchor-is-valid': 'off',
+    },
+  },
 
   // Flow syntax is only used in the renderer source; keep normal Espree parsing
   // for Node scripts and the build configuration.
@@ -94,8 +111,6 @@ export default [
       'ft-flow/union-intersection-spacing': ['error', 'always'],
       'ft-flow/use-flow-type': 'error',
       'ft-flow/valid-syntax': 'error',
-      'import-x/no-unresolved': 'error',
-      'import-x/no-extraneous-dependencies': 'off',
     },
   },
 
