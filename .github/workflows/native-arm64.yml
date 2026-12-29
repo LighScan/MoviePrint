@@ -37,6 +37,17 @@ jobs:
       - name: Install renderer subproject dependencies without upgrading unrelated versions
         run: yarn --cwd app install --ignore-scripts --non-interactive --network-timeout 600000
 
+      - name: Upload refreshed dependency lockfiles for the update commit
+        uses: actions/upload-artifact@v7
+        with:
+          name: movieprint-refreshed-lockfiles
+          path: |
+            yarn.lock
+            app/yarn.lock
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
       - name: Add Flow-inferred local annotations where safe
         run: |
           set -uo pipefail
@@ -128,17 +139,6 @@ jobs:
           path: app/dist/
           if-no-files-found: error
           retention-days: 7
-          compression-level: 0
-
-      - name: Upload refreshed dependency lockfiles for the update commit
-        uses: actions/upload-artifact@v7
-        with:
-          name: movieprint-refreshed-lockfiles
-          path: |
-            yarn.lock
-            app/yarn.lock
-          if-no-files-found: error
-          retention-days: 1
           compression-level: 0
 
   renderer-tests:
