@@ -130,6 +130,33 @@ test('native bridge adapter methods all have matching Swift handlers', () => {
 });
 
 
+
+test('native detection chart uses the React 19-compatible Chart.js v4/v6 APIs', () => {
+  const manifest = JSON.parse(read('package.json'));
+  const app = read('app/containers/App.js');
+  assert.equal(manifest.dependencies['chart.js'], '^4.6.4');
+  assert.equal(manifest.dependencies['react-chartjs-2'], '^6.0.2');
+  assert.ok(app.includes("import { Line } from 'react-chartjs-2';"));
+  assert.ok(app.includes("Chart as ChartJS"));
+  assert.ok(app.includes('ChartJS.register('));
+  for (const component of [
+    'CategoryScale',
+    'LinearScale',
+    'PointElement',
+    'LineElement',
+    'LineController',
+    'Tooltip',
+    'Legend',
+  ]) {
+    assert.ok(app.includes(component), component + ' must be registered for the line chart');
+  }
+  assert.ok(app.includes('ChartJS.defaults.animation = false;'));
+  assert.ok(!app.includes('defaults.global.animation'));
+  assert.ok(!app.includes('responsiveAnimationDuration'));
+  assert.ok(app.includes('<Line'));
+  assert.ok(app.includes('data={this.state.chartData}'));
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');

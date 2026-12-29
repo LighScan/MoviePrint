@@ -17,7 +17,27 @@ import {
   Progress,
 } from 'semantic-ui-react';
 import { v4 as uuidV4 } from 'uuid';
-import { Line, defaults } from 'react-chartjs-2';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  LineController,
+  Tooltip,
+  Legend,
+} from 'chart.js';
+import { Line } from 'react-chartjs-2';
+
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  LineController,
+  Tooltip,
+  Legend,
+);
 import path from 'path';
 import log from '../utils/logger';
 import extract from 'png-chunks-extract';
@@ -339,7 +359,7 @@ const opencv = undefined;
 // const DEV_OPENCV_SCENE_DETECTION = process.env.DEV_OPENCV_SCENE_DETECTION === 'true';
 
 // Disable animating charts by default.
-defaults.global.animation = false;
+ChartJS.defaults.animation = false;
 
 const returnSheetProperties = (
   columnCount = DEFAULT_COLUMN_COUNT,
@@ -5330,10 +5350,6 @@ ${exportObject}`;
                       animation: {
                         duration: 0, // general animation time
                       },
-                      hover: {
-                        animationDuration: 0, // duration of animations when hovering an item
-                      },
-                      responsiveAnimationDuration: 0, // animation duration after a resize
                     }}
                   />
                 </div>

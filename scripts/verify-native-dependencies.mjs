@@ -21,6 +21,10 @@ if (rootManifest.devDependencies?.['path-browserify'] !== '^1.0.1') {
 if (rootManifest.dependencies?.['@dnd-kit/react'] !== '^0.5.4') {
   throw new Error('The renderer must use the React 19-compatible @dnd-kit/react integration.');
 }
+if (rootManifest.dependencies?.['chart.js'] !== '^4.6.4' ||
+    rootManifest.dependencies?.['react-chartjs-2'] !== '^6.0.2') {
+  throw new Error('The detection chart must use the current Chart.js and React wrapper versions.');
+}
 if (rootManifest.dependencies?.['react-sortable-hoc']) {
   throw new Error('The retired react-sortable-hoc dependency must not be declared.');
 }
@@ -67,6 +71,10 @@ const rootHeaders = headers(rootLock);
 const hasLockSelector = selector => rootHeaders.some(header => header.includes(selector));
 if (!hasLockSelector('@babel/core@^7.29.21')) {
   throw new Error('The lockfile must resolve the Babel 7.29.21 toolchain used by babel-loader 10.');
+}
+if (!hasLockSelector('chart.js@^4.6.4') ||
+    !hasLockSelector('react-chartjs-2@^6.0.2')) {
+  throw new Error('The lockfile must resolve the current Chart.js and React wrapper pair.');
 }
 if (!hasLockSelector('path-browserify@^1.0.1')) {
   throw new Error('The lockfile must include the browser path polyfill.');
