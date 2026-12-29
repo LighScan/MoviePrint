@@ -7,7 +7,7 @@ import { loadState, saveState } from './localStorage';
 
 const enhancer = applyMiddleware(thunk);
 
-function configureStore(initialState) {
+function configureStore(initialState: any): any {
   let persistedState;
   if (initialState === undefined) {
     persistedState = loadState();
