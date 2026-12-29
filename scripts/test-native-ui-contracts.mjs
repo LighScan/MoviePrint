@@ -877,6 +877,8 @@ test('ESLint 10 uses flat config and preserves React, Flow, import, promise and 
   assert.ok(!config.includes('babel-eslint'));
 
   assert.equal(existsSync(new URL('../.eslintrc.js', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../.eslintignore', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../.prettierignore', import.meta.url)), true);
   assert.equal(manifest.devDependencies['babel-eslint'], undefined);
   assert.equal(manifest.devDependencies['eslint-config-airbnb'], undefined);
   assert.equal(manifest.devDependencies['eslint-config-erb'], undefined);
