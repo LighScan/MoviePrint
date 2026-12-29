@@ -1,3 +1,4 @@
+// @flow
 import { createStore, applyMiddleware, compose } from 'redux';
 import { thunk } from 'redux-thunk';
 import { createLogger } from 'redux-logger';
@@ -6,7 +7,7 @@ import rootReducer from '../reducers';
 import * as thumbActions from '../actions/index';
 import { loadState, saveState } from './localStorage';
 
-const configureStore = (initialState) => {
+const configureStore = (initialState: any): any => {
   // store State in localStorage
   let persistedState;
   if (initialState === undefined) {
