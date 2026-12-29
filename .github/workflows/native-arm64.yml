@@ -300,7 +300,7 @@ jobs:
           if [ -s .dependency-refresh/eslint/eslint-suppressions.json ]; then
             cp .dependency-refresh/eslint/eslint-suppressions.json eslint-suppressions.json
           fi
-          if git diff --quiet -- yarn.lock app/yarn.lock eslint-suppressions.json; then
+          if [ -z "$(git status --porcelain --untracked-files=all -- yarn.lock app/yarn.lock eslint-suppressions.json)" ]; then
             echo "Dependency lockfiles and ESLint suppression baseline are already current."
             exit 0
           fi
