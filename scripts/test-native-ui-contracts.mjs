@@ -861,6 +861,11 @@ test('ESLint 10 uses flat config and preserves React, Flow, import, promise and 
   assert.ok(config.includes('reactHooks.configs.flat.recommended'));
   assert.ok(config.includes('jsxA11y.configs.recommended.rules'));
   assert.ok(config.includes("'ft-flow/valid-syntax': 'error'"));
+  assert.ok(config.includes("'react/prop-types': 'off'"));
+  assert.ok(config.includes("'no-console': 'off'"));
+  assert.ok(config.includes("'no-use-before-define': 'off'"));
+  assert.ok(config.includes("'consistent-return': 'off'"));
+  assert.ok(config.includes("'react/static-property-placement': 'off'"));
   assert.ok(config.includes("version: '19.3'"));
   assert.ok(config.includes("from 'eslint-config-prettier/flat'"));
   assert.ok(!config.includes('babel-eslint'));
