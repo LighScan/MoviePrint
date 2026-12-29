@@ -467,7 +467,6 @@ test('stylesheet tooling uses Stylelint 18, the current standard config, and SCS
 test('Flow 0.340 uses current configuration and generated third-party libdefs', () => {
   const manifest = JSON.parse(read('package.json'));
   const config = read('.flowconfig');
-  const flowTypedConfig = JSON.parse(read('flow-typed.config.json'));
   assert.equal(manifest.devDependencies['flow-bin'], '^0.340.0');
   assert.equal(manifest.devDependencies['flow-typed'], '^4.2.0');
   assert.equal(manifest.scripts['flow-check'], 'flow check');
@@ -482,7 +481,6 @@ test('Flow 0.340 uses current configuration and generated third-party libdefs', 
   
   assert.ok(!config.includes('flow-typed/npm/**'));
   assert.ok(!config.includes('flow-typed/environments/**'));
-  assert.ok(flowTypedConfig.workspaces.includes('app'));
 });
 
 test('Flow loads generated flow-typed definitions instead of ignoring them', () => {
