@@ -18,3 +18,7 @@ declare var process: {
   },
   exit: (code?: number) => empty,
 };
+
+declare interface Window {
+  __REDUX_DEVTOOLS_EXTENSION_COMPOSE__?: any,
+}
