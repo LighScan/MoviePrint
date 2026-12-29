@@ -77,10 +77,6 @@ const getFrameSize = (sentData: WorkerAppData): number => {
 class WorkerApp extends Component<WorkerAppProps, WorkerAppState> {
   exportStarted: boolean;
 
-  divOfSortedVisibleThumbGridRef: HTMLDivElement | null;
-
-  sortedVisibleThumbGridRef: any;
-
   constructor(props: WorkerAppProps) {
     super(props);
     this.state = {
@@ -275,9 +271,6 @@ class WorkerApp extends Component<WorkerAppProps, WorkerAppState> {
         <div>
           {(savingMoviePrint || debugKeepView) && (
             <div
-              ref={(r: HTMLDivElement | null) => {
-                this.divOfSortedVisibleThumbGridRef = r;
-              }}
               className={`${styles.ItemMain}`}
               style={{
                 width: `${
@@ -292,9 +285,6 @@ class WorkerApp extends Component<WorkerAppProps, WorkerAppState> {
                 <Conditional if={sheetView === SHEET_VIEW.GRIDVIEW}>
                   <SortedVisibleThumbGrid
                     isViewForPrinting
-                    inputRef={r => {
-                      this.sortedVisibleThumbGridRef = r;
-                    }}
                     showSettings={false}
                     settings={sentData.settings}
                     file={sentData.file}
@@ -327,9 +317,6 @@ class WorkerApp extends Component<WorkerAppProps, WorkerAppState> {
                     sheetView={sheetView}
                     file={sentData.file}
                     frameCount={sentData.file ? sentData.file.frameCount : undefined}
-                    inputRef={r => {
-                      this.sortedVisibleThumbGridRef = r;
-                    }}
                     keyObject={{}}
                     selectedSceneId={undefined}
                     selectedSceneIdArray={undefined}
