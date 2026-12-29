@@ -526,6 +526,14 @@ test('browser renderer does not bundle Node filesystem code for face-api.js', ()
   assert.ok(appActions.includes("v4 as uuidV4"));
 });
 
+
+test('Babel core is current Babel 7 and satisfies the modern loader requirements', () => {
+  const manifest = JSON.parse(read('package.json'));
+  assert.equal(manifest.devDependencies['@babel/core'], '^7.29.21');
+  assert.equal(manifest.devDependencies['babel-loader'], '^10.1.1');
+  assert.equal(manifest.engines.node, '>=22.18.0');
+});
+
 test('Webpack 5 native CSS and Asset Modules preserve the renderer output contract', () => {
   const manifest = JSON.parse(read('package.json'));
   const renderer = read('configs/webpack.config.renderer.prod.babel.js');

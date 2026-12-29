@@ -11,6 +11,10 @@ if (rootManifest.devDependencies?.webpack !== '^5.114.4' ||
     rootManifest.devDependencies?.['webpack-cli'] !== '^8.0.0') {
   throw new Error('The native renderer requires the current Webpack 5 toolchain.');
 }
+if (rootManifest.devDependencies?.['@babel/core'] !== '^7.29.21' ||
+    rootManifest.devDependencies?.['babel-loader'] !== '^10.1.1') {
+  throw new Error('The renderer requires the current compatible Babel 7 and Babel loader versions.');
+}
 if (rootManifest.dependencies?.['@dnd-kit/react'] !== '^0.5.4') {
   throw new Error('The renderer must use the React 19-compatible @dnd-kit/react integration.');
 }
@@ -57,6 +61,9 @@ for (const [name, lock] of [['root', rootLock], ['app', appLock]]) {
   }
 }
 const rootHeaders = headers(rootLock);
+if (!rootHeaders.includes('@babel/core@^7.29.21:')) {
+  throw new Error('The lockfile must resolve the Babel 7.29.21 toolchain used by babel-loader 10.');
+}
 if (!rootHeaders.includes('sass@^1.99.0:') || !rootHeaders.includes('sass-loader@^17.2.0:')) {
   throw new Error('Dart Sass or its current Webpack 5-compatible loader is not locked.');
 }
