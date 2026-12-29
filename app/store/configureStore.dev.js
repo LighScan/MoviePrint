@@ -7,7 +7,7 @@ import rootReducer from '../reducers';
 import * as thumbActions from '../actions/index';
 import { loadState, saveState } from './localStorage';
 
-const configureStore = (initialState: any): any => {
+const configureStore = (initialState?: any): any => {
   // store State in localStorage
   let persistedState;
   if (initialState === undefined) {
