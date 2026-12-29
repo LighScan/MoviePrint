@@ -12,8 +12,12 @@ if (rootManifest.devDependencies?.webpack !== '^5.114.4' ||
   throw new Error('The native renderer requires the current Webpack 5 toolchain.');
 }
 if (rootManifest.devDependencies?.['@babel/core'] !== '^7.29.21' ||
-    rootManifest.devDependencies?.['babel-loader'] !== '^10.1.1') {
-  throw new Error('The renderer requires the current compatible Babel 7 and Babel loader versions.');
+    rootManifest.devDependencies?.['babel-loader'] !== '^10.1.1' ||
+    rootManifest.devDependencies?.['@babel/preset-env'] !== '^7.29.20' ||
+    rootManifest.devDependencies?.['@babel/preset-flow'] !== '^7.29.17' ||
+    rootManifest.devDependencies?.['@babel/preset-react'] !== '^7.29.17' ||
+    rootManifest.devDependencies?.['@babel/plugin-transform-class-properties'] !== '^7.29.17') {
+  throw new Error('The renderer requires the current compatible Babel 7 presets and transforms.');
 }
 if (rootManifest.devDependencies?.['path-browserify'] !== '^1.0.1') {
   throw new Error('The Webpack 5 renderer requires the browser path polyfill.');
@@ -113,6 +117,24 @@ const retiredDevelopmentTooling = new Set([
   'concurrently', 'detect-port', 'eslint-import-resolver-webpack', 'eslint-plugin-jest',
   'express', 'flow-runtime', 'identity-obj-proxy', 'minimist', 'npm-logical-tree',
   'rimraf', 'stylefmt', 'webpack-dev-server',
+  '@babel/plugin-proposal-class-properties',
+  '@babel/plugin-proposal-decorators',
+  '@babel/plugin-proposal-do-expressions',
+  '@babel/plugin-proposal-export-default-from',
+  '@babel/plugin-proposal-export-namespace-from',
+  '@babel/plugin-proposal-function-bind',
+  '@babel/plugin-proposal-function-sent',
+  '@babel/plugin-proposal-json-strings',
+  '@babel/plugin-proposal-logical-assignment-operators',
+  '@babel/plugin-proposal-nullish-coalescing-operator',
+  '@babel/plugin-proposal-numeric-separator',
+  '@babel/plugin-proposal-optional-chaining',
+  '@babel/plugin-proposal-pipeline-operator',
+  '@babel/plugin-proposal-throw-expressions',
+  '@babel/plugin-syntax-dynamic-import',
+  '@babel/plugin-syntax-import-meta',
+  '@babel/register',
+  'babel-core'
 ]);
 
 for (const [file, manifest] of manifests) {
@@ -154,6 +176,18 @@ for (const packageName of ['history@', 'connected-react-router@']) {
 }
 if (!hasLockSelector('@babel/core@^7.29.21')) {
   throw new Error('The lockfile must resolve the Babel 7.29.21 toolchain used by babel-loader 10.');
+}
+for (const selector of [
+  '@babel/preset-env@^7.29.20',
+  '@babel/preset-flow@^7.29.17',
+  '@babel/preset-react@^7.29.17',
+  '@babel/plugin-transform-class-properties@^7.29.17',
+  '@babel/plugin-transform-react-constant-elements@^7.29.17',
+  '@babel/plugin-transform-react-inline-elements@^7.29.17',
+]) {
+  if (!hasLockSelector(selector)) {
+    throw new Error('The lockfile must resolve Babel compatibility selector ' + selector);
+  }
 }
 if (!hasLockSelector('chart.js@^4.6.4') ||
     !hasLockSelector('react-chartjs-2@^6.0.2')) {

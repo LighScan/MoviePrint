@@ -381,6 +381,57 @@ test('build-only dependencies are not shipped with the renderer runtime', () => 
   assert.equal(manifest.dependencies['semantic-ui-react'], '^0.88.2');
 });
 
+
+test('Babel uses current standard presets and no unused proposal syntax plugins', () => {
+  const manifest = JSON.parse(read('package.json'));
+  const config = read('babel.config.js');
+  const copyScript = read('scripts/includeInDist.js');
+
+  assert.equal(manifest.devDependencies['@babel/core'], '^7.29.21');
+  assert.equal(manifest.devDependencies['@babel/preset-env'], '^7.29.20');
+  assert.equal(manifest.devDependencies['@babel/preset-flow'], '^7.29.17');
+  assert.equal(manifest.devDependencies['@babel/preset-react'], '^7.29.17');
+  assert.equal(manifest.devDependencies['@babel/plugin-transform-class-properties'], '^7.29.17');
+  assert.equal(manifest.devDependencies['@babel/plugin-transform-react-constant-elements'], '^7.29.17');
+  assert.equal(manifest.devDependencies['@babel/plugin-transform-react-inline-elements'], '^7.29.17');
+
+  assert.ok(config.includes("require('@babel/preset-env')"));
+  assert.ok(config.includes("require('@babel/preset-flow')"));
+  assert.ok(config.includes("require('@babel/preset-react')"));
+  assert.ok(config.includes("require('@babel/plugin-transform-class-properties')"));
+  assert.ok(config.includes('setPublicClassFields: true'));
+  assert.ok(config.includes('productionPlugins'));
+  for (const dependency of [
+    '@babel/plugin-proposal-class-properties',
+    '@babel/plugin-proposal-decorators',
+    '@babel/plugin-proposal-do-expressions',
+    '@babel/plugin-proposal-export-default-from',
+    '@babel/plugin-proposal-export-namespace-from',
+    '@babel/plugin-proposal-function-bind',
+    '@babel/plugin-proposal-function-sent',
+    '@babel/plugin-proposal-json-strings',
+    '@babel/plugin-proposal-logical-assignment-operators',
+    '@babel/plugin-proposal-nullish-coalescing-operator',
+    '@babel/plugin-proposal-numeric-separator',
+    '@babel/plugin-proposal-optional-chaining',
+    '@babel/plugin-proposal-pipeline-operator',
+    '@babel/plugin-proposal-throw-expressions',
+    '@babel/plugin-syntax-dynamic-import',
+    '@babel/plugin-syntax-import-meta',
+    '@babel/register',
+    'babel-core'
+  ]) {
+    assert.equal(manifest.devDependencies[dependency], undefined, dependency + ' should be retired');
+    assert.ok(!config.includes(dependency), dependency + ' must not be loaded by Babel');
+  }
+
+  assert.equal(manifest.scripts.includeInDist, 'node scripts/includeInDist.js');
+  assert.ok(copyScript.includes("require('node:path')"));
+  assert.ok(copyScript.includes("require('shelljs')"));
+  assert.ok(!copyScript.includes('import path'));
+  assert.ok(!copyScript.includes('@babel/register'));
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');

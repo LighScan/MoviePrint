@@ -1,5 +1,4 @@
-import path from 'path';
-
+const path = require('node:path');
 const shell = require('shelljs');
 
 // as the dist folder is not synced on github, we copy files into it before packaging
@@ -9,9 +8,6 @@ console.info('running includeInDist script to copy some files into the dist fold
 const moviePrintDir = shell.pwd().stdout;
 const distDir = path.resolve(moviePrintDir, 'app/dist/');
 const resourcesDir = path.resolve(moviePrintDir, 'resources/');
-// log.debug(moviePrintDir);
-// log.debug(distDir);
-// log.debug(resourcesDir);
 
 // copy files
 shell.set('-v'); // verbose
