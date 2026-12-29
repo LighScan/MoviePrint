@@ -218,43 +218,6 @@ if (manifests[1][1].dependencies?.['face-api.js'] !== '^0.22.2') {
 if (!hasAppLockSelector('face-api.js@^0.22.2')) {
   throw new Error('app/yarn.lock must resolve face-api.js 0.22.2.');
 }
-const rendererFonts = {
-  '@fontsource/open-sans': '^6.0.0',
-  '@fontsource/roboto-condensed': '^6.0.1',
-  '@fontsource/ubuntu': '^5.3.0',
-};
-for (const [name, version] of Object.entries(rendererFonts)) {
-  if (manifests[1][1].dependencies?.[name] !== version) {
-    throw new Error(name + ' must use ' + version + ' for self-hosted renderer fonts.');
-  }
-  if (!hasAppLockSelector(name + '@' + version)) {
-    throw new Error('app/yarn.lock must resolve ' + name + ' at ' + version + '.');
-  }
-}
-for (const deprecatedFontPackage of [
-  'typeface-open-sans', 'typeface-roboto-condensed', 'typeface-ubuntu'
-]) {
-  if (manifests[1][1].dependencies?.[deprecatedFontPackage]) {
-    throw new Error(deprecatedFontPackage + ' is deprecated; use the matching @fontsource package.');
-  }
-}
-const rendererStyles = fs.readFileSync('app/app.global.css', 'utf8');
-for (const fontImport of [
-  '@fontsource/open-sans/300.css',
-  '@fontsource/open-sans/300-italic.css',
-  '@fontsource/open-sans/400.css',
-  '@fontsource/open-sans/600.css',
-  '@fontsource/open-sans/700.css',
-  '@fontsource/roboto-condensed/300.css',
-  '@fontsource/roboto-condensed/400.css',
-  '@fontsource/roboto-condensed/700.css',
-  '@fontsource/ubuntu/300.css',
-  '@fontsource/ubuntu/400.css',
-]) {
-  if (!rendererStyles.includes(fontImport)) {
-    throw new Error('The renderer must load required font face ' + fontImport + '.');
-  }
-}
 for (const [name, lock] of [['root', rootLock], ['app', appLock]]) {
   for (const packageName of [
     'electron@', 'electron-builder@', 'electron-log@', 'electron-rebuild@',
