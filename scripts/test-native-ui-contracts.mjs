@@ -167,6 +167,30 @@ test('stable React utility and interaction packages are kept on current compatib
   assert.equal(dependencies['react-modal'], '^3.16.3');
 });
 
+
+test('native renderer removes unused React Router and connected-history plumbing', () => {
+  const manifest = JSON.parse(read('package.json'));
+  const entry = read('app/index.js');
+  const root = read('app/containers/Root.js');
+  const configureStore = read('app/store/configureStore.js');
+  const devStore = read('app/store/configureStore.dev.js');
+  const prodStore = read('app/store/configureStore.prod.js');
+
+  for (const dependency of ['connected-react-router', 'history', 'react-router', 'react-router-dom']) {
+    assert.equal(manifest.dependencies[dependency], undefined, dependency + ' should not remain as an unused runtime dependency');
+  }
+  assert.ok(!entry.includes('history'));
+  assert.ok(!root.includes('history'));
+  assert.ok(!configureStore.includes('history'));
+  for (const source of [devStore, prodStore]) {
+    assert.ok(!source.includes('connected-react-router'));
+    assert.ok(!source.includes('routerMiddleware'));
+    assert.ok(!source.includes('createHashHistory'));
+  }
+  assert.ok(devStore.includes('applyMiddleware(...middleware)'));
+  assert.ok(prodStore.includes('applyMiddleware(thunk)'));
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');

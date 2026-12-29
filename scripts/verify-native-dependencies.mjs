@@ -46,7 +46,8 @@ const retiredRendererTooling = new Set([
   'react-hot-loader', '@hot-loader/react-dom', 'react-sortable-hoc',
   'css-loader', 'file-loader', 'mini-css-extract-plugin',
   'optimize-css-assets-webpack-plugin', 'style-loader',
-  'terser-webpack-plugin', 'url-loader'
+  'terser-webpack-plugin', 'url-loader',
+  'connected-react-router', 'history', 'react-router', 'react-router-dom'
 ]);
 const retiredDevelopmentTooling = new Set([
   'concurrently', 'detect-port', 'eslint-import-resolver-webpack', 'eslint-plugin-jest',
@@ -73,7 +74,12 @@ const rootLock = fs.readFileSync('yarn.lock', 'utf8');
 const appLock = fs.readFileSync('app/yarn.lock', 'utf8');
 const headers = text => text.split(/\r?\n/).map(line => line.replace(/^"/, '').replace(/"(?=:)/, ''));
 for (const [name, lock] of [['root', rootLock], ['app', appLock]]) {
-  for (const packageName of ['electron@', 'electron-builder@', 'electron-log@', 'electron-rebuild@', 'node-sass@', 'react-hot-loader@', '@hot-loader/react-dom@', 'react-sortable-hoc@']) {
+  for (const packageName of [
+    'electron@', 'electron-builder@', 'electron-log@', 'electron-rebuild@',
+    'node-sass@', 'react-hot-loader@', '@hot-loader/react-dom@',
+    'react-sortable-hoc@', 'connected-react-router@', 'react-router@',
+    'react-router-dom@'
+  ]) {
     if (headers(lock).some(header => header.startsWith(packageName))) {
       throw new Error(name + ' yarn.lock still contains ' + packageName);
     }
@@ -81,6 +87,11 @@ for (const [name, lock] of [['root', rootLock], ['app', appLock]]) {
 }
 const rootHeaders = headers(rootLock);
 const hasLockSelector = selector => rootHeaders.some(header => header.includes(selector));
+for (const packageName of ['history@', 'connected-react-router@']) {
+  if (rootHeaders.some(header => header.startsWith(packageName))) {
+    throw new Error('The root yarn.lock still contains unused routing package ' + packageName);
+  }
+}
 if (!hasLockSelector('@babel/core@^7.29.21')) {
   throw new Error('The lockfile must resolve the Babel 7.29.21 toolchain used by babel-loader 10.');
 }

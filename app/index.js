@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { ActionCreators as UndoActionCreators } from 'redux-undo';
 import Root from './containers/Root';
-import { configureStore, history } from './store/configureStore';
+import { configureStore } from './store/configureStore';
 import { resolveRendererRuntimeAdapter } from './utils/runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
@@ -21,4 +21,4 @@ if (!rootElement) {
   throw new Error('MoviePrint renderer root element was not found.');
 }
 const root = createRoot(rootElement);
-root.render(<Root store={store} history={history} />);
+root.render(<Root store={store} />);

@@ -1,14 +1,10 @@
 import { createStore, applyMiddleware, compose } from 'redux';
 import thunk from 'redux-thunk';
-import { createHashHistory } from 'history';
-import { routerMiddleware, push } from 'connected-react-router';
 import { createLogger } from 'redux-logger';
 import throttle from 'lodash/throttle';
 import rootReducer from '../reducers';
 import * as thumbActions from '../actions/index';
 import { loadState, saveState } from './localStorage';
-
-const history = createHashHistory();
 
 const configureStore = (initialState) => {
   // store State in localStorage
@@ -37,14 +33,9 @@ const configureStore = (initialState) => {
     middleware.push(logger);
   }
 
-  // Router Middleware
-  const router = routerMiddleware(history);
-  middleware.push(router);
-
   // Redux DevTools Configuration
   const actionCreators = {
     ...thumbActions,
-    push,
   };
   // If Redux DevTools Extension is installed use it, otherwise use Redux compose
   /* eslint-disable no-underscore-dangle */
@@ -74,4 +65,4 @@ const configureStore = (initialState) => {
   return store;
 };
 
-export default { configureStore, history };
+export default { configureStore };

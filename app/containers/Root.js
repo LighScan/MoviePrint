@@ -6,13 +6,12 @@ import ErrorBoundary from '../components/ErrorBoundary';
 
 type Props = {
   store: Store,
-  history: {}
 };
 
-const Root = ({ store, history }: Props) => (
+const Root = ({ store }: Props) => (
   <Provider store={store}>
     <ErrorBoundary>
-      <App history={history} />
+      <App />
     </ErrorBoundary>
   </Provider>
 );

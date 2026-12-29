@@ -10,4 +10,4 @@ const selectedConfigureStore =
 
 export const { configureStore } = selectedConfigureStore;
 
-export const { history } = selectedConfigureStore;
+

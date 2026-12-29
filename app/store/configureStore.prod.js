@@ -1,15 +1,11 @@
 // @flow
 import { createStore, applyMiddleware } from 'redux';
 import thunk from 'redux-thunk';
-import { createHashHistory } from 'history';
-import { routerMiddleware } from 'connected-react-router';
 import throttle from 'lodash/throttle';
 import rootReducer from '../reducers';
 import { loadState, saveState } from './localStorage';
 
-const history = createHashHistory();
-const router = routerMiddleware(history);
-const enhancer = applyMiddleware(thunk, router);
+const enhancer = applyMiddleware(thunk);
 
 function configureStore(initialState) {
   let persistedState;
@@ -33,4 +29,4 @@ function configureStore(initialState) {
   return store;
 }
 
-export default { configureStore, history };
+export default { configureStore };
