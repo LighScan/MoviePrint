@@ -148,7 +148,7 @@
       "count": 1
     },
     "react/display-name": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/SceneGrid.js": {
@@ -199,7 +199,7 @@
       "count": 1
     },
     "react/display-name": {
-      "count": 2
+      "count": 1
     },
     "react/forbid-prop-types": {
       "count": 3
