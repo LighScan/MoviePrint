@@ -1147,3 +1147,11 @@ test('new native resource cleanup paths follow the existing React destructuring 
   assert.ok(app.includes('savingAllMoviePrints } = this.state'));
   assert.ok(!app.includes('if (filesToLoad.length === 0 && this.state.savingAllMoviePrints)'));
 });
+
+
+test('video player safely handles empty scene sheets and seeking back to time zero', () => {
+  const player = read('app/components/VideoPlayer.js');
+  assert.ok(player.includes('if (Number.isFinite(currentTime) && currentTime >= 0)'));
+  assert.ok(player.includes('currentScene === undefined || !Array.isArray(allScenes) || allScenes.length === 0'));
+  assert.ok(player.includes('if (newSceneToSelect === undefined) {'));
+});

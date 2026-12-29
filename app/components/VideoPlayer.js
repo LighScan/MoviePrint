@@ -472,7 +472,7 @@ class VideoPlayer extends Component {
   updatePositionFromTime(currentTime) {
     const { fps, onSelectThumbMethod, allScenes } = this.props;
     const { currentScene, duration } = this.state;
-    if (currentTime) {
+    if (Number.isFinite(currentTime) && currentTime >= 0) {
       // rounds the number with 3 decimals
       const roundedCurrentTime = Math.round(currentTime * 1000 + Number.EPSILON) / 1000;
       const currentFrame = secondsToFrameCount(currentTime, fps);
@@ -650,12 +650,20 @@ class VideoPlayer extends Component {
     }
 
     if (sheetType === SHEET_TYPE.SCENES) {
-      let newSceneToSelect;
+      // Scene sheets can be empty before detection has completed.
+      if (currentScene === undefined || !Array.isArray(allScenes) || allScenes.length === 0) {
+        return;
+      }
 
+      let newSceneToSelect;
       if (direction === 'back') {
         newSceneToSelect = getSceneFromFrameNumber(allScenes, currentScene.start - 1);
       } else if (direction === 'forward') {
         newSceneToSelect = getSceneFromFrameNumber(allScenes, currentScene.start + currentScene.length);
+      }
+
+      if (newSceneToSelect === undefined) {
+        return;
       }
       const newThumbToSelect = thumbs.find(thumb => thumb.thumbId === newSceneToSelect.sceneId);
       if (newSceneToSelect !== undefined) {
@@ -693,6 +701,11 @@ class VideoPlayer extends Component {
       e.stopPropagation();
     }
 
+    // Do not navigate until a scene sheet has at least one valid current scene.
+    if (currentScene === undefined || !Array.isArray(allScenes) || allScenes.length === 0) {
+      return;
+    }
+
     let newFrameNumberToJumpTo;
     let newSceneToSelect;
     // if going back and frameNumber is within the scene not at the cut
@@ -702,10 +715,18 @@ class VideoPlayer extends Component {
     } else {
       if (direction === 'back') {
         newSceneToSelect = getSceneFromFrameNumber(allScenes, currentScene.start - 1);
+        if (newSceneToSelect === undefined) {
+          return;
+        }
         newFrameNumberToJumpTo = newSceneToSelect.start;
       } else if (direction === 'forward') {
         newFrameNumberToJumpTo = currentScene.start + currentScene.length;
         newSceneToSelect = getSceneFromFrameNumber(allScenes, newFrameNumberToJumpTo);
+        if (newSceneToSelect === undefined) {
+          return;
+        }
+      } else {
+        return;
       }
       if (newSceneToSelect !== undefined) {
         onSelectThumbMethod(newSceneToSelect.sceneId); // call to update selection
