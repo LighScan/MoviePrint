@@ -454,9 +454,6 @@
     "react/jsx-no-useless-fragment": {
       "count": 1
     },
-    "react/no-unused-class-component-methods": {
-      "count": 3
-    },
     "react/sort-comp": {
       "count": 1
     }
