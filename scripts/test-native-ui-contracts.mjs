@@ -773,6 +773,21 @@ test('native React renderer does not retain retired hot-reload infrastructure', 
 });
 
 
+test('Flow types the scene controls and sortable scene grid state boundary', () => {
+  const scene = read('app/components/Scene.js');
+  const sceneGrid = read('app/components/SceneGrid.js');
+  assert.ok(scene.includes('type SceneEvent ='));
+  for (const handler of ['onForwardWithStop', 'onBackWithStop', 'onSelectWithStop', 'onOverWithStop']) {
+    assert.ok(scene.includes(`function ${handler}(e: SceneEvent)`), handler);
+  }
+  assert.ok(sceneGrid.includes('Component<SceneGridProps, SceneGridState>'));
+  assert.ok(sceneGrid.includes('constructor(props: SceneGridProps)'));
+  assert.ok(sceneGrid.includes('handleSortEnd = (event: any)'));
+  assert.ok(sceneGrid.includes('resetHover = (): void =>'));
+  assert.ok(sceneGrid.includes('render(): React.Node'));
+  assert.ok(!sceneGrid.includes('this.resetHover = this.resetHover.bind(this)'));
+});
+
 test('native sortable grids use dnd-kit and preserve MoviePrint reorder behaviour', () => {
   const sceneGrid = read('app/components/SceneGrid.js');
   const thumbGrid = read('app/components/ThumbGrid.js');

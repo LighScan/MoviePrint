@@ -10,6 +10,11 @@ import stylesPop from './Popup.css';
 
 import transparent from '../img/Thumb_TRANSPARENT.png';
 
+type SceneEvent = {
+  stopPropagation: () => void,
+  target: any,
+};
+
 const DragHandle = React.memo(({ width, height, sceneId, handleRef }) => (
   <Popup
     trigger={
@@ -134,7 +139,7 @@ const Scene = React.memo(
       onHoverOutPoint();
     }
 
-    function onLeaveInOutWithStop(e) {
+    function onLeaveInOutWithStop(e: SceneEvent) {
       e.stopPropagation();
       e.target.style.opacity = 0.2;
       if (typeof onLeaveInOut === 'function') {
@@ -142,42 +147,42 @@ const Scene = React.memo(
       }
     }
 
-    function onScrubWithStop(e) {
+    function onScrubWithStop(e: SceneEvent) {
       e.stopPropagation();
       onScrub();
     }
 
-    function onAddBeforeWithStop(e) {
+    function onAddBeforeWithStop(e: SceneEvent) {
       e.stopPropagation();
       onAddBefore();
     }
 
-    function onAddAfterWithStop(e) {
+    function onAddAfterWithStop(e: SceneEvent) {
       e.stopPropagation();
       onAddAfter();
     }
 
-    function onHideBeforeWithStop(e) {
+    function onHideBeforeWithStop(e: SceneEvent) {
       e.stopPropagation();
       onHideBefore();
     }
 
-    function onHideAfterWithStop(e) {
+    function onHideAfterWithStop(e: SceneEvent) {
       e.stopPropagation();
       onHideAfter();
     }
 
-    function onForwardWithStop(e) {
+    function onForwardWithStop(e: SceneEvent) {
       e.stopPropagation();
       onForward();
     }
 
-    function onBackWithStop(e) {
+    function onBackWithStop(e: SceneEvent) {
       e.stopPropagation();
       onBack();
     }
 
-    function onThumbDoubleClickWithStop(e) {
+    function onThumbDoubleClickWithStop(e: SceneEvent) {
       e.stopPropagation();
       if (controllersAreVisible) {
         // if (sheetView === SHEET_VIEW.TIMELINEVIEW) {
@@ -187,7 +192,7 @@ const Scene = React.memo(
       }
     }
 
-    function onSelectWithStop(e) {
+    function onSelectWithStop(e: SceneEvent) {
       console.log('onSelectWithStop');
       e.stopPropagation();
       if (controllersAreVisible) {
@@ -195,14 +200,14 @@ const Scene = React.memo(
       }
     }
 
-    function onExpandWithStop(e) {
+    function onExpandWithStop(e: SceneEvent) {
       e.stopPropagation();
       if (controllersAreVisible) {
         onExpand();
       }
     }
 
-    function onOverWithStop(e) {
+    function onOverWithStop(e: SceneEvent) {
       e.stopPropagation();
       // check if function is not null (passed from thumbgrid)
       if (onOver) {
@@ -210,7 +215,7 @@ const Scene = React.memo(
       }
     }
 
-    function onOutWithStop(e) {
+    function onOutWithStop(e: SceneEvent) {
       e.stopPropagation();
       // check if function is not null (passed from thumbgrid)
       if (onOut) {
@@ -218,13 +223,13 @@ const Scene = React.memo(
       }
     }
 
-    function onCutAfterWithStop(e) {
+    function onCutAfterWithStop(e: SceneEvent) {
       console.log('onCutAfter');
       e.stopPropagation();
       onCutAfter();
     }
 
-    function onCutBeforeWithStop(e) {
+    function onCutBeforeWithStop(e: SceneEvent) {
       console.log('onCutBefore');
       e.stopPropagation();
       onCutBefore();

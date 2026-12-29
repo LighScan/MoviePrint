@@ -17,7 +17,22 @@ import {
   SHEET_TYPE,
 } from '../utils/constants';
 
-const SortableScene = ({ index, sceneId, ...props }) => {
+type SortableSceneProps = {
+  index: number,
+  sceneId?: string | number,
+  [string]: any,
+};
+
+type SceneGridProps = {
+  [string]: any,
+};
+
+type SceneGridState = {
+  controllersVisible: string | number | void,
+  scenesToDim: Array<any>,
+};
+
+const SortableScene = ({ index, sceneId, ...props }: SortableSceneProps): React.Node => {
   const sortable = useSortable({ id: sceneId || `scene-${index}`, index });
   return (
     <Scene
@@ -31,8 +46,8 @@ const SortableScene = ({ index, sceneId, ...props }) => {
   );
 };
 
-class SceneGrid extends Component {
-  constructor(props) {
+class SceneGrid extends Component<SceneGridProps, SceneGridState> {
+  constructor(props: SceneGridProps) {
     super(props);
 
     this.state = {
@@ -40,21 +55,16 @@ class SceneGrid extends Component {
       scenesToDim: [],
     };
 
-    this.resetHover = this.resetHover.bind(this);
   }
 
-  componentDidMount() {}
-
-  componentDidUpdate(prevProps) {}
-
-  resetHover() {
+  resetHover = (): void => {
     this.setState({
       scenesToDim: [],
       controllersVisible: undefined,
     });
-  }
+  };
 
-  handleSortEnd = event => {
+  handleSortEnd = (event: any): void => {
     const source = event.operation && event.operation.source;
     if (event.canceled || !source || !isSortable(source)) return;
     const oldIndex = source.initialIndex;
@@ -65,7 +75,7 @@ class SceneGrid extends Component {
     }
   };
 
-  render() {
+  render(): React.Node {
     const {
       file,
       currentSheetId,
