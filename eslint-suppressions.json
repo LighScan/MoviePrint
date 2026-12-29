@@ -395,13 +395,10 @@
       "count": 6
     },
     "react/destructuring-assignment": {
-      "count": 42
+      "count": 40
     },
     "react/no-access-state-in-setstate": {
       "count": 3
-    },
-    "react/no-unused-class-component-methods": {
-      "count": 1
     }
   },
   "app/containers/VisibleSceneGrid.js": {
