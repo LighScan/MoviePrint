@@ -25,26 +25,12 @@ type FaceData = {
   box: FaceBox,
 };
 
-type FaceDisplayProps = {
-  thumbWidth: number,
-  thumbHeight: number,
-  ageFilterEnabled: boolean,
-  uniqueFilterEnabled: boolean,
-  faceCountFilterEnabled: boolean,
-  faceOccurrenceFilterEnabled: boolean,
-  sizeFilterEnabled: boolean,
-  genderFilterEnabled: boolean,
-  isExpanded: boolean,
-  thumbHover?: boolean,
-};
-
 type AllFacesProps = {
   facesArray: Array<FaceData>,
   thumbWidth: number,
   thumbHeight: number,
   ageFilterEnabled: boolean,
   uniqueFilterEnabled: boolean,
-  faceCountFilterEnabled: boolean,
   faceOccurrenceFilterEnabled: boolean,
   sizeFilterEnabled: boolean,
   genderFilterEnabled: boolean,
@@ -72,7 +58,6 @@ const FaceRect = ({
     thumbHeight,
     ageFilterEnabled,
     uniqueFilterEnabled,
-    faceCountFilterEnabled,
     faceOccurrenceFilterEnabled,
     sizeFilterEnabled,
     genderFilterEnabled,
@@ -184,7 +169,6 @@ const AllFaces = ({
           key={face.faceId}
           ageFilterEnabled={ageFilterEnabled}
           uniqueFilterEnabled={uniqueFilterEnabled}
-          faceCountFilterEnabled={faceCountFilterEnabled}
           faceOccurrenceFilterEnabled={faceOccurrenceFilterEnabled}
           sizeFilterEnabled={sizeFilterEnabled}
           genderFilterEnabled={genderFilterEnabled}
