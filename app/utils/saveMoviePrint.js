@@ -1,5 +1,5 @@
 import pathR from 'path';
-import html2canvas from 'html2canvas';
+import { html2canvas as renderHtmlToCanvas } from 'html2canvas-pro';
 import log from './logger';
 import extract from 'png-chunks-extract';
 import encode from 'png-chunks-encode';
@@ -185,7 +185,7 @@ const saveMoviePrint = (
       // Let WebKit finish the image and layout updates before taking the snapshot.
       window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
     }))
-    .then(() => html2canvas(node, {
+    .then(() => renderHtmlToCanvas(node, {
       backgroundColor: backgroundColorDependentOnFormat,
       allowTaint: true,
       // SVG foreignObject rendering is unreliable in WKWebView.
