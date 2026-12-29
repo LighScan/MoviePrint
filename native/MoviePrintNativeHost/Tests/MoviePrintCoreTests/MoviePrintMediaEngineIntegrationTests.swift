@@ -119,6 +119,38 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
     }
 
 
+    func testProxyCacheIsSharedAcrossTemporarySessionIdentifiers() throws {
+        let matroskaURL = sampleMovieURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("test_movie_1.mkv")
+        try XCTSkipUnless(
+            FileManager.default.fileExists(atPath: matroskaURL.path),
+            "The workflow generates the Matroska fixture with the bundled FFmpeg binary."
+        )
+
+        defer {
+            try? MoviePrintFFmpegProxy.invalidateProxies(
+                for: matroskaURL,
+                fileId: "native-proxy-cache-first-session"
+            )
+        }
+
+        let firstProxy = try MoviePrintFFmpegProxy.prepareProxy(
+            for: matroskaURL,
+            fileId: "native-proxy-cache-first-session"
+        )
+        let secondProxy = try MoviePrintFFmpegProxy.prepareProxy(
+            for: matroskaURL,
+            fileId: "native-proxy-cache-second-session"
+        )
+
+        XCTAssertEqual(
+            firstProxy.standardizedFileURL,
+            secondProxy.standardizedFileURL,
+            "Temporary per-frame export sessions must reuse the same source proxy."
+        )
+    }
+
     func testInvalidCachedProxyIsRegenerated() async throws {
         let matroskaURL = sampleMovieURL
             .deletingLastPathComponent()

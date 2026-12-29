@@ -41,7 +41,7 @@ public enum MoviePrintFFmpegProxy {
 
         let ffmpegURL = try executableURL()
         let cacheDirectory = try proxyCacheDirectory()
-        let cacheKey = cacheKey(for: sourceURL, fileId: fileId)
+        let cacheKey = cacheKey(for: sourceURL)
         let mode = forceTranscode ? "h264" : "remux"
         let outputURL = cacheDirectory.appendingPathComponent("\(cacheKey)-\(mode).mp4")
 
@@ -113,7 +113,7 @@ public enum MoviePrintFFmpegProxy {
 
     public static func invalidateProxies(for sourceURL: URL, fileId: String) throws {
         let directory = try proxyCacheDirectory()
-        let key = cacheKey(for: sourceURL, fileId: fileId)
+        let key = cacheKey(for: sourceURL)
         for mode in ["remux", "h264"] {
             let cachedURL = directory.appendingPathComponent("\(key)-\(mode).mp4")
             if FileManager.default.fileExists(atPath: cachedURL.path) {
@@ -155,11 +155,14 @@ public enum MoviePrintFFmpegProxy {
         return directory
     }
 
-    private static func cacheKey(for url: URL, fileId: String) -> String {
+    private static func cacheKey(for url: URL) -> String {
         let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
         let size = (attributes?[.size] as? NSNumber)?.stringValue ?? "0"
         let modified = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-        let source = "\(url.standardizedFileURL.path)|\(size)|\(modified)|\(fileId)"
+        // Proxy data belongs to the source file, not to an ephemeral decoder
+        // session ID. Exports create temporary sessions per frame, so including
+        // fileId here would transcode the same movie again for every thumbnail.
+        let source = "\(url.standardizedFileURL.path)|\(size)|\(modified)"
         let digest = SHA256.hash(data: Data(source.utf8))
         return digest.map { String(format: "%02x", $0) }.joined()
     }
