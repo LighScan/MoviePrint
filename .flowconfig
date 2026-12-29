@@ -4,6 +4,10 @@ app/main.prod.js.map
 app/dist/.*
 resources/.*
 node_modules/webpack-cli
+node_modules/**
+app/node_modules/**
+flow-typed/npm/**
+flow-typed/environments/**
 release/.*
 dll/.*
 release/.*

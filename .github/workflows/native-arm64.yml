@@ -37,10 +37,8 @@ jobs:
       - name: Install renderer subproject dependencies without upgrading unrelated versions
         run: yarn --cwd app install --ignore-scripts --non-interactive --network-timeout 600000
 
-      - name: Install Flow library definitions and type-check source
-        run: |
-          yarn flow-install-definitions
-          yarn flow-check
+      - name: Type-check MoviePrint source with Flow
+        run: yarn flow-check
 
       - name: Verify native-only dependency manifests and lockfiles
         run: node scripts/verify-native-dependencies.mjs

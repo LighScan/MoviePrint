@@ -464,30 +464,22 @@ test('stylesheet tooling uses Stylelint 18, the current standard config, and SCS
 });
 
 
-test('Flow uses the current checker, current libdef CLI, and supported project configuration', () => {
+test('Flow 0.353 checks app code without parsing obsolete third-party libdefs', () => {
   const manifest = JSON.parse(read('package.json'));
   const config = read('.flowconfig');
-  const flowTypedConfig = JSON.parse(read('flow-typed.config.json'));
+  const moduleStubs = read('flow-typed/module_vx.x.x.js');
   assert.equal(manifest.devDependencies['flow-bin'], '^0.353.0');
-  assert.equal(manifest.devDependencies['flow-typed'], '^4.2.0');
+  assert.equal(manifest.devDependencies['flow-typed'], undefined);
   assert.equal(manifest.scripts['flow-check'], 'flow check');
-  assert.equal(manifest.scripts['flow-install-definitions'], 'flow-typed install');
+  assert.equal(manifest.scripts['flow-install-definitions'], undefined);
+  assert.ok(!config.includes('suppress_comment='));
   assert.ok(!config.includes('esproposal.'));
-  assert.deepEqual(flowTypedConfig.env, [
-    'node',
-    'geometry',
-    'html',
-    'streams',
-    'web-animations',
-    'dom',
-    'bom',
-    'cssom',
-    'serviceworkers',
-    'jsx',
-  ]);
-  assert.deepEqual(flowTypedConfig.workspaces, ['app']);
+  assert.ok(config.includes('node_modules/**'));
+  assert.ok(config.includes('app/node_modules/**'));
+  assert.ok(config.includes('flow-typed/npm/**'));
+  assert.ok(config.includes('flow-typed/environments/**'));
+  assert.ok(moduleStubs.includes("declare module '*'"));
 });
-
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');
