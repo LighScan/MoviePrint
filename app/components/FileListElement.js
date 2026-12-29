@@ -26,12 +26,6 @@ type FileListElementProps = {
   sheetsObject: { [string]: any },
 };
 
-type InputState = {
-  isRenaming: string | boolean,
-  isHovering: string | boolean,
-  [string]: any,
-};
-
 const FileListElement = ({
   currentFileId,
   currentSheetId,
@@ -42,7 +36,7 @@ const FileListElement = ({
   frameCount,
   height,
   name,
-  objectUrl,
+  objectUrl = '',
   onAddIntervalSheetClick,
   onChangeSheetViewClick,
   onDeleteSheetClick,
@@ -63,7 +57,7 @@ const FileListElement = ({
   width,
 }: FileListElementProps): Node => {
   const inputRef = useRef<any>(null);
-  const [input, setInput] = useState<InputState>({
+  const [input, setInput] = useState<any>({
     isRenaming: false, // initial state
     isHovering: false, // initial state
   });

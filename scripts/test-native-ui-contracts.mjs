@@ -777,11 +777,20 @@ test('native React renderer does not retain retired hot-reload infrastructure', 
 test('Flow types the scene controls and sortable scene grid state boundary', () => {
   const scene = read('app/components/Scene.js');
   const sceneGrid = read('app/components/SceneGrid.js');
+  const scrub = read('app/components/Scrub.js');
+  const faces = read('app/components/AllFaces.js');
+  const fileListElement = read('app/components/FileListElement.js');
   assert.ok(scene.includes('type SceneEvent ='));
   for (const handler of ['onForwardWithStop', 'onBackWithStop', 'onSelectWithStop', 'onOverWithStop']) {
     assert.ok(scene.includes(`function ${handler}(e: SceneEvent)`), handler);
   }
   assert.ok(sceneGrid.includes('Component<SceneGridProps, SceneGridState>'));
+  assert.ok(scrub.includes('Component<ScrubProps, ScrubState>'));
+  assert.ok(scrub.includes('nativePreviewCache: Map<number, any>'));
+  assert.ok(scrub.includes('onScrubMouseMoveWithStop = (e: any)'));
+  assert.ok(faces.includes('const FaceRect = ({'));
+  assert.ok(faces.includes('String(faceExceptForBox.age)'));
+  assert.ok(fileListElement.includes('useState<any>({'));
   assert.ok(sceneGrid.includes('constructor(props: SceneGridProps)'));
   assert.ok(sceneGrid.includes('handleSortEnd = (event: any)'));
   assert.ok(sceneGrid.includes('resetHover = (): void =>'));

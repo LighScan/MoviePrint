@@ -10,12 +10,18 @@ import stylesPop from './Popup.css';
 
 import transparent from '../img/Thumb_TRANSPARENT.png';
 
-type SceneEvent = {
-  stopPropagation: () => void,
-  target: any,
+type SceneProps = {
+  [string]: any,
 };
 
-const DragHandle = React.memo(({ width, height, sceneId, handleRef }) => (
+type DragHandleProps = {
+  width: number,
+  height: number,
+  sceneId?: string | number,
+  handleRef?: any,
+};
+
+const DragHandle = React.memo(({ width, height, sceneId, handleRef }: DragHandleProps) => (
   <Popup
     trigger={
       <button
@@ -93,53 +99,53 @@ const Scene = React.memo(
     thumbInfoValue,
     thumbWidth,
     transparentThumb,
-  }) => {
-    function over(e) {
+  }: SceneProps) => {
+    function over(e: any) {
       e.stopPropagation();
       e.target.style.opacity = 1;
     }
 
-    function out(e) {
+    function out(e: any) {
       e.stopPropagation();
       e.target.style.opacity = 0.2;
     }
 
-    function onToggleWithStop(e) {
+    function onToggleWithStop(e: any) {
       e.stopPropagation();
       onToggle();
     }
 
-    function onSaveThumbWithStop(e) {
+    function onSaveThumbWithStop(e: any) {
       e.stopPropagation();
       onSaveThumb();
     }
 
-    function onHoverAddThumbBeforeWithStop(e) {
+    function onHoverAddThumbBeforeWithStop(e: any) {
       e.stopPropagation();
       e.target.style.opacity = 1;
       onHoverAddThumbBefore();
     }
 
-    function onHoverAddThumbAfterWithStop(e) {
+    function onHoverAddThumbAfterWithStop(e: any) {
       e.stopPropagation();
       e.target.style.opacity = 1;
       onHoverAddThumbAfter();
     }
 
-    function onHoverInPointWithStop(e) {
+    function onHoverInPointWithStop(e: any) {
       e.stopPropagation();
       console.log('onHoverInPointWithStop');
       e.target.style.opacity = 1;
       onHoverInPoint();
     }
 
-    function onHoverOutPointWithStop(e) {
+    function onHoverOutPointWithStop(e: any) {
       e.stopPropagation();
       e.target.style.opacity = 1;
       onHoverOutPoint();
     }
 
-    function onLeaveInOutWithStop(e: SceneEvent) {
+    function onLeaveInOutWithStop(e: any) {
       e.stopPropagation();
       e.target.style.opacity = 0.2;
       if (typeof onLeaveInOut === 'function') {
@@ -147,42 +153,42 @@ const Scene = React.memo(
       }
     }
 
-    function onScrubWithStop(e: SceneEvent) {
+    function onScrubWithStop(e: any) {
       e.stopPropagation();
       onScrub();
     }
 
-    function onAddBeforeWithStop(e: SceneEvent) {
+    function onAddBeforeWithStop(e: any) {
       e.stopPropagation();
       onAddBefore();
     }
 
-    function onAddAfterWithStop(e: SceneEvent) {
+    function onAddAfterWithStop(e: any) {
       e.stopPropagation();
       onAddAfter();
     }
 
-    function onHideBeforeWithStop(e: SceneEvent) {
+    function onHideBeforeWithStop(e: any) {
       e.stopPropagation();
       onHideBefore();
     }
 
-    function onHideAfterWithStop(e: SceneEvent) {
+    function onHideAfterWithStop(e: any) {
       e.stopPropagation();
       onHideAfter();
     }
 
-    function onForwardWithStop(e: SceneEvent) {
+    function onForwardWithStop(e: any) {
       e.stopPropagation();
       onForward();
     }
 
-    function onBackWithStop(e: SceneEvent) {
+    function onBackWithStop(e: any) {
       e.stopPropagation();
       onBack();
     }
 
-    function onThumbDoubleClickWithStop(e: SceneEvent) {
+    function onThumbDoubleClickWithStop(e: any) {
       e.stopPropagation();
       if (controllersAreVisible) {
         // if (sheetView === SHEET_VIEW.TIMELINEVIEW) {
@@ -192,7 +198,7 @@ const Scene = React.memo(
       }
     }
 
-    function onSelectWithStop(e: SceneEvent) {
+    function onSelectWithStop(e: any) {
       console.log('onSelectWithStop');
       e.stopPropagation();
       if (controllersAreVisible) {
@@ -200,14 +206,14 @@ const Scene = React.memo(
       }
     }
 
-    function onExpandWithStop(e: SceneEvent) {
+    function onExpandWithStop(e: any) {
       e.stopPropagation();
       if (controllersAreVisible) {
         onExpand();
       }
     }
 
-    function onOverWithStop(e: SceneEvent) {
+    function onOverWithStop(e: any) {
       e.stopPropagation();
       // check if function is not null (passed from thumbgrid)
       if (onOver) {
@@ -215,7 +221,7 @@ const Scene = React.memo(
       }
     }
 
-    function onOutWithStop(e: SceneEvent) {
+    function onOutWithStop(e: any) {
       e.stopPropagation();
       // check if function is not null (passed from thumbgrid)
       if (onOut) {
@@ -223,13 +229,13 @@ const Scene = React.memo(
       }
     }
 
-    function onCutAfterWithStop(e: SceneEvent) {
+    function onCutAfterWithStop(e: any) {
       console.log('onCutAfter');
       e.stopPropagation();
       onCutAfter();
     }
 
-    function onCutBeforeWithStop(e: SceneEvent) {
+    function onCutBeforeWithStop(e: any) {
       console.log('onCutBefore');
       e.stopPropagation();
       onCutBefore();

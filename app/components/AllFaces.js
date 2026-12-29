@@ -18,9 +18,9 @@ type FaceBox = {
 type FaceData = {
   faceId: string | number,
   faceIsHidden?: boolean,
-  faceOccurrence?: number,
-  size?: number,
-  age?: number,
+  faceOccurrence?: number | string,
+  size?: number | string,
+  age?: number | string,
   gender?: string,
   box: FaceBox,
 };
@@ -81,8 +81,7 @@ const AllFaces = ({
     return undefined;
   });
 
-const FaceRect = React.memo(
-  ({
+const FaceRect = ({
     face: { box, ...faceExceptForBox },
     thumbWidth,
     thumbHeight,
@@ -167,9 +166,9 @@ const FaceRect = React.memo(
           >
             {!isExpanded && <div
               className={`${uniqueFilterEnabled || faceOccurrenceFilterEnabled ? styles.opacity100 : ''}`}
-            >{`found: ${faceExceptForBox.faceOccurrence}x`}</div>}
-            <div className={`${sizeFilterEnabled ? styles.opacity100 : ''}`}>{`size: ${faceExceptForBox.size}%`}</div>
-            <div className={`${ageFilterEnabled ? styles.opacity100 : ''}`}>{`age: ${faceExceptForBox.age}`}</div>
+            >{`found: ${String(faceExceptForBox.faceOccurrence)}x`}</div>}
+            <div className={`${sizeFilterEnabled ? styles.opacity100 : ''}`}>{`size: ${String(faceExceptForBox.size)}%`}</div>
+            <div className={`${ageFilterEnabled ? styles.opacity100 : ''}`}>{`age: ${String(faceExceptForBox.age)}`}</div>
             <div className={`${genderFilterEnabled ? styles.opacity100 : ''}`}>{`${
               faceExceptForBox.gender === 'female' ? '\u2640' : '\u2642'
             }`}</div>
@@ -178,8 +177,7 @@ const FaceRect = React.memo(
         )}
       </>
     );
-  },
-);
+  };
 
 // Thumb.defaultProps = {
 //   controllersAreVisible: false,

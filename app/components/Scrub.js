@@ -22,8 +22,23 @@ import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 const platformRuntime = resolveRendererRuntimeAdapter();
 const opencv = undefined;
 
-class Scrub extends Component {
-  constructor(props) {
+type ScrubProps = {
+  [string]: any,
+};
+
+type ScrubState = {
+  [string]: any,
+};
+
+class Scrub extends Component<ScrubProps, ScrubState> {
+  nativeFrameRequestId: number;
+  nativeLatestFrameNumber: number | void;
+  nativePendingFrameNumber: number | void;
+  nativeFrameDecodeInProgress: boolean;
+  nativePreviewCache: Map<number, any>;
+  opencvVideoCanvasRef: HTMLCanvasElement | null = null;
+
+  constructor(props: ScrubProps) {
     super(props);
 
     this.state = {
@@ -45,20 +60,16 @@ class Scrub extends Component {
     this.nativePendingFrameNumber = undefined;
     this.nativeFrameDecodeInProgress = false;
     this.nativePreviewCache = new Map();
-    this.onScrubMouseMoveWithStop = this.onScrubMouseMoveWithStop.bind(this);
-    this.onScrubCancel = this.onScrubCancel.bind(this);
-    this.onScrubClickWithStop = this.onScrubClickWithStop.bind(this);
-    this.getInitialStateObject = this.getInitialStateObject.bind(this);
   }
 
-  componentDidMount() {
+  componentDidMount(): void {
     const myInitialState = this.getInitialStateObject();
     this.updateOpencvVideoCanvas(0);
     this.setState(myInitialState);
     console.log('Scrub.js - componentDidMount');
   }
 
-  getInitialStateObject() {
+  getInitialStateObject = (): ScrubState => {
     const { file, opencvVideo, scaleValueObject, scrubThumb, scrubThumbLeft, scrubThumbRight, settings } = this.props;
     const { transformObject = TRANSFORMOBJECT_INIT } = file;
 
@@ -99,9 +110,9 @@ class Scrub extends Component {
       timeLineCutOut,
       timeLineScrubThumb,
     };
-  }
+  };
 
-  onScrubMouseMoveWithStop(e) {
+  onScrubMouseMoveWithStop = (e: any): void => {
     const {
       file,
       keyObject,
@@ -160,9 +171,9 @@ class Scrub extends Component {
     } else {
       this.onScrubCancel();
     }
-  }
+  };
 
-  onScrubClickWithStop(e) {
+  onScrubClickWithStop = (e: any): void => {
     const { onScrubReturn, scrubWindowTriggerTime } = this.props;
     const { scrubFrameNumber } = this.state;
     e.stopPropagation();
@@ -173,15 +184,15 @@ class Scrub extends Component {
       log.debug(`onScrubReturn, new frameNumber: ${scrubFrameNumber}`);
       onScrubReturn(scrubFrameNumber);
     }
-  }
+  };
 
-  onScrubCancel() {
+  onScrubCancel = (): void => {
     const { onScrubReturn } = this.props;
     log.debug('Cancel scrubbing');
     onScrubReturn();
-  }
+  };
 
-  drawNativePreviewFrame(frame, frameNumber, requestId) {
+  drawNativePreviewFrame(frame: any, frameNumber: number, requestId: number): void {
     if (!frame || !frame.base64) {
       return;
     }
@@ -208,7 +219,7 @@ class Scrub extends Component {
     image.src = `data:${frame.mimeType || 'image/jpeg'};base64,${frame.base64}`;
   }
 
-  async processNativePreviewQueue() {
+  async processNativePreviewQueue(): Promise<void> {
     if (this.nativeFrameDecodeInProgress || this.nativePendingFrameNumber === undefined) {
       return;
     }
@@ -269,7 +280,7 @@ class Scrub extends Component {
     }
   }
 
-  updateOpencvVideoCanvas(currentFrame) {
+  updateOpencvVideoCanvas(currentFrame: number): void {
     const { file, opencvVideo, scaleValueObject } = this.props;
     const { cropRect, thisTransformObject = TRANSFORMOBJECT_INIT } = this.state;
 
@@ -318,14 +329,14 @@ class Scrub extends Component {
     }
   }
 
-  componentWillUnmount() {
+  componentWillUnmount(): void {
     this.nativeFrameRequestId += 1;
     this.nativeLatestFrameNumber = undefined;
     this.nativePendingFrameNumber = undefined;
     this.nativePreviewCache.clear();
   }
 
-  render() {
+  render(): React.Node {
     const {
       file,
       keyObject,

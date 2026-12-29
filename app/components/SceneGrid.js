@@ -81,8 +81,8 @@ class SceneGrid extends Component<SceneGridProps, SceneGridState> {
       currentSheetId,
       minSceneLength,
       scaleValueObject,
-      scenes,
-      selectedThumbsArray,
+      scenes = [],
+      selectedThumbsArray = [],
       settings,
       sheetType,
       thumbs,
@@ -306,12 +306,6 @@ class SceneGrid extends Component<SceneGridProps, SceneGridState> {
     );
   }
 }
-
-SceneGrid.defaultProps = {
-  scenes: [],
-  selectedThumbsArray: [],
-  scenesToDim: [],
-};
 
 SceneGrid.propTypes = {
   scenes: PropTypes.array,
