@@ -1,13 +1,12 @@
 import React, { Component } from 'react';
 import { connect } from 'react-redux';
 import PropTypes from 'prop-types';
-import { arrayMove } from 'react-sortable-hoc';
+import arrayMove from '../utils/arrayMove';
 import scrollIntoView from 'scroll-into-view';
 import {
   toggleThumb, updateOrder,
   changeThumb, toggleScene, toggleSceneArray
 } from '../actions';
-import styles from '../components/ThumbGrid.css';
 import SortableSceneGrid from '../components/SceneGrid';
 import { getLowestFrame, getHighestFrame } from '../utils/utils';
 import { CHANGE_THUMB_STEP } from '../utils/constants';
@@ -103,10 +102,6 @@ class SortedVisibleSceneGrid extends Component {
         objectUrlObjects={this.props.objectUrlObjects}
         thumbs={this.props.thumbs}
 
-        useDragHandle
-        axis="xy"
-        distance={1}
-        helperClass={styles.whileDragging}
         onSortEnd={this.props.onSortEnd}
       />
     );

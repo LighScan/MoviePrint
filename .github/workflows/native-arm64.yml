@@ -34,11 +34,8 @@ jobs:
       - name: Reconcile root dependency resolutions with the Yarn lockfile
         run: yarn install --ignore-scripts --non-interactive --network-timeout 600000
 
-      - name: Refresh all root dependencies within their supported version ranges
-        run: yarn upgrade --ignore-scripts --non-interactive --network-timeout 600000
-
-      - name: Refresh browser-only face analysis and font dependencies
-        run: yarn --cwd app upgrade --ignore-scripts --non-interactive --network-timeout 600000
+      - name: Install renderer subproject dependencies without upgrading unrelated versions
+        run: yarn --cwd app install --ignore-scripts --non-interactive --network-timeout 600000
 
       - name: Verify native-only dependency manifests and lockfiles
         run: node scripts/verify-native-dependencies.mjs

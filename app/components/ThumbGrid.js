@@ -3,7 +3,8 @@
 
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
-import { SortableContainer, SortableElement } from 'react-sortable-hoc';
+import { DragDropProvider } from '@dnd-kit/react';
+import { isSortable, useSortable } from '@dnd-kit/react/sortable';
 import { Popup } from 'semantic-ui-react';
 import { v4 as uuidV4 } from 'uuid';
 import Thumb from './Thumb';
@@ -41,7 +42,23 @@ import {
   VIEW,
 } from '../utils/constants';
 
-const SortableThumb = SortableElement(Thumb);
+const SortableThumb = ({ index, thumbId, thumbElementRef, ...props }) => {
+  const sortable = useSortable({ id: thumbId || `thumb-${index}`, index });
+  const setSortableRef = element => {
+    sortable.ref(element);
+    if (thumbElementRef) thumbElementRef(element);
+  };
+  return (
+    <Thumb
+      {...props}
+      thumbId={thumbId}
+      index={index}
+      sortableRef={setSortableRef}
+      sortableHandleRef={sortable.handleRef}
+      isDragging={sortable.isDragging}
+    />
+  );
+};
 
 const over = e => {
   // console.log('over');
@@ -135,7 +152,9 @@ class ThumbGrid extends Component {
         let newClientRect;
         // console.log(Object.keys(this.thumbsRef).length)
         const foundThumbId = Object.keys(this.thumbsRef).find(thumbId => {
-          newClientRect = this.thumbsRef[thumbId].ref.node.getBoundingClientRect();
+          const thumbElement = this.thumbsRef[thumbId];
+          if (!thumbElement) return false;
+          newClientRect = thumbElement.getBoundingClientRect();
           // console.log(newClientRect);
           return newClientRect.y > y && newClientRect.x > x;
         });
@@ -421,6 +440,15 @@ class ThumbGrid extends Component {
     });
   }
 
+  handleSortEnd = event => {
+    const source = event.operation && event.operation.source;
+    if (!event.canceled && source && isSortable(source)) {
+      this.props.onSortEnd({ oldIndex: source.initialIndex, newIndex: source.index });
+    } else {
+      this.props.onSortEnd({ oldIndex: null, newIndex: null });
+    }
+  };
+
   render() {
     const {
       ageFilterEnabled,
@@ -627,9 +655,13 @@ class ThumbGrid extends Component {
           />
         )}
         <div data-tid="thumbGridBodyDiv" ref={this.setThumbGridBodyDivRef}>
+          <DragDropProvider onDragStart={this.props.onSortStart} onDragEnd={this.handleSortEnd}>
           {thumbArray.map(thumb => (
             <SortableThumb
-              ref={ref => (this.thumbsRef[thumb.thumbId] = ref)}
+              thumbElementRef={element => {
+                if (element) this.thumbsRef[thumb.thumbId] = element;
+                else delete this.thumbsRef[thumb.thumbId];
+              }}
               sheetView={sheetView}
               sheetType={sheetType}
               view={view}
@@ -731,6 +763,7 @@ class ThumbGrid extends Component {
               isExpanded={isExpanded}
             />
           ))}
+          </DragDropProvider>
         </div>
         {!isSorting && // only show when not sorting
         hoverPos !== undefined && ( // only show when hoveringOver a thumb
@@ -1072,6 +1105,8 @@ ThumbGrid.propTypes = {
   onSaveThumbClick: PropTypes.func.isRequired,
   onScrubClick: PropTypes.func.isRequired,
   onSelectClick: PropTypes.func.isRequired,
+  onSortStart: PropTypes.func.isRequired,
+  onSortEnd: PropTypes.func.isRequired,
   onThumbDoubleClick: PropTypes.func.isRequired,
   onToggleClick: PropTypes.func.isRequired,
   scaleValueObject: PropTypes.object.isRequired,
@@ -1084,6 +1119,4 @@ ThumbGrid.propTypes = {
   view: PropTypes.string.isRequired,
 };
 
-const SortableThumbGrid = SortableContainer(ThumbGrid);
-
-export default SortableThumbGrid;
+export default ThumbGrid;

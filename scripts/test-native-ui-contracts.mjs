@@ -385,6 +385,9 @@ test('native React renderer does not retain retired hot-reload infrastructure', 
   const manifest = JSON.parse(read('package.json'));
 
   assert.ok(entry.includes('<Root store={store} history={history} />'));
+  assert.ok(entry.includes("import { createRoot } from 'react-dom/client';"));
+  assert.ok(!entry.includes("from 'react-dom';"));
+  assert.ok(!entry.includes('ReactDOM.render'));
   assert.ok(root.includes('export default Root;'));
   for (const source of [entry, root, babel]) {
     assert.ok(!source.includes('react-hot-loader'));
@@ -393,10 +396,36 @@ test('native React renderer does not retain retired hot-reload infrastructure', 
   }
   assert.equal(manifest.dependencies['react-hot-loader'], undefined);
   assert.equal(manifest.dependencies['@hot-loader/react-dom'], undefined);
-  assert.equal(manifest.dependencies.react, '^16.14.0');
-  assert.equal(manifest.dependencies['react-dom'], '^16.14.0');
+  assert.equal(manifest.dependencies['@dnd-kit/react'], '^0.5.4');
+  assert.equal(manifest.dependencies['react-sortable-hoc'], undefined);
+  assert.equal(manifest.dependencies.react, '^19.3.1');
+  assert.equal(manifest.dependencies['react-dom'], '^19.3.1');
   assert.equal(manifest.devDependencies.webpack, '^4.47.0');
   assert.equal(manifest.devDependencies['webpack-cli'], '^3.3.12');
+});
+
+
+test('native sortable grids use dnd-kit and preserve MoviePrint reorder behaviour', () => {
+  const sceneGrid = read('app/components/SceneGrid.js');
+  const thumbGrid = read('app/components/ThumbGrid.js');
+  const scene = read('app/components/Scene.js');
+  const thumb = read('app/components/Thumb.js');
+  const visibleThumbGrid = read('app/containers/VisibleThumbGrid.js');
+  const visibleSceneGrid = read('app/containers/VisibleSceneGrid.js');
+  for (const source of [sceneGrid, thumbGrid]) {
+    assert.ok(source.includes("from '@dnd-kit/react'"));
+    assert.ok(source.includes("from '@dnd-kit/react/sortable'"));
+    assert.ok(source.includes('useSortable'));
+    assert.ok(source.includes('isSortable'));
+    assert.ok(!source.includes('react-sortable-hoc'));
+  }
+  assert.ok(scene.includes('sortableHandleRef'));
+  assert.ok(thumb.includes('sortableHandleRef'));
+  assert.ok(thumbGrid.includes('thumbElementRef'));
+  assert.ok(thumbGrid.includes('getBoundingClientRect()'));
+  assert.ok(visibleThumbGrid.includes('this.handleSortEnd'));
+  assert.ok(visibleSceneGrid.includes("import arrayMove from '../utils/arrayMove';"));
+  assert.ok(visibleThumbGrid.includes("import arrayMove from '../utils/arrayMove';"));
 });
 
 test('SwiftUI @main entry point is kept outside the special main.swift filename', () => {

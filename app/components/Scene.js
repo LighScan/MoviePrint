@@ -2,7 +2,7 @@
 // @flow
 import React from 'react';
 import PropTypes from 'prop-types';
-import { SortableHandle } from 'react-sortable-hoc';
+
 import { Popup } from 'semantic-ui-react';
 import { MINIMUM_WIDTH_TO_SHRINK_HOVER, MINIMUM_WIDTH_TO_SHOW_HOVER, SHEET_VIEW, VIEW } from '../utils/constants';
 import styles from './SceneGrid.css';
@@ -10,39 +10,28 @@ import stylesPop from './Popup.css';
 
 import transparent from '../img/Thumb_TRANSPARENT.png';
 
-const DragHandle = React.memo(
-  SortableHandle(({ width, height, sceneId }) => (
-    <Popup
-      trigger={
-        <button
-          data-tid={`thumbDragHandleBtn_${sceneId}`}
-          className={`${styles.dragHandleButton}`}
-          style={{
-            width,
-            height: Math.floor(height),
-          }}
-        >
-          <img
-            src={transparent}
-            style={{
-              width,
-              height: Math.floor(height),
-            }}
-            alt=""
-          />
-        </button>
-      }
-      mouseEnterDelay={2000}
-      on={['hover']}
-      bottomed
-      offset="-50%r, -50%r"
-      position="top right"
-      basic
-      className={stylesPop.popupSmall}
-      content="Drag thumb"
-    />
-  )),
-);
+const DragHandle = React.memo(({ width, height, sceneId, handleRef }) => (
+  <Popup
+    trigger={
+      <button
+        ref={handleRef}
+        data-tid={`thumbDragHandleBtn_${sceneId}`}
+        className={`${styles.dragHandleButton}`}
+        style={{ width, height: Math.floor(height) }}
+      >
+        <img src={transparent} style={{ width, height: Math.floor(height) }} alt="" />
+      </button>
+    }
+    mouseEnterDelay={2000}
+    on={['hover']}
+    bottomed
+    offset="-50%r, -50%r"
+    position="top right"
+    basic
+    className={stylesPop.popupSmall}
+    content="Drag thumb"
+  />
+));
 
 const Scene = React.memo(
   ({
@@ -60,6 +49,9 @@ const Scene = React.memo(
     index,
     indexForId,
     inputRefThumb,
+    sortableRef,
+    sortableHandleRef,
+    isDragging,
     key,
     keyObject,
     margin,
@@ -240,7 +232,10 @@ const Scene = React.memo(
 
     return (
       <div
-        ref={inputRefThumb}
+        ref={element => {
+          if (inputRefThumb && typeof inputRefThumb === 'object') inputRefThumb.current = element;
+          if (sortableRef) sortableRef(element);
+        }}
         role="button"
         tabIndex={index}
         onMouseOver={onOverWithStop}
@@ -255,7 +250,9 @@ const Scene = React.memo(
         id={`scene${indexForId}`}
         className={`${styles.gridItem} ${doLineBreak ? styles.lineBreak : ''} ${dim ? styles.dim : ''} ${
           view === VIEW.PLAYERVIEW && selected ? styles.gridItemSelected : ''
-        } ${view !== VIEW.PLAYERVIEW && selected ? styles.sceneExpanded : ''}`}
+        } ${view !== VIEW.PLAYERVIEW && selected ? styles.sceneExpanded : ''} ${
+          isDragging ? styles.whileDragging : ''
+        }`}
         // width={`${thumbWidth}px`}
         // height={`${(thumbWidth * aspectRatioInv)}px`}
         style={{
@@ -294,13 +291,14 @@ const Scene = React.memo(
               display: controllersAreVisible ? 'block' : 'none',
             }}
           >
-            {/* {sheetView === SHEET_VIEW.TIMELINEVIEW &&
-            <DragHandle
-              width={thumbWidth - 1} // shrink it to prevent rounding issues
-              height={(thumbWidth * aspectRatioInv) - 1}
-              sceneId={sceneId}
-            />
-          } */}
+            {sheetView === SHEET_VIEW.TIMELINEVIEW && (
+              <DragHandle
+                width={thumbWidth - 1}
+                height={thumbWidth * aspectRatioInv - 1}
+                sceneId={sceneId}
+                handleRef={sortableHandleRef}
+              />
+            )}
             <Popup
               trigger={
                 <button

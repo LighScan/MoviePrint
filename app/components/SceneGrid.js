@@ -2,7 +2,8 @@
 
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
-import { SortableContainer, SortableElement } from 'react-sortable-hoc';
+import { DragDropProvider } from '@dnd-kit/react';
+import { isSortable, useSortable } from '@dnd-kit/react/sortable';
 import { Icon, Popup } from 'semantic-ui-react';
 import Scene from './Scene';
 import styles from './SceneGrid.css';
@@ -16,7 +17,19 @@ import {
   SHEET_TYPE,
 } from '../utils/constants';
 
-const SortableScene = SortableElement(Scene);
+const SortableScene = ({ index, sceneId, ...props }) => {
+  const sortable = useSortable({ id: sceneId || `scene-${index}`, index });
+  return (
+    <Scene
+      {...props}
+      index={index}
+      sceneId={sceneId}
+      sortableRef={sortable.ref}
+      sortableHandleRef={sortable.handleRef}
+      isDragging={sortable.isDragging}
+    />
+  );
+};
 
 class SceneGrid extends Component {
   constructor(props) {
@@ -30,8 +43,6 @@ class SceneGrid extends Component {
     this.resetHover = this.resetHover.bind(this);
   }
 
-  componentWillMount() {}
-
   componentDidMount() {}
 
   componentDidUpdate(prevProps) {}
@@ -42,6 +53,17 @@ class SceneGrid extends Component {
       controllersVisible: undefined,
     });
   }
+
+  handleSortEnd = event => {
+    const source = event.operation && event.operation.source;
+    if (event.canceled || !source || !isSortable(source)) return;
+    const oldIndex = source.initialIndex;
+    const newIndex = source.index;
+    if (Number.isInteger(oldIndex) && Number.isInteger(newIndex) &&
+        oldIndex !== newIndex && this.props.onSortEnd) {
+      this.props.onSortEnd({ oldIndex, newIndex });
+    }
+  };
 
   render() {
     const {
@@ -98,6 +120,7 @@ class SceneGrid extends Component {
             width: isPlayerView ? widthOfSingleRow : undefined, // if VideoPlayer then single row
           }}
         >
+          <DragDropProvider onDragEnd={this.handleSortEnd}>
           {scenes.map((scene, index) => {
             // minutes per row idea
             const selected =
@@ -267,6 +290,7 @@ class SceneGrid extends Component {
               />
             );
           })}
+          </DragDropProvider>
         </div>
       </div>
     );
@@ -283,8 +307,7 @@ SceneGrid.propTypes = {
   scenes: PropTypes.array,
   selectedThumbsArray: PropTypes.array,
   scenesToDim: PropTypes.array,
+  onSortEnd: PropTypes.func,
 };
 
-const SortableSceneGrid = SortableContainer(SceneGrid);
-
-export default SortableSceneGrid;
+export default SceneGrid;

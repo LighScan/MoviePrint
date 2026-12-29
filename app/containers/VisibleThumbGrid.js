@@ -2,10 +2,9 @@ import React, { Component } from 'react';
 import path from 'path';
 import { connect } from 'react-redux';
 import PropTypes from 'prop-types';
-import { arrayMove } from 'react-sortable-hoc';
+import arrayMove from '../utils/arrayMove';
 import scrollIntoView from 'scroll-into-view';
 import { toggleThumb, updateOrder, changeThumb, addIntervalSheet, toggleThumbsByThumbIdArray } from '../actions';
-import styles from '../components/ThumbGrid.css';
 import SortableThumbGrid from '../components/ThumbGrid';
 import { getLowestFrame, getHighestFrame, getNextThumb } from '../utils/utils';
 import saveThumb from '../utils/saveThumb';
@@ -55,6 +54,12 @@ class SortedVisibleThumbGrid extends Component {
     this.setState({
       isSorting: true,
     });
+  };
+
+  handleSortEnd = sort => {
+    this.setState({ isSorting: false });
+    if (sort && Number.isInteger(sort.oldIndex) && Number.isInteger(sort.newIndex) &&
+        sort.oldIndex !== sort.newIndex) this.props.onSortEnd(sort);
   };
 
   onSelectClick = (thumbId, frameNumber) => {
@@ -110,7 +115,6 @@ class SortedVisibleThumbGrid extends Component {
       onOutPointClick,
       onSaveThumbClick,
       onScrubClick,
-      onSortEnd,
       onThumbDoubleClick,
       onToggleClick,
       scaleValueObject,
@@ -177,17 +181,8 @@ class SortedVisibleThumbGrid extends Component {
         sizeFilterEnabled={sizeFilterEnabled}
         genderFilterEnabled={genderFilterEnabled}
         isExpanded={isExpanded}
-        useDragHandle
-        axis="xy"
-        distance={1}
-        helperClass={styles.whileDragging}
-        onSortStart={this.onSortStart.bind(this)}
-        onSortEnd={sort => {
-          this.setState({
-            isSorting: false,
-          });
-          onSortEnd(sort);
-        }}
+        onSortStart={this.onSortStart}
+        onSortEnd={this.handleSortEnd}
       />
     );
   }

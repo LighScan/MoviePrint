@@ -10,9 +10,15 @@ const manifests = [
 if (rootManifest.resolutions?.['get-intrinsic'] !== '1.3.0') {
   throw new Error('The Webpack 4 CommonJS build requires get-intrinsic 1.3.0 until the bundler is modernised.');
 }
+if (rootManifest.dependencies?.['@dnd-kit/react'] !== '^0.5.4') {
+  throw new Error('The renderer must use the React 19-compatible @dnd-kit/react integration.');
+}
+if (rootManifest.dependencies?.['react-sortable-hoc']) {
+  throw new Error('The retired react-sortable-hoc dependency must not be declared.');
+}
 const forbiddenDirect = /^(?:electron(?:-|$)|devtron$|spectron(?:-|$)|node-sass$)/i;
 const obsoleteNative = new Set(['@tensorflow/tfjs-node', 'better-sqlite3', 'opencv4nodejs']);
-const retiredRendererTooling = new Set(['react-hot-loader', '@hot-loader/react-dom']);
+const retiredRendererTooling = new Set(['react-hot-loader', '@hot-loader/react-dom', 'react-sortable-hoc']);
 const retiredDevelopmentTooling = new Set([
   'concurrently', 'detect-port', 'eslint-import-resolver-webpack', 'eslint-plugin-jest',
   'express', 'flow-runtime', 'identity-obj-proxy', 'minimist', 'npm-logical-tree',
@@ -38,7 +44,7 @@ const rootLock = fs.readFileSync('yarn.lock', 'utf8');
 const appLock = fs.readFileSync('app/yarn.lock', 'utf8');
 const headers = text => text.split(/\r?\n/).map(line => line.replace(/^"/, '').replace(/"(?=:)/, ''));
 for (const [name, lock] of [['root', rootLock], ['app', appLock]]) {
-  for (const packageName of ['electron@', 'electron-builder@', 'electron-log@', 'electron-rebuild@', 'node-sass@', 'react-hot-loader@', '@hot-loader/react-dom@']) {
+  for (const packageName of ['electron@', 'electron-builder@', 'electron-log@', 'electron-rebuild@', 'node-sass@', 'react-hot-loader@', '@hot-loader/react-dom@', 'react-sortable-hoc@']) {
     if (headers(lock).some(header => header.startsWith(packageName))) {
       throw new Error(name + ' yarn.lock still contains ' + packageName);
     }

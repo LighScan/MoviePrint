@@ -4,7 +4,7 @@
 // @flow
 import React from 'react';
 import PropTypes from 'prop-types';
-import { SortableHandle } from 'react-sortable-hoc';
+
 import { Popup } from 'semantic-ui-react';
 import { SHEET_TYPE, VIEW } from '../utils/constants';
 import styles from './ThumbGrid.css';
@@ -13,40 +13,29 @@ import AllFaces from './AllFaces';
 
 import transparent from '../img/Thumb_TRANSPARENT.png';
 
-const DragHandle = React.memo(
-  SortableHandle(({ width, height, thumbId }) => (
-    <Popup
-      trigger={
-        <button
-          type="button"
-          data-tid={`thumbDragHandleBtn_${thumbId}`}
-          className={`${styles.dragHandleButton}`}
-          style={{
-            width,
-            height: Math.floor(height),
-          }}
-        >
-          <img
-            src={transparent}
-            style={{
-              width,
-              height: Math.floor(height),
-            }}
-            alt=""
-          />
-        </button>
-      }
-      mouseEnterDelay={2000}
-      on={['hover']}
-      pinned
-      offset="-50%r, -50%r"
-      position="top right"
-      basic
-      className={stylesPop.popupSmall}
-      content="Drag thumb"
-    />
-  )),
-);
+const DragHandle = React.memo(({ width, height, thumbId, handleRef }) => (
+  <Popup
+    trigger={
+      <button
+        ref={handleRef}
+        type="button"
+        data-tid={`thumbDragHandleBtn_${thumbId}`}
+        className={`${styles.dragHandleButton}`}
+        style={{ width, height: Math.floor(height) }}
+      >
+        <img src={transparent} style={{ width, height: Math.floor(height) }} alt="" />
+      </button>
+    }
+    mouseEnterDelay={2000}
+    on={['hover']}
+    pinned
+    offset="-50%r, -50%r"
+    position="top right"
+    basic
+    className={stylesPop.popupSmall}
+    content="Drag thumb"
+  />
+));
 
 const Thumb = React.memo(
   ({
@@ -124,7 +113,10 @@ const Thumb = React.memo(
 
     return (
       <div
-        ref={inputRefThumb}
+        ref={element => {
+          if (inputRefThumb && typeof inputRefThumb === 'object') inputRefThumb.current = element;
+          if (sortableRef) sortableRef(element);
+        }}
         role="button"
         tabIndex={index}
         onMouseEnter={onOverWithStop}
@@ -139,7 +131,7 @@ const Thumb = React.memo(
           view === VIEW.PLAYERVIEW && selected && !(keyObject.altKey || keyObject.shiftKey)
             ? styles.gridItemSelected
             : ''
-        }`}
+        } ${isDragging ? styles.whileDragging : ''}`}
         width={`${thumbWidth}px`}
         height={`${thumbHeight}px`}
         style={{
@@ -213,6 +205,7 @@ const Thumb = React.memo(
               width={thumbWidth - 1} // shrink it to prevent rounding issues
               height={thumbHeight - 1}
               thumbId={thumbId}
+              handleRef={sortableHandleRef}
             />
           )}
         </div>
