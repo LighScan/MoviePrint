@@ -464,14 +464,14 @@ test('stylesheet tooling uses Stylelint 18, the current standard config, and SCS
 });
 
 
-test('Flow 0.353 checks app code without parsing obsolete third-party libdefs', () => {
+test('Flow 0.340 uses current configuration and generated third-party libdefs', () => {
   const manifest = JSON.parse(read('package.json'));
   const config = read('.flowconfig');
-  const moduleStubs = read('flow-typed/module_vx.x.x.js');
+  const flowTypedConfig = JSON.parse(read('flow-typed.config.json'));
   assert.equal(manifest.devDependencies['flow-bin'], '^0.340.0');
-  assert.equal(manifest.devDependencies['flow-typed'], undefined);
+  assert.equal(manifest.devDependencies['flow-typed'], '^4.2.0');
   assert.equal(manifest.scripts['flow-check'], 'flow check');
-  assert.equal(manifest.scripts['flow-install-definitions'], undefined);
+  assert.equal(manifest.scripts['flow-install-definitions'], 'flow-typed install');
   assert.ok(!config.includes('suppress_comment='));
   assert.ok(config.includes('include_warnings=true'));
   assert.ok(config.includes('[lints]'));
@@ -479,14 +479,15 @@ test('Flow 0.353 checks app code without parsing obsolete third-party libdefs', 
   assert.ok(!config.includes('esproposal.'));
   assert.ok(config.includes('node_modules/**'));
   assert.ok(config.includes('app/node_modules/**'));
-  assert.ok(config.includes('flow-typed/npm/**'));
-  assert.ok(config.includes('flow-typed/environments/**'));
-  assert.ok(moduleStubs.includes("declare module '*'"));
+  assert.match(config, /^\\[libs\\]\\r?\\nflow-typed\\/\\r?$/m);
+  assert.ok(!config.includes('flow-typed/npm/**'));
+  assert.ok(!config.includes('flow-typed/environments/**'));
+  assert.ok(flowTypedConfig.workspaces.includes('app'));
 });
 
 test('Flow loads generated flow-typed definitions instead of ignoring them', () => {
   const config = read('.flowconfig');
-  assert.ok(config.includes('[libs]\\nflow-typed/'));
+  assert.match(config, /^\\[libs\\]\\r?\\nflow-typed\\/\\r?$/m);
   assert.ok(!config.includes('flow-typed/npm/**'));
   assert.ok(!config.includes('flow-typed/environments/**'));
 });

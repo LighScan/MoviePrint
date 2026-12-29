@@ -24,7 +24,7 @@ if (rootManifest.devDependencies?.['flow-bin'] !== '^0.340.0' ||
   throw new Error('Flow and flow-typed must use the current 0.353/4.2 toolchain.');
 }
 const flowConfig = fs.readFileSync('.flowconfig', 'utf8');
-if (!flowConfig.includes('[libs]\\nflow-typed/') ||
+if (!/^\\[libs\\]\\r?\\nflow-typed\\/\\r?$/m.test(flowConfig) ||
     flowConfig.includes('flow-typed/npm/**') ||
     flowConfig.includes('flow-typed/environments/**')) {
   throw new Error('The Flow project must load generated flow-typed definitions as libraries.');
