@@ -1,9 +1,16 @@
 /* Webpack 5 native CSS resolves package imports without the legacy "~" prefix. */
 
 @import 'semantic-ui-css/semantic.min.css';
-@import 'typeface-open-sans';
-@import 'typeface-roboto-condensed';
-@import 'typeface-ubuntu';
+@import '@fontsource/open-sans/300.css';
+@import '@fontsource/open-sans/300-italic.css';
+@import '@fontsource/open-sans/400.css';
+@import '@fontsource/open-sans/600.css';
+@import '@fontsource/open-sans/700.css';
+@import '@fontsource/roboto-condensed/300.css';
+@import '@fontsource/roboto-condensed/400.css';
+@import '@fontsource/roboto-condensed/700.css';
+@import '@fontsource/ubuntu/300.css';
+@import '@fontsource/ubuntu/400.css';
 @import '@rc-component/slider/assets/index.css';
 @import '@rc-component/tooltip/assets/bootstrap_white.css';
 @font-face {
@@ -37,11 +44,11 @@ mark {
 }
 
 mark::before {
-  content: '\00a0\00a0';
+  content: '\\00a0\\00a0';
 }
 
 mark::after {
-  content: '\00a0\00a0';
+  content: '\\00a0\\00a0';
 }
 
 /* width */
