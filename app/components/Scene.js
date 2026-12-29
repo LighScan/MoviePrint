@@ -44,7 +44,7 @@ const DragHandle = React.memo(({ width, height, sceneId, handleRef }: DragHandle
   />
 ));
 
-const Scene = React.memo<SceneProps>(
+const Scene: React$ComponentType<SceneProps> = React.memo(
   ({
     allowSceneToBeSelected,
     aspectRatioInv,
