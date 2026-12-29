@@ -46,6 +46,7 @@ test('native contact-sheet export waits for loaded thumbnails and avoids WKWebVi
   const thumb = read('app/components/Thumb.js');
   assert.equal(manifest.dependencies['html2canvas-pro'], '^2.7.0');
   assert.equal(manifest.dependencies['sanitize-filename'], '^1.6.5');
+  assert.equal(manifest.dependencies['scroll-into-view'], '^1.16.2');
   assert.ok(exporter.includes("from 'html2canvas-pro'"));
   assert.ok(exporter.includes('renderHtmlToCanvas(node'));
   assert.ok(app.includes('id="nativeMoviePrintExportStage"'));
