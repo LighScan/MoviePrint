@@ -378,7 +378,7 @@ test('build-only dependencies are not shipped with the renderer runtime', () => 
   assert.equal(manifest.dependencies['semantic-ui-css'], '^2.5.0');
   assert.ok(includeInDist.includes("require('shelljs')"));
   assert.ok(includeInDist.includes('shell.cp('));
-  assert.equal(manifest.dependencies['semantic-ui-react'], '^0.88.2');
+  assert.equal(manifest.dependencies['semantic-ui-react'], 'npm:react-fomantic-ui@^3.0.2');
 });
 
 
