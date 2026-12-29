@@ -380,6 +380,8 @@ test('build-only dependencies are not shipped with the renderer runtime', () => 
   assert.equal(manifest.dependencies.shelljs, undefined);
   assert.equal(manifest.devDependencies.shelljs, '^0.10.0');
   assert.equal(manifest.devDependencies['cross-env'], '^10.1.0');
+  assert.equal(manifest.devDependencies.chalk, undefined);
+  assert.equal(manifest.devDependencies['fbjs-scripts'], undefined);
   assert.equal(manifest.dependencies['semantic-ui-css'], '^2.5.0');
   assert.ok(includeInDist.includes("require('shelljs')"));
   assert.ok(includeInDist.includes('shell.cp('));
