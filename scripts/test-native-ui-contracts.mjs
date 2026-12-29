@@ -248,6 +248,23 @@ test('notification UI uses React Toastify 11 while preserving MoviePrint toast c
   }
 });
 
+
+test('IndexedDB migration uses current Dexie 4 APIs without changing the existing database schema', () => {
+  const manifest = JSON.parse(read('package.json'));
+  const db = read('app/utils/db.js');
+  const indexedDbUtils = read('app/utils/utilsForIndexedDB.js');
+  assert.equal(manifest.dependencies.dexie, '^4.4.7');
+  assert.ok(db.includes("new Dexie('ImageDatabase')"));
+  assert.ok(db.includes('imageDB.version(1).stores({'));
+  assert.ok(db.includes("frameList: '&frameId, fileId, frameNumber, [fileId+frameNumber]'"));
+  assert.ok(db.includes('imageDB.frameList.mapToClass(FileObject)'));
+  assert.ok(!db.includes('.defineClass('));
+  assert.ok(indexedDbUtils.includes("imageDB.transaction('rw', imageDB.frameList"));
+  assert.ok(indexedDbUtils.includes("imageDB.transaction('r', imageDB.frameList"));
+  assert.ok(indexedDbUtils.includes('imageDB.frameList.put('));
+  assert.ok(indexedDbUtils.includes('imageDB.frameList.toArray()'));
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');

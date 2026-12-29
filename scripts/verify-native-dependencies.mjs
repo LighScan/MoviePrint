@@ -31,6 +31,9 @@ if (rootManifest.dependencies?.['react-dropzone'] !== '^20.2.3') {
 if (rootManifest.dependencies?.['react-toastify'] !== '^11.2.0') {
   throw new Error('The native renderer must use the current React 19-compatible React Toastify version.');
 }
+if (rootManifest.dependencies?.dexie !== '^4.4.7') {
+  throw new Error('The renderer must use Dexie 4 with the current table class-mapping API.');
+}
 const compatibleUtilityVersions = {
   'core-js': '^3.52.0',
   lodash: '^4.18.1',
@@ -110,6 +113,9 @@ if (!hasLockSelector('react-dropzone@^20.2.3')) {
 }
 if (!hasLockSelector('react-toastify@^11.2.0')) {
   throw new Error('The lockfile must resolve React Toastify 11.');
+}
+if (!hasLockSelector('dexie@^4.4.7')) {
+  throw new Error('The lockfile must resolve Dexie 4.');
 }
 for (const selector of [
   'core-js@^3.52.0',

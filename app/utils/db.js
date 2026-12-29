@@ -14,22 +14,20 @@ imageDB.version(1).stores({
   // fileScanList: '&fileId',
 });
 
-const FileObject = imageDB.frameList.defineClass({
-  frameId: String,
-  fileId: String,
-  frameNumber: Number,
-  data: Blob
-});
+function FileObject(content) {
+  Object.assign(this, content);
+}
+
+imageDB.frameList.mapToClass(FileObject);
 
 FileObject.prototype.objectUrl = '';
 
-FileObject.prototype.getObjectUrl2 = () => {
-  console.log(this);
+FileObject.prototype.getObjectUrl2 = function getObjectUrl2() {
   const objectUrl = window.URL.createObjectURL(this.data);
   return objectUrl;
 };
 
-FileObject.prototype.getObjectUrl = () => {
+FileObject.prototype.getObjectUrl = function getObjectUrl() {
   if (this.objectUrl !== '' && !this.disposed) {
     return this.objectUrl;
   }
@@ -41,14 +39,14 @@ FileObject.prototype.getObjectUrl = () => {
   throw 'File disposed!';
 };
 
-FileObject.prototype.revokeObjectURL = () => {
+FileObject.prototype.revokeObjectURL = function revokeObjectURL() {
   URL.revokeObjectURL(this.objectUrl);
   this.objectUrl = '';
 };
 
 FileObject.prototype.disposed = false;
 
-FileObject.prototype.disposeData = () => {
+FileObject.prototype.disposeData = function disposeData() {
   URL.revokeObjectURL(this.objectUrl);
   this.objectUrl = '';
   this.data = null;
