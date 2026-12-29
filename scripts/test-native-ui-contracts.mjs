@@ -464,13 +464,11 @@ test('stylesheet tooling uses Stylelint 18, the current standard config, and SCS
 });
 
 
-test('Flow 0.340 uses current configuration and generated third-party libdefs', () => {
+test('Flow 0.340 uses current configuration and repository-maintained libdefs', () => {
   const manifest = JSON.parse(read('package.json'));
   const config = read('.flowconfig');
   assert.equal(manifest.devDependencies['flow-bin'], '^0.340.0');
-  assert.equal(manifest.devDependencies['flow-typed'], '^4.2.0');
   assert.equal(manifest.scripts['flow-check'], 'flow check');
-  assert.equal(manifest.scripts['flow-install-definitions'], 'flow-typed install');
   assert.ok(!config.includes('suppress_comment='));
   assert.ok(config.includes('include_warnings=true'));
   assert.ok(!config.includes('[lints]'));
