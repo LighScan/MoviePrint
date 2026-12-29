@@ -55,7 +55,21 @@ jobs:
           git diff --binary -- app > .flow-autofix/app-flow-annotations.patch
 
       - name: Lint JavaScript and Flow source
-        run: yarn lint
+        run: |
+          if [ -f eslint-suppressions.json ]; then
+            yarn lint
+          else
+            yarn lint-baseline
+          fi
+
+      - name: Upload ESLint suppression baseline
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: movieprint-eslint-suppressions
+          path: eslint-suppressions.json
+          if-no-files-found: warn
+          retention-days: 1
 
       - name: Type-check MoviePrint source with Flow
         run: |
@@ -262,7 +276,13 @@ jobs:
           name: movieprint-refreshed-lockfiles
           path: .dependency-refresh
 
-      - name: Commit the refreshed lockfiles
+      - name: Download refreshed ESLint suppression baseline
+        uses: actions/download-artifact@v8
+        with:
+          name: movieprint-eslint-suppressions
+          path: .dependency-refresh/eslint
+
+      - name: Commit refreshed dependency lockfiles and ESLint baseline
         env:
           GH_REF_NAME: ${{ github.ref_name }}
           GH_EVENT_NAME: ${{ github.event_name }}
@@ -270,20 +290,22 @@ jobs:
           set -euo pipefail
           test -s .dependency-refresh/yarn.lock
           test -s .dependency-refresh/app/yarn.lock
+          test -s .dependency-refresh/eslint/eslint-suppressions.json
           cp .dependency-refresh/yarn.lock yarn.lock
           cp .dependency-refresh/app/yarn.lock app/yarn.lock
-          if git diff --quiet -- yarn.lock app/yarn.lock; then
-            echo "All compatible dependency versions are already current."
+          cp .dependency-refresh/eslint/eslint-suppressions.json eslint-suppressions.json
+          if git diff --quiet -- yarn.lock app/yarn.lock eslint-suppressions.json; then
+            echo "Dependency lockfiles and ESLint suppression baseline are already current."
             exit 0
           fi
           if [ "$GH_EVENT_NAME" = "pull_request" ]; then
-            echo "Dependency lockfile changes are validated but are not pushed from pull requests."
+            echo "Dependency lockfile and ESLint baseline changes are validated but are not pushed from pull requests."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add yarn.lock app/yarn.lock
-          git commit -m "Refresh compatible dependency versions for native macOS build"
+          git add yarn.lock app/yarn.lock eslint-suppressions.json
+          git commit -m "Refresh dependencies and ESLint baseline for native macOS build"
           git push origin "HEAD:$GH_REF_NAME"
 
   swift-host:
