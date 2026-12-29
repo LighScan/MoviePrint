@@ -1105,3 +1105,13 @@ test('save-all marks only the sheet whose thumbnail capture actually finished', 
   const eventHandler = app.slice(eventStart, eventEnd);
   assert.ok(eventHandler.includes('item.fileId !== fileId || item.sheetId !== sheetId'));
 });
+
+
+test('cancelling save-all prevents the component update loop from starting another sheet', () => {
+  const app = read('app/containers/App.js');
+  const queueStart = app.indexOf('if (filesToLoad.length === 0 && this.state.savingAllMoviePrints)');
+  const queueEnd = app.indexOf('    // run if there was a change in the sheetsToUpdate array', queueStart);
+  assert.ok(queueStart >= 0);
+  assert.ok(queueEnd > queueStart);
+  assert.ok(app.slice(queueStart, queueEnd).includes('if (sheetsToPrint.length !== 0)'));
+});

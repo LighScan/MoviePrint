@@ -1242,8 +1242,8 @@ class App extends Component {
 
     // check if all files have been initially loaded (have gotten file details like frameCount)
     console.log(filesToLoad);
-    if (filesToLoad.length === 0) {
-      // run if there was a change in the sheetsToPrint array
+    if (filesToLoad.length === 0 && this.state.savingAllMoviePrints) {
+      // Stop advancing the batch immediately when the user cancels or an export fails.
       if (sheetsToPrint.length !== 0) {
         const filesToUpdateStatus = [];
         // run if there is a sheet which needsThumbs, but not if there is one already gettingThumbs
