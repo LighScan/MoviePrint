@@ -1,6 +1,11 @@
+import { fixupConfigRules, fixupPluginRules } from '@eslint/compat';
 import airbnb from 'eslint-stylistic-airbnb';
 import prettier from 'eslint-config-prettier/flat';
 import globals from 'globals';
+import compat from 'eslint-plugin-compat';
+import ftFlow from 'eslint-plugin-ft-flow';
+import importX from 'eslint-plugin-import-x';
+import promise from 'eslint-plugin-promise';
 import hermesParser from 'hermes-eslint';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -21,6 +26,40 @@ export default [
   {
     files: ['**/*.{js,jsx,mjs,cjs}'],
     languageOptions: {
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
+    },
+    settings: {
+      // Avoid legacy React version auto-detection calling context.getFilename(),
+      // which ESLint 10 removed. Keep the actual major/minor used by this app.
+      react: {
+        version: '19.3',
+      },
+    },
+  },
+
+  // Keep the import-resolution rules from the previous Airbnb configuration.
+  importX.configs['flat/recommended'],
+  airbnb.configs['flat/compat'],
+  airbnb.configs['flat/addon-import'],
+  airbnb.configs['flat/addon-jsx'],
+
+  // eslint-plugin-react 7.37.x predates ESLint 10's rule-context API.
+  // ESLint's official compatibility wrapper backfills the removed context APIs.
+  ...fixupConfigRules([react.configs.flat.recommended]),
+  reactHooks.configs.flat.recommended,
+  airbnb.configs['flat/addon-react'],
+
+  // Preserve the promise checks previously enabled by eslint-config-erb.
+  promise.configs['flat/recommended'],
+
+  // Flow syntax is only used in the renderer source; keep normal Espree parsing
+  // for Node scripts and the build configuration.
+  {
+    files: ['app/**/*.{js,jsx}'],
+    languageOptions: {
       parser: hermesParser,
       parserOptions: {
         sourceType: 'module',
@@ -28,27 +67,45 @@ export default [
           jsx: true,
         },
       },
-      globals: {
-        ...globals.browser,
-        ...globals.node,
-      },
+    },
+    plugins: {
+      'ft-flow': fixupPluginRules(ftFlow),
     },
     settings: {
-      react: {
-        version: 'detect',
+      'ft-flow': {
+        onlyFilesWithFlowAnnotation: true,
       },
+    },
+    rules: {
+      'ft-flow/boolean-style': ['error', 'boolean'],
+      'ft-flow/define-flow-type': 'warn',
+      'ft-flow/delimiter-dangle': ['error', 'never'],
+      'ft-flow/generic-spacing': ['error', 'never'],
+      'ft-flow/no-primitive-constructor-types': 'error',
+      'ft-flow/no-weak-types': 'warn',
+      'ft-flow/object-type-delimiter': ['error', 'comma'],
+      'ft-flow/require-parameter-type': 'off',
+      'ft-flow/require-return-type': 'off',
+      'ft-flow/require-valid-file-annotation': 'off',
+      'ft-flow/semi': ['error', 'always'],
+      'ft-flow/space-after-type-colon': ['error', 'always'],
+      'ft-flow/space-before-generic-bracket': ['error', 'never'],
+      'ft-flow/space-before-type-colon': ['error', 'never'],
+      'ft-flow/union-intersection-spacing': ['error', 'always'],
+      'ft-flow/use-flow-type': 'error',
+      'ft-flow/valid-syntax': 'error',
+      'import-x/no-unresolved': 'error',
+      'import-x/no-extraneous-dependencies': 'off',
     },
   },
 
-  // React and Hooks rules register the plugins before Airbnb's React add-ons.
-  react.configs.flat.recommended,
-  reactHooks.configs.flat.recommended,
-  airbnb.configs['flat/compat'],
-  airbnb.configs['flat/addon-jsx'],
-  airbnb.configs['flat/addon-react'],
+  // The target Browserslist in package.json still governs renderer compatibility.
+  {
+    ...compat.configs['flat/recommended'],
+    files: ['app/**/*.{js,jsx}'],
+  },
 
-  // Retain the current app's JSX conventions while removing React 18-era
-  // function defaultProps requirements that do not apply to React 19.
+  // Existing MoviePrint conventions and React 19 adjustments.
   {
     rules: {
       'react/require-default-props': 'off',
@@ -57,9 +114,10 @@ export default [
       'react/jsx-filename-extension': 'off',
       'react/jsx-no-bind': 'off',
       'react/jsx-props-no-spreading': 'off',
+      'react/react-in-jsx-scope': 'off',
     },
   },
 
-  // Prettier owns formatting; ESLint only reports correctness/style issues.
+  // Prettier owns formatting; ESLint reports correctness and code-quality issues.
   prettier,
 ];
