@@ -907,8 +907,8 @@ class App extends Component {
           // log.debug(this.state.sheetsToPrint);
           // state should be immutable, therefor
           const sheetsToPrint = this.state.sheetsToPrint.map(item => {
-            if (item.fileId !== fileId) {
-              // This isn't the item we care about - keep it as-is
+            if (item.fileId !== fileId || item.sheetId !== sheetId) {
+              // Only the sheet whose thumbnails finished can move to the print queue.
               return item;
             }
             // Otherwise, this is the one we want - return an updated value

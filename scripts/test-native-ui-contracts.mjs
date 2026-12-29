@@ -1096,3 +1096,12 @@ test('native individual-frame export propagates empty-frame failures during batc
   assert.ok(missingFrameBranch.includes('throw emptyFrameError'));
   assert.ok(missingFrameBranch.includes("sendEvent('received-saved-file-error', emptyFrameError.message)"));
 });
+
+
+test('save-all marks only the sheet whose thumbnail capture actually finished', () => {
+  const app = read('app/containers/App.js');
+  const eventStart = app.indexOf("runtimeEvents.on('finished-getting-thumbs'");
+  const eventEnd = app.indexOf("runtimeEvents.on('clearScenes'", eventStart);
+  const eventHandler = app.slice(eventStart, eventEnd);
+  assert.ok(eventHandler.includes('item.fileId !== fileId || item.sheetId !== sheetId'));
+});
