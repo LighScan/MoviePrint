@@ -11,6 +11,26 @@ if (rootManifest.devDependencies?.webpack !== '^5.114.4' ||
     rootManifest.devDependencies?.['webpack-cli'] !== '^8.0.0') {
   throw new Error('The native renderer requires the current Webpack 5 toolchain.');
 }
+const lintToolchain = {
+  eslint: '^10.17.0',
+  'eslint-stylistic-airbnb': '^3.2.0',
+  '@stylistic/eslint-plugin': '^6.1.0',
+  'eslint-config-prettier': '^10.2.0',
+  'eslint-plugin-react': '^7.37.5',
+  'eslint-plugin-react-hooks': '^7.1.1',
+  'hermes-eslint': '^0.37.0',
+  globals: '^17.15.0',
+  prettier: '^3.10.3',
+  'lint-staged': '^17.7.1',
+};
+for (const [name, version] of Object.entries(lintToolchain)) {
+  if (rootManifest.devDependencies?.[name] !== version) {
+    throw new Error(name + ' must use ' + version);
+  }
+}
+if (fs.existsSync('.eslintrc.js') || !fs.existsSync('eslint.config.mjs')) {
+  throw new Error('The renderer must use the ESLint flat configuration, not legacy eslintrc.');
+}
 if (rootManifest.devDependencies?.['@babel/core'] !== '^7.29.21' ||
     rootManifest.devDependencies?.['babel-loader'] !== '^10.1.1' ||
     rootManifest.devDependencies?.['@babel/preset-env'] !== '^7.29.20' ||
@@ -139,6 +159,9 @@ const retiredRendererTooling = new Set([
   'connected-react-router', 'history', 'react-router', 'react-router-dom'
 ]);
 const retiredDevelopmentTooling = new Set([
+  'babel-eslint', 'eslint-config-airbnb', 'eslint-config-erb', 'eslint-formatter-pretty',
+  'eslint-plugin-compat', 'eslint-plugin-flowtype', 'eslint-plugin-import',
+  'eslint-plugin-jsx-a11y', 'eslint-plugin-prettier', 'eslint-plugin-promise', 'husky',
   'concurrently', 'detect-port', 'eslint-import-resolver-webpack', 'eslint-plugin-jest',
   'express', 'flow-runtime', 'identity-obj-proxy', 'minimist', 'npm-logical-tree',
   'rimraf', 'stylefmt', 'webpack-dev-server',
@@ -210,6 +233,17 @@ for (const packageName of ['history@', 'connected-react-router@']) {
 }
 if (!hasLockSelector('@babel/core@^7.29.21')) {
   throw new Error('The lockfile must resolve the Babel 7.29.21 toolchain used by babel-loader 10.');
+}
+for (const selector of [
+  'eslint@^10.17.0',
+  'eslint-stylistic-airbnb@^3.2.0',
+  'hermes-eslint@^0.37.0',
+  'prettier@^3.10.3',
+  'lint-staged@^17.7.1',
+]) {
+  if (!hasLockSelector(selector)) {
+    throw new Error('The lockfile must resolve modern lint tooling selector ' + selector);
+  }
 }
 if (!hasLockSelector('flow-bin@^0.340.0')) {
   throw new Error('The lockfile must resolve Flow 0.340.');

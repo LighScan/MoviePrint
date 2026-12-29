@@ -829,6 +829,35 @@ test('React 19 components receive dnd-kit refs and do not rely on retired functi
   }
 });
 
+
+test('ESLint 10 uses flat config and Hermes to parse Flow with a maintained Airbnb-style ruleset', () => {
+  const manifest = JSON.parse(read('package.json'));
+  const config = read('eslint.config.mjs');
+
+  assert.equal(manifest.devDependencies.eslint, '^10.17.0');
+  assert.equal(manifest.devDependencies['eslint-stylistic-airbnb'], '^3.2.0');
+  assert.equal(manifest.devDependencies['@stylistic/eslint-plugin'], '^6.1.0');
+  assert.equal(manifest.devDependencies['hermes-eslint'], '^0.37.0');
+  assert.equal(manifest.devDependencies['eslint-plugin-react'], '^7.37.5');
+  assert.equal(manifest.devDependencies['eslint-plugin-react-hooks'], '^7.1.1');
+  assert.equal(manifest.devDependencies['eslint-config-prettier'], '^10.2.0');
+  assert.equal(manifest.devDependencies.prettier, '^3.10.3');
+  assert.equal(manifest.devDependencies['lint-staged'], '^17.7.1');
+
+  assert.ok(config.includes("from 'hermes-eslint'"));
+  assert.ok(config.includes("airbnb.configs['flat/compat']"));
+  assert.ok(config.includes('react.configs.flat.recommended'));
+  assert.ok(config.includes('reactHooks.configs.flat.recommended'));
+  assert.ok(config.includes("from 'eslint-config-prettier/flat'"));
+  assert.ok(!config.includes('babel-eslint'));
+  assert.equal(manifest.devDependencies['babel-eslint'], undefined);
+  assert.equal(manifest.devDependencies['eslint-config-airbnb'], undefined);
+  assert.equal(manifest.devDependencies['eslint-config-erb'], undefined);
+  assert.equal(manifest.devDependencies['eslint-plugin-flowtype'], undefined);
+  assert.equal(manifest.devDependencies['eslint-plugin-prettier'], undefined);
+  assert.equal(manifest.devDependencies.husky, undefined);
+});
+
 test('SwiftUI @main entry point is kept outside the special main.swift filename', () => {
   assert.equal(existsSync(new URL('../native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift', import.meta.url)), false);
   assert.ok(read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift').includes('@main'));
@@ -866,7 +895,8 @@ test('native-only cleanup retires unused Jest and development-server scaffolding
   assert.equal(manifest.dependencies['@rc-component/slider'], '^1.2.1');
   assert.equal(manifest.dependencies['@rc-component/tooltip'], '^1.5.2');
   assert.equal(manifest.dependencies.uuid, '^14.0.3');
-  assert.ok(!read('.eslintrc.js').includes('webpack'));
+  assert.equal(existsSync(new URL('../.eslintrc.js', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../eslint.config.mjs', import.meta.url)), true);
 });
 
 test('native renderer removes the final hot-reload block and unused runtime helper', () => {

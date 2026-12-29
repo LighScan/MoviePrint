@@ -6,11 +6,11 @@
     "build-renderer-native": "cross-env NODE_ENV=production webpack --config ./configs/webpack.config.native.renderer.babel.js",
     "flow": "flow",
     "includeInDist": "node scripts/includeInDist.js",
-    "lint": "cross-env NODE_ENV=development eslint --cache --format=pretty .",
-    "lint-fix": "yarn --silent lint --fix; exit 0",
+    "lint": "eslint --cache .",
+    "lint-fix": "eslint --cache --fix .",
     "lint-styles": "stylelint --ignore-path .eslintignore --custom-syntax postcss-scss '**/*.{css,scss}'",
     "lint-styles-fix": "yarn --silent lint-styles --fix; exit 0",
-    "postlint-fix": "prettier --ignore-path .eslintignore --single-quote --write '**/*.{js,jsx,json,html,css,less,scss,yml}'",
+    "postlint-fix": "prettier --ignore-path .eslintignore --write '**/*.{js,jsx,mjs,cjs,json,html,css,less,scss,yml}'",
     "precommit": "lint-staged",
     "test": "node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs scripts/test-dnd-migration.mjs",
     "test-watch": "node --experimental-default-type=module --test --watch scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs scripts/test-dnd-migration.mjs",
@@ -25,22 +25,19 @@
     ]
   },
   "lint-staged": {
-    "*.{js,jsx}": [
-      "cross-env NODE_ENV=development eslint --cache --format=pretty",
-      "git add"
+    "*.{js,jsx,mjs,cjs}": [
+      "eslint --cache --fix",
+      "prettier --ignore-path .eslintignore --write"
     ],
-    "{*.json,.{babelrc,eslintrc,prettierrc,stylelintrc}}": [
-      "prettier --ignore-path .eslintignore --parser json --write",
-      "git add"
+    "{*.json,.{babelrc,prettierrc,stylelintrc}}": [
+      "prettier --ignore-path .eslintignore --parser json --write"
     ],
     "*.{css,scss}": [
-      "stylelint --ignore-path .eslintignore --syntax scss --fix",
-      "prettier --ignore-path .eslintignore --single-quote --write",
-      "git add"
+      "stylelint --ignore-path .eslintignore --custom-syntax postcss-scss --fix",
+      "prettier --ignore-path .eslintignore --single-quote --write"
     ],
     "*.{html,md,yml}": [
-      "prettier --ignore-path .eslintignore --single-quote --write",
-      "git add"
+      "prettier --ignore-path .eslintignore --single-quote --write"
     ]
   },
   "repository": {
@@ -71,30 +68,19 @@
     "@babel/preset-env": "^7.29.20",
     "@babel/preset-flow": "^7.29.17",
     "@babel/preset-react": "^7.29.17",
-    "babel-eslint": "10.0.3",
     "babel-loader": "^10.1.1",
     "babel-plugin-dev-expression": "^0.2.1",
     "babel-plugin-transform-react-remove-prop-types": "^0.4.24",
     "chalk": "^3.0.0",
     "cross-env": "^10.1.0",
     "cross-spawn": "^7.0.1",
-    "eslint": "^6.8.0",
-    "eslint-config-airbnb": "^18.0.1",
-    "eslint-config-erb": "^0.3.0",
-    "eslint-config-prettier": "^6.10.0",
-    "eslint-formatter-pretty": "^3.0.1",
-    "eslint-plugin-compat": "^3.5.1",
-    "eslint-plugin-flowtype": "^4.6.0",
-    "eslint-plugin-import": "^2.20.0",
-    "eslint-plugin-jsx-a11y": "^6.2.3",
-    "eslint-plugin-prettier": "^3.1.2",
-    "eslint-plugin-promise": "^4.2.1",
-    "eslint-plugin-react": "^7.18.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react": "^7.37.5",
     "fbjs-scripts": "^1.0.1",
     "flow-bin": "^0.340.0",
-    "husky": "^4.2.1",
-    "lint-staged": "^10.0.7",
-    "prettier": "^1.14.2",
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3",
     "redux-logger": "^3.0.6",
     "sass": "^1.99.0",
     "sass-loader": "^17.2.0",
@@ -107,7 +93,12 @@
     "path-browserify": "^1.0.1",
     "shelljs": "^0.10.0",
     "@babel/plugin-transform-class-properties": "^7.29.17",
-    "postcss-scss": "^4.0.9"
+    "postcss-scss": "^4.0.9",
+    "eslint-stylistic-airbnb": "^3.2.0",
+    "@stylistic/eslint-plugin": "^6.1.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "hermes-eslint": "^0.37.0",
+    "globals": "^17.15.0"
   },
   "dependencies": {
     "@dnd-kit/react": "^0.5.4",

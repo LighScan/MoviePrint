@@ -59,6 +59,9 @@ jobs:
           yarn flow version
           yarn flow-check
 
+      - name: Lint JavaScript and Flow source
+        run: yarn lint
+
       - name: Upload Flow auto-annotation patch for review
         if: always()
         uses: actions/upload-artifact@v7
