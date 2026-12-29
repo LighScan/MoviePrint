@@ -29,7 +29,7 @@ const rootLock = fs.readFileSync('yarn.lock', 'utf8');
 const appLock = fs.readFileSync('app/yarn.lock', 'utf8');
 const headers = text => text.split(/\r?\n/).map(line => line.replace(/^"/, '').replace(/"(?=:)/, ''));
 for (const [name, lock] of [['root', rootLock], ['app', appLock]]) {
-  for (const packageName of ['electron@', 'electron-builder@', 'electron-log@', 'electron-rebuild@', 'node-sass@']) {
+  for (const packageName of ['electron@', 'electron-builder@', 'electron-log@', 'electron-rebuild@', 'node-sass@', 'react-hot-loader@', '@hot-loader/react-dom@']) {
     if (headers(lock).some(header => header.startsWith(packageName))) {
       throw new Error(name + ' yarn.lock still contains ' + packageName);
     }
@@ -69,7 +69,7 @@ for (const file of walk('app').filter(file => /\.(?:js|jsx|mjs|cjs|html|htm)$/.t
 
 for (const file of ['app/index.js', 'app/containers/Root.js', 'babel.config.js']) {
   const source = fs.readFileSync(file, 'utf8');
-  if (/react-hot-loader|@hot-loader\\/react-dom|PLAIN_HMR/.test(source)) {
+  if (['react-hot-loader', '@hot-loader/react-dom', 'PLAIN_HMR'].some(value => source.includes(value))) {
     throw new Error(file + ' still contains retired hot-reload infrastructure.');
   }
 }
