@@ -1714,7 +1714,6 @@ class App extends Component {
     });
   }
 
-  /* eslint class-methods-use-this: off */
   updateMessage(message, time, status = 'info', toastId) {
     toast.update(toastId, {
       render: message,
