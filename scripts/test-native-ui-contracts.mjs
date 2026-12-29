@@ -450,6 +450,19 @@ test('browser face analysis pins the latest compatible face-api.js 0.22 release 
   assert.ok(scanner.includes('faceApi.detectAllFaces'));
 });
 
+
+test('stylesheet tooling uses Stylelint 18, the current standard config, and SCSS custom syntax', () => {
+  const manifest = JSON.parse(read('package.json'));
+  const config = read('.stylelintrc');
+  assert.equal(manifest.devDependencies.stylelint, '^18.3.0');
+  assert.equal(manifest.devDependencies['stylelint-config-standard'], '^41.1.0');
+  assert.equal(manifest.devDependencies['postcss-scss'], '^4.0.9');
+  assert.ok(config.includes('"stylelint-config-standard"'));
+  assert.ok(manifest.scripts['lint-styles'].includes('--custom-syntax postcss-scss'));
+  assert.ok(manifest.scripts['lint-styles'].includes("'**/*.{css,scss}'"));
+  assert.ok(!manifest.scripts['lint-styles'].includes('--syntax scss'));
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');

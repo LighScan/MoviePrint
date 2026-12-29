@@ -77,6 +77,11 @@ if (rootManifest.dependencies?.['semantic-ui-css'] !== '^2.5.0' ||
     rootManifest.devDependencies?.shelljs !== '^0.10.0') {
   throw new Error('Build tooling and Semantic UI CSS must use their current compatible release ranges.');
 }
+if (rootManifest.devDependencies?.stylelint !== '^18.3.0' ||
+    rootManifest.devDependencies?.['stylelint-config-standard'] !== '^41.1.0' ||
+    rootManifest.devDependencies?.['postcss-scss'] !== '^4.0.9') {
+  throw new Error('Stylelint must use the current SCSS-compatible v18 toolchain.');
+}
 for (const unused of ['dotenv', 'ajv', 'shelljs']) {
   if (rootManifest.dependencies?.[unused]) {
     throw new Error(unused + ' must not be a renderer runtime dependency.');
@@ -237,6 +242,15 @@ for (const selector of ['uuid@^14.0.3', 'compare-versions@^6.1.1']) {
 for (const selector of ['semantic-ui-css@^2.5.0', 'cross-env@^10.1.0', 'shelljs@^0.10.0']) {
   if (!hasLockSelector(selector)) {
     throw new Error('The lockfile must resolve build dependency selector ' + selector);
+  }
+}
+for (const selector of [
+  'stylelint@^18.3.0',
+  'stylelint-config-standard@^41.1.0',
+  'postcss-scss@^4.0.9',
+]) {
+  if (!hasLockSelector(selector)) {
+    throw new Error('The lockfile must resolve Stylelint selector ' + selector);
   }
 }
 for (const selector of [
