@@ -28,6 +28,9 @@ if (rootManifest.dependencies?.['chart.js'] !== '^4.6.4' ||
 if (rootManifest.dependencies?.['react-dropzone'] !== '^20.2.3') {
   throw new Error('The native renderer must use react-dropzone 20 with the MoviePrint compatibility wrapper.');
 }
+if (rootManifest.dependencies?.['react-toastify'] !== '^11.2.0') {
+  throw new Error('The native renderer must use the current React 19-compatible React Toastify version.');
+}
 const compatibleUtilityVersions = {
   'core-js': '^3.52.0',
   lodash: '^4.18.1',
@@ -104,6 +107,9 @@ if (!hasLockSelector('chart.js@^4.6.4') ||
 }
 if (!hasLockSelector('react-dropzone@^20.2.3')) {
   throw new Error('The lockfile must resolve react-dropzone 20.');
+}
+if (!hasLockSelector('react-toastify@^11.2.0')) {
+  throw new Error('The lockfile must resolve React Toastify 11.');
 }
 for (const selector of [
   'core-js@^3.52.0',

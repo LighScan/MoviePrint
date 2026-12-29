@@ -226,6 +226,28 @@ test('native macOS file drops retain real filesystem paths independently of brow
   assert.ok(actions.includes('path: files[key].path'));
 });
 
+
+test('notification UI uses React Toastify 11 while preserving MoviePrint toast controls', () => {
+  const manifest = JSON.parse(read('package.json'));
+  const app = read('app/containers/App.js');
+  const globalCss = read('app/app.global.css');
+  const popupCss = read('app/components/Popup.css');
+  assert.equal(manifest.dependencies['react-toastify'], '^11.2.0');
+  assert.ok(app.includes("import { Zoom, ToastContainer, toast } from 'react-toastify';"));
+  assert.ok(app.includes('toast.update('));
+  assert.ok(app.includes('toast.dismiss('));
+  assert.ok(app.includes('progress: progressBarPercentage / 100.0'));
+  assert.ok(app.includes('render: message'));
+  assert.ok(app.includes('toastId'));
+  assert.ok(app.includes('transition={Zoom}'));
+  assert.ok(app.includes('progressClassName={stylesPop.toastProgress}'));
+  assert.ok(app.includes('hideProgressBar'));
+  assert.ok(!globalCss.includes('react-toastify/dist/ReactToastify'));
+  for (const className of ['toast', 'toastInfo', 'toastSuccess', 'toastError', 'toastProgress']) {
+    assert.ok(popupCss.includes('.' + className), className + ' style must remain available');
+  }
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');
