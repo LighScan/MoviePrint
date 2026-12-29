@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { builtinModules } from 'node:module';
 
 const rootManifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const manifests = [
@@ -12,12 +13,20 @@ if (rootManifest.resolutions?.['get-intrinsic'] !== '1.3.0') {
 const forbiddenDirect = /^(?:electron(?:-|$)|devtron$|spectron(?:-|$)|node-sass$)/i;
 const obsoleteNative = new Set(['@tensorflow/tfjs-node', 'better-sqlite3', 'opencv4nodejs']);
 const retiredRendererTooling = new Set(['react-hot-loader', '@hot-loader/react-dom']);
+const retiredDevelopmentTooling = new Set([
+  'concurrently', 'detect-port', 'eslint-import-resolver-webpack', 'eslint-plugin-jest',
+  'express', 'flow-runtime', 'identity-obj-proxy', 'minimist', 'npm-logical-tree',
+  'rimraf', 'stylefmt', 'webpack-dev-server',
+]);
 
 for (const [file, manifest] of manifests) {
   for (const section of ['dependencies', 'devDependencies', 'optionalDependencies']) {
     for (const name of Object.keys(manifest[section] || {})) {
       if (forbiddenDirect.test(name)) throw new Error(file + ' still declares ' + name);
       if (retiredRendererTooling.has(name)) throw new Error(file + ' still declares retired renderer tooling ' + name);
+      if (file === 'package.json' && retiredDevelopmentTooling.has(name)) {
+        throw new Error(file + ' still declares unused development tooling ' + name);
+      }
       if (file === 'app/package.json' && obsoleteNative.has(name)) {
         throw new Error(file + ' still declares obsolete native module ' + name);
       }
@@ -49,6 +58,28 @@ const walk = directory => fs.readdirSync(directory, { withFileTypes: true }).fla
   const fullPath = path.join(directory, entry.name);
   return entry.isDirectory() ? walk(fullPath) : [fullPath];
 });
+
+const declaredRuntimePackages = new Set([
+  ...Object.keys(rootManifest.dependencies || {}),
+  ...Object.keys(manifests[1][1].dependencies || {}),
+]);
+const builtinNames = new Set(builtinModules.map(name => name.replace(/^node:/, '')));
+const importPattern = /(?:from\\s+|require\\s*\\(|import\\s*\\()\\s*['"]([^'"]+)['"]/g;
+for (const file of walk('app').filter(file => /\\.(?:js|jsx|mjs|cjs)$/.test(file) && !file.endsWith('.test.js'))) {
+  const source = fs.readFileSync(file, 'utf8');
+  for (const match of source.matchAll(importPattern)) {
+    const specifier = match[1];
+    if (specifier.startsWith('.') || specifier.startsWith('/') || specifier.startsWith('node:')) continue;
+    const packageName = specifier.startsWith('@')
+      ? specifier.split('/').slice(0, 2).join('/')
+      : specifier.split('/')[0];
+    if (builtinNames.has(packageName)) continue;
+    if (!declaredRuntimePackages.has(packageName)) {
+      throw new Error(file + ' imports undeclared runtime dependency ' + packageName);
+    }
+  }
+}
+
 const forbiddenRuntimePatterns = [
   /\bwindow\.require\s*\(\s*['"]electron['"]\s*\)/,
   /\brequire\s*\(\s*['"]electron['"]\s*\)/,
@@ -81,6 +112,15 @@ if (process.argv.includes('--renderer')) {
   for (const pattern of forbiddenRuntimePatterns) {
     if (pattern.test(bundle)) throw new Error('Native renderer includes forbidden runtime reference: ' + pattern);
   }
+}
+
+for (const name of ['utils/runtimeAdapter.test.js']) {
+  if (fs.existsSync(path.join('app', name))) {
+    throw new Error('Retired Jest test file must not be present: app/' + name);
+  }
+}
+if (fs.existsSync('configs/webpack.config.eslint.js')) {
+  throw new Error('Obsolete ESLint Webpack resolver configuration must be removed.');
 }
 
 const retiredWorkerEntrypoints = [

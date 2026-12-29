@@ -403,3 +403,36 @@ test('SwiftUI @main entry point is kept outside the special main.swift filename'
   assert.equal(existsSync(new URL('../native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift', import.meta.url)), false);
   assert.ok(read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift').includes('@main'));
 });
+
+test('native-only cleanup retires unused Jest and development-server scaffolding', () => {
+  const manifest = JSON.parse(read('package.json'));
+  for (const path of [
+    'app/utils/runtimeAdapter.test.js',
+    'configs/webpack.config.eslint.js',
+    'internals/scripts/CheckPortInUse.js',
+    'internals/scripts/BabelRegister.js',
+  ]) {
+    assert.equal(existsSync(new URL('../' + path, import.meta.url)), false, path + ' must be retired');
+  }
+  for (const dependency of [
+    'concurrently',
+    'detect-port',
+    'eslint-import-resolver-webpack',
+    'eslint-plugin-jest',
+    'express',
+    'flow-runtime',
+    'identity-obj-proxy',
+    'minimist',
+    'npm-logical-tree',
+    'rimraf',
+    'stylefmt',
+    'webpack-dev-server',
+  ]) {
+    assert.equal(manifest.devDependencies?.[dependency], undefined, dependency + ' is no longer used');
+    assert.equal(manifest.dependencies?.[dependency], undefined, dependency + ' is no longer used');
+  }
+  assert.equal(manifest.dependencies['prop-types'], '^15.8.1');
+  assert.equal(manifest.dependencies['rc-tooltip'], '^5.3.1');
+  assert.equal(manifest.dependencies.uuid, '^8.3.2');
+  assert.ok(!read('.eslintrc.js').includes('webpack'));
+});

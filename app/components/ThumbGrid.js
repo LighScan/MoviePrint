@@ -5,7 +5,7 @@ import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import { SortableContainer, SortableElement } from 'react-sortable-hoc';
 import { Popup } from 'semantic-ui-react';
-import uuidV4 from 'uuid/v4';
+import { v4 as uuidV4 } from 'uuid';
 import Thumb from './Thumb';
 import AllFaces from './AllFaces';
 import ThumbGridHeader from './ThumbGridHeader';

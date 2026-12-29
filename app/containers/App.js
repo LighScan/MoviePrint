@@ -16,7 +16,7 @@ import {
   Popup,
   Progress,
 } from 'semantic-ui-react';
-import uuidV4 from 'uuid/v4';
+import { v4 as uuidV4 } from 'uuid';
 import { Line, defaults } from 'react-chartjs-2';
 import path from 'path';
 import log from '../utils/logger';

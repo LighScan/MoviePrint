@@ -2,7 +2,7 @@ import pathR from 'path';
 import log from './logger';
 import { DEFAULT_THUMB_JPG_QUALITY, DEFAULT_THUMB_FORMAT, TRANSFORMOBJECT_INIT } from './constants';
 import { getFilePathObject } from './utils';
-import uuidV4 from 'uuid/v4';
+import { v4 as uuidV4 } from 'uuid';
 import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();

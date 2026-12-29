@@ -114,7 +114,6 @@ jobs:
       - name: Check renderer JavaScript and JSX syntax
         run: |
           node --input-type=module --check < app/utils/runtimeAdapter.js
-          node --input-type=module --check < app/utils/runtimeAdapter.test.js
           node --input-type=module --check < app/utils/logger.js
           node --input-type=module --check < app/utils/bytesToBase64.js
           node --input-type=module --check < app/utils/saveMoviePrint.js
