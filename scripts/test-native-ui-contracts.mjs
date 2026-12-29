@@ -289,6 +289,45 @@ test('Redux core, React bindings and thunk middleware use the current compatible
   assert.ok(entry.includes('UndoActionCreators.redo()'));
 });
 
+
+test('settings sliders use current rc-component slider and tooltip APIs', () => {
+  const dependencies = JSON.parse(read('package.json')).dependencies;
+  const settings = read('app/containers/SettingsList.js');
+  const globalCss = read('app/app.global.css');
+
+  assert.equal(dependencies['@rc-component/slider'], '^1.2.1');
+  assert.equal(dependencies['@rc-component/tooltip'], '^1.5.2');
+  assert.equal(dependencies['rc-slider'], undefined);
+  assert.equal(dependencies['rc-tooltip'], undefined);
+  assert.ok(settings.includes("import Slider from '@rc-component/slider';"));
+  assert.ok(settings.includes("import Tooltip from '@rc-component/tooltip';"));
+  assert.ok(settings.includes('<Slider {...props} handleRender={renderSliderHandle} />'));
+  assert.ok(settings.includes('overlay={value}'));
+  assert.ok(settings.includes('visible'));
+  assert.ok(settings.includes('placement="top"'));
+  assert.ok(!settings.includes('createSliderWithTooltip'));
+  assert.ok(!settings.includes('import { Handle'));
+  assert.ok(!settings.includes('handle={handle}'));
+  for (const dataTestId of [
+    'columnCountSlider',
+    'rowCountSlider',
+    'minutesPerRowSlider',
+    'sceneWidthRatioSlider',
+    'minSceneWidthSlider',
+    'frameinfoScaleSlider',
+    'frameinfoMarginSlider',
+    'outputJpgQualitySlider',
+    'thumbJpgQualitySlider',
+    'faceConfidenceThresholdSlider',
+    'faceSizeThresholdSlider',
+  ]) {
+    assert.ok(settings.includes(dataTestId), dataTestId + ' must remain wired');
+  }
+  assert.ok(globalCss.includes("@rc-component/slider/assets/index.css"));
+  assert.ok(globalCss.includes("@rc-component/tooltip/assets/bootstrap_white.css"));
+  assert.ok(!globalCss.includes("rc-slider/assets/index.css"));
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');

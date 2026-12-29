@@ -45,6 +45,20 @@ for (const [name, version] of Object.entries(reduxVersions)) {
     throw new Error(name + ' must use ' + version);
   }
 }
+const sliderVersions = {
+  '@rc-component/slider': '^1.2.1',
+  '@rc-component/tooltip': '^1.5.2',
+};
+for (const [name, version] of Object.entries(sliderVersions)) {
+  if (rootManifest.dependencies?.[name] !== version) {
+    throw new Error(name + ' must use ' + version);
+  }
+}
+for (const name of ['rc-slider', 'rc-tooltip']) {
+  if (rootManifest.dependencies?.[name]) {
+    throw new Error(name + ' must not remain as a direct dependency after the slider migration.');
+  }
+}
 const compatibleUtilityVersions = {
   'core-js': '^3.52.0',
   lodash: '^4.18.1',
@@ -136,6 +150,14 @@ for (const selector of [
 ]) {
   if (!hasLockSelector(selector)) {
     throw new Error('The lockfile must resolve Redux compatibility selector ' + selector);
+  }
+}
+for (const selector of [
+  '@rc-component/slider@^1.2.1',
+  '@rc-component/tooltip@^1.5.2',
+]) {
+  if (!hasLockSelector(selector)) {
+    throw new Error('The lockfile must resolve slider compatibility selector ' + selector);
   }
 }
 for (const selector of [

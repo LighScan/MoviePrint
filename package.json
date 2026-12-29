@@ -140,8 +140,6 @@
     "png-chunks-extract": "^1.0.0",
     "prop-types": "^15.8.1",
     "randomcolor": "^0.6.2",
-    "rc-slider": "^9.1.0",
-    "rc-tooltip": "^5.3.1",
     "react": "^19.3.1",
     "react-chartjs-2": "^6.0.2",
     "react-color": "^2.19.3",
@@ -159,7 +157,9 @@
     "semantic-ui-css": "^2.3.3",
     "semantic-ui-react": "^0.88.2",
     "shelljs": "^0.8.2",
-    "uuid": "^8.3.2"
+    "uuid": "^8.3.2",
+    "@rc-component/slider": "^1.2.1",
+    "@rc-component/tooltip": "^1.5.2"
   },
   "engines": {
     "node": ">=22.18.0"

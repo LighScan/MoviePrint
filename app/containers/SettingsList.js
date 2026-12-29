@@ -2,8 +2,8 @@
 
 import React, { Component, Fragment } from 'react';
 import PropTypes from 'prop-types';
-import Slider, { Handle, createSliderWithTooltip } from 'rc-slider';
-import Tooltip from 'rc-tooltip';
+import Slider from '@rc-component/slider';
+import Tooltip from '@rc-component/tooltip';
 import { SketchPicker } from 'react-color';
 import throttle from 'lodash/throttle';
 import { Checkboard } from 'react-color/lib/components/common';
@@ -62,16 +62,20 @@ import {
 } from '../utils/constants';
 import getScaleValueObject from '../utils/getScaleValueObject';
 
-const SliderWithTooltip = createSliderWithTooltip(Slider);
+const renderSliderHandle = (handleNode, { value }) => (
+  <Tooltip
+    prefixCls="rc-slider-tooltip"
+    overlay={value}
+    visible
+    placement="top"
+  >
+    {handleNode}
+  </Tooltip>
+);
 
-const handle = props => {
-  const { value, dragging, index, ...restProps } = props;
-  return (
-    <Tooltip prefixCls="rc-slider-tooltip" overlay={value} visible placement="top" key={index}>
-      <Handle value={value} {...restProps} />
-    </Tooltip>
-  );
-};
+const SliderWithTooltip = props => (
+  <Slider {...props} handleRender={renderSliderHandle} />
+);
 
 const getOutputSizeOptions = (
   baseSizeArray,
@@ -690,7 +694,7 @@ class SettingsList extends Component {
                       1: '1',
                       20: '20',
                     }}
-                    handle={handle}
+                    
                     onChange={
                       sheetType === SHEET_TYPE.INTERVAL && reCapture && isGridView
                         ? onChangeColumn
@@ -732,7 +736,7 @@ class SettingsList extends Component {
                       1: '1',
                       20: '20',
                     }}
-                    handle={handle}
+                    
                     onChange={onChangeRow}
                   />
                 )}
@@ -769,7 +773,7 @@ class SettingsList extends Component {
                         1200: '20',
                         1800: '30',
                       }}
-                      handle={handle}
+                      
                       onChange={this.props.onChangeTimelineViewSecondsPerRow}
                     />
                   )}
@@ -828,7 +832,7 @@ class SettingsList extends Component {
                           15: '15',
                           30: '30',
                         }}
-                        handle={handle}
+                        
                         onChange={onChangeSceneDetectionThreshold}
                       />
                     </Grid.Column>
@@ -968,7 +972,7 @@ class SettingsList extends Component {
                             0: '0',
                             20: '20',
                           }}
-                          handle={handle}
+                          
                           onChange={onChangeMargin}
                         />
                       </Grid.Column>
@@ -988,7 +992,7 @@ class SettingsList extends Component {
                               50: '0',
                               100: '+10',
                             }}
-                            handle={handle}
+                            
                             onChange={onChangeTimelineViewWidthScale}
                           />
                         </Grid.Column>
@@ -1010,7 +1014,7 @@ class SettingsList extends Component {
                               0: '0',
                               10: '10',
                             }}
-                            handle={handle}
+                            
                             onChange={onChangeMinDisplaySceneLength}
                           />
                         </Grid.Column>
@@ -1219,7 +1223,7 @@ class SettingsList extends Component {
                             10: '10',
                             100: '100',
                           }}
-                          handle={handle}
+                          
                           onChange={onChangeFrameinfoScale}
                         />
                       </Grid.Column>
@@ -1237,7 +1241,7 @@ class SettingsList extends Component {
                             0: '0',
                             50: '50',
                           }}
-                          handle={handle}
+                          
                           onChange={onChangeFrameinfoMargin}
                         />
                       </Grid.Column>
@@ -1345,7 +1349,7 @@ class SettingsList extends Component {
                               80: '80',
                               100: '100',
                             }}
-                            handle={handle}
+                            
                             onChange={onChangeOutputJpgQuality}
                           />
                         </Grid.Column>
@@ -1468,7 +1472,7 @@ class SettingsList extends Component {
                               95: '95',
                               100: '100',
                             }}
-                            handle={handle}
+                            
                             onChange={onChangeThumbJpgQuality}
                           />
                         </Grid.Column>
@@ -1619,7 +1623,7 @@ class SettingsList extends Component {
                             50: '50',
                             100: '100',
                           }}
-                          handle={handle}
+                          
                           onChange={onChangeFaceConfidenceThreshold}
                         />
                       </Grid.Column>
@@ -1638,7 +1642,7 @@ class SettingsList extends Component {
                             50: '50',
                             100: '100',
                           }}
-                          handle={handle}
+                          
                           onChange={onChangeFaceSizeThreshold}
                         />
                         <br />
