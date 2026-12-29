@@ -483,6 +483,14 @@ test('Flow 0.353 checks app code without parsing obsolete third-party libdefs', 
   assert.ok(config.includes('flow-typed/environments/**'));
   assert.ok(moduleStubs.includes("declare module '*'"));
 });
+
+test('Flow loads generated flow-typed definitions instead of ignoring them', () => {
+  const config = read('.flowconfig');
+  assert.ok(config.includes('[libs]\\nflow-typed/'));
+  assert.ok(!config.includes('flow-typed/npm/**'));
+  assert.ok(!config.includes('flow-typed/environments/**'));
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');

@@ -23,6 +23,12 @@ if (rootManifest.devDependencies?.['flow-bin'] !== '^0.340.0' ||
     rootManifest.devDependencies?.['flow-typed'] !== '^4.2.0') {
   throw new Error('Flow and flow-typed must use the current 0.353/4.2 toolchain.');
 }
+const flowConfig = fs.readFileSync('.flowconfig', 'utf8');
+if (!flowConfig.includes('[libs]\\nflow-typed/') ||
+    flowConfig.includes('flow-typed/npm/**') ||
+    flowConfig.includes('flow-typed/environments/**')) {
+  throw new Error('The Flow project must load generated flow-typed definitions as libraries.');
+}
 if (fs.readFileSync('.flowconfig', 'utf8').includes('esproposal.')) {
   throw new Error('The .flowconfig still includes Flow options removed from current releases.');
 }
