@@ -525,16 +525,40 @@ public actor MoviePrintMediaEngine {
             throw MoviePrintMediaEngineError.sessionNotFound
         }
         let lastFrameIndex = max(1, session.metadata.frameCount - 1)
-        let seconds = useRatio
+        let frameDuration = 1.0 / session.metadata.fps
+        let lastFrameTime = max(0, session.metadata.duration - frameDuration)
+        let requestedSeconds = useRatio
             ? session.metadata.duration * Double(frameNumber) / Double(lastFrameIndex)
             : Double(frameNumber) / session.metadata.fps
+        // Ratio-based positioning maps the final index to the asset duration,
+        // which is beyond the final frame's presentation timestamp.
+        let seconds = min(max(0, requestedSeconds), lastFrameTime)
         let requestedTime = CMTime(seconds: seconds, preferredTimescale: 60_000)
+        let frameSeekTolerance = CMTime(
+            seconds: 0.5 / session.metadata.fps,
+            preferredTimescale: 60_000
+        )
+        session.generator.requestedTimeToleranceBefore = frameSeekTolerance
+        session.generator.requestedTimeToleranceAfter = frameSeekTolerance
         var actualTime = CMTime.zero
         let cgImage: CGImage
         do {
             cgImage = try session.generator.copyCGImage(at: requestedTime, actualTime: &actualTime)
         } catch {
-            throw MoviePrintMediaEngineError.frameUnavailable(error.localizedDescription)
+            // Variable-frame-rate media may not have a frame within half of
+            // the nominal interval. Retry with AVFoundation's nearest frame.
+            session.generator.requestedTimeToleranceBefore = .positiveInfinity
+            session.generator.requestedTimeToleranceAfter = .positiveInfinity
+            actualTime = .zero
+            do {
+                cgImage = try session.generator.copyCGImage(at: requestedTime, actualTime: &actualTime)
+            } catch {
+                session.generator.requestedTimeToleranceBefore = frameSeekTolerance
+                session.generator.requestedTimeToleranceAfter = frameSeekTolerance
+                throw MoviePrintMediaEngineError.frameUnavailable(error.localizedDescription)
+            }
+            session.generator.requestedTimeToleranceBefore = frameSeekTolerance
+            session.generator.requestedTimeToleranceAfter = frameSeekTolerance
         }
 
         let scaledWidth = max(1, cgImage.width / 4)

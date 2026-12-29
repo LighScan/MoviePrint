@@ -68,6 +68,28 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
         await engine.closeSession(fileId: fileId)
     }
 
+    func testRatioBasedFadeDetectionCanReadTheFinalDecodableFrame() async throws {
+        let engine = MoviePrintMediaEngine()
+        let fileId = "native-ratio-fade-detection-fixture"
+        let metadata = try await engine.openSession(
+            fileId: fileId,
+            filePath: sampleMovieURL.path
+        )
+
+        let points = try engine.detectInOutPoints(
+            fileId: fileId,
+            useRatio: true,
+            searchLength: 300,
+            threshold: 20
+        )
+
+        XCTAssertGreaterThanOrEqual(points.fadeInPoint, 0)
+        XCTAssertLessThan(points.fadeInPoint, metadata.frameCount)
+        XCTAssertGreaterThanOrEqual(points.fadeOutPoint, 0)
+        XCTAssertLessThan(points.fadeOutPoint, metadata.frameCount)
+        await engine.closeSession(fileId: fileId)
+    }
+
     func testFFmpegFallbackOpensAndReadsMatroskaVideo() async throws {
         let matroskaURL = sampleMovieURL
             .deletingLastPathComponent()
