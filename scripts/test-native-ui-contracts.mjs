@@ -619,7 +619,8 @@ test('unsupported video containers use a bundled LGPL FFmpeg fallback', () => {
   const swiftHostJob = workflow.slice(workflow.indexOf('  swift-host:'));
   const dependencyCommitJob = workflow.slice(workflow.indexOf('  commit-compatible-dependencies:'));
   assert.ok(swiftHostJob.includes('needs: [renderer-browser, renderer-tests]'));
-  assert.ok(dependencyCommitJob.includes('needs: [renderer-browser, renderer-tests, swift-tests, swift-host]'));
+  assert.ok(dependencyCommitJob.includes('needs: [renderer-browser]'));
+  assert.ok(dependencyCommitJob.includes("if: always() && needs.renderer-browser.result != 'cancelled'"));
   assert.ok(workflow.includes('run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist'));
   assert.ok(packageScript.includes('Contents/Resources/ffmpeg/ffmpeg'));
   assert.ok(packageScript.includes('licenses'));
