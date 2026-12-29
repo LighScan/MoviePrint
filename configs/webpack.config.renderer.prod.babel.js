@@ -27,12 +27,17 @@ export default merge(baseConfig, {
   },
 
   entry: {
-    renderer: path.join(__dirname, '..', 'app/index')
+    renderer: [
+      path.join(__dirname, '..', 'app/utils/setPublicPath'),
+      path.join(__dirname, '..', 'app/index')
+    ]
   },
 
   output: {
     path: path.join(__dirname, '..', 'app/dist'),
-    publicPath: './dist/',
+    // CSS files live inside dist/, so their assets must be relative to that
+    // folder. The first JS entry resets the runtime public path for JS assets.
+    publicPath: './',
     filename: '[name].prod.js',
     cssFilename: '[name].css'
   },

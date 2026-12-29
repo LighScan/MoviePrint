@@ -554,6 +554,7 @@ test('Webpack 5 native CSS and Asset Modules preserve the renderer output contra
   const nativeRenderer = read('configs/webpack.config.native.renderer.babel.js');
   const base = read('configs/webpack.config.base.js');
   const globalCss = read('app/app.global.css');
+  const publicPathBootstrap = read('app/utils/setPublicPath.js');
   assert.ok(renderer.includes('css: true'));
   assert.ok(renderer.includes("type: 'css/module'"));
   assert.ok(renderer.includes("include: /node_modules/"));
@@ -561,6 +562,10 @@ test('Webpack 5 native CSS and Asset Modules preserve the renderer output contra
   assert.ok(renderer.includes("type: 'css'"));
   assert.ok(renderer.includes("localIdentName: '[name]__[local]__[hash:base64:5]'"));
   assert.ok(renderer.includes("cssFilename: '[name].css'"));
+  assert.ok(renderer.includes("publicPath: './'"));
+  assert.ok(renderer.includes("path.join(__dirname, '..', 'app/utils/setPublicPath')"));
+  assert.ok(renderer.includes("path.join(__dirname, '..', 'app/index')"));
+  assert.ok(publicPathBootstrap.includes("__webpack_public_path__ = './dist/'"));
   assert.ok(renderer.includes("type: 'asset'"));
   assert.ok(renderer.includes("type: 'asset/resource'"));
   assert.ok(base.includes("from 'node:url'"));

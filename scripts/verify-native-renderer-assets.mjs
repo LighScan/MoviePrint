@@ -25,6 +25,48 @@ for (const name of ['renderer.prod.js', 'renderer.css']) {
   }
 }
 
+
+const rendererCssPath = path.join(distDirectory, 'renderer.css');
+try {
+  const css = fs.readFileSync(rendererCssPath, 'utf8');
+  const cssUrlPattern = /url\\(\\s*(['"]?)([^)'"]+)\\1\\s*\\)/gi;
+  let verifiedCssAssetCount = 0;
+
+  for (const match of css.matchAll(cssUrlPattern)) {
+    const rawUrl = match[2].trim();
+    if (/^(?:data:|https?:|\\/\\/|#|blob:)/i.test(rawUrl)) continue;
+
+    const pathPart = decodeURIComponent(rawUrl.split(/[?#]/, 1)[0]);
+    if (!pathPart) continue;
+
+    const assetPath = path.resolve(path.dirname(rendererCssPath), pathPart);
+    const relativeAssetPath = path.relative(distDirectory, assetPath);
+    if (
+      relativeAssetPath === '..' ||
+      relativeAssetPath.startsWith('..' + path.sep) ||
+      path.isAbsolute(relativeAssetPath)
+    ) {
+      fail('renderer.css references an asset outside the dist directory: ' + rawUrl);
+      continue;
+    }
+
+    try {
+      const stat = fs.statSync(assetPath);
+      if (!stat.isFile() || stat.size === 0) {
+        fail('renderer.css references a missing, empty, or non-file asset: ' + rawUrl);
+        continue;
+      }
+      verifiedCssAssetCount += 1;
+    } catch (_error) {
+      fail('renderer.css references a missing asset: ' + rawUrl);
+    }
+  }
+
+  process.stdout.write('Verified renderer.css local assets: ' + verifiedCssAssetCount + '.\\n');
+} catch (error) {
+  fail('renderer.css could not be read for asset URL verification: ' + error.message);
+}
+
 let verifiedShardCount = 0;
 for (const manifestName of manifestNames) {
   const manifestPath = path.join(weightsDirectory, manifestName);
