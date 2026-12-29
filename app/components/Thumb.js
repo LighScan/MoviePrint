@@ -30,7 +30,7 @@ const DragHandle = React.memo<DragHandleProps>(({ width, height, thumbId, handle
       <button
         ref={handleRef}
         type="button"
-        data-tid={`thumbDragHandleBtn_${thumbId}`}
+        data-tid={`thumbDragHandleBtn_${String(thumbId)}`}
         className={`${styles.dragHandleButton}`}
         style={{ width, height: Math.floor(height) }}
       >
@@ -48,7 +48,7 @@ const DragHandle = React.memo<DragHandleProps>(({ width, height, thumbId, handle
   />
 ));
 
-const Thumb = React.memo<ThumbProps>(
+const Thumb: React$ComponentType<ThumbProps> = React.memo(
   ({
     base64,
     borderRadius,
