@@ -403,10 +403,6 @@ class SettingsList extends Component<SettingsListProps, SettingsListState> {
     this.props.onShowPathInHeaderClick(checked);
   };
 
-  onChangeShowFaceRect = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
-    this.props.onChangeShowFaceRectClick(checked);
-  };
-
   onChangeShowDetailsInHeader = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onShowDetailsInHeaderClick(checked);
   };
@@ -461,10 +457,6 @@ class SettingsList extends Component<SettingsListProps, SettingsListState> {
 
   onChangeOpenFileExplorerAfterSaving = (e: SettingsEvent, { checked }: CheckboxChangeData): void => {
     this.props.onOpenFileExplorerAfterSavingClick(checked);
-  };
-
-  onChangeThumbnailScale = (e: SettingsEvent, { value }: ValueChangeData): void => {
-    this.props.onThumbnailScaleClick(value);
   };
 
   onChangeMoviePrintWidth = (e: SettingsEvent, { value }: ValueChangeData): void => {
