@@ -1,7 +1,6 @@
 // @flow
 import React from 'react';
 import { Provider } from 'react-redux';
-import { hot } from 'react-hot-loader/root';
 import App from './App';
 import ErrorBoundary from '../components/ErrorBoundary';
 
@@ -18,4 +17,4 @@ const Root = ({ store, history }: Props) => (
   </Provider>
 );
 
-export default hot(Root);
+export default Root;

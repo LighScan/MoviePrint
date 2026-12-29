@@ -377,3 +377,24 @@ test('native project manifests use current MoviePrint identity and supported too
   assert.equal(root.optionalDependencies?.['redux-thunk'], undefined);
   assert.equal(root.optionalDependencies?.['source-map-support'], undefined);
 });
+
+test('native React renderer does not retain retired hot-reload infrastructure', () => {
+  const entry = read('app/index.js');
+  const root = read('app/containers/Root.js');
+  const babel = read('babel.config.js');
+  const manifest = JSON.parse(read('package.json'));
+
+  assert.ok(entry.includes('<Root store={store} history={history} />'));
+  assert.ok(root.includes('export default Root;'));
+  for (const source of [entry, root, babel]) {
+    assert.ok(!source.includes('react-hot-loader'));
+    assert.ok(!source.includes('@hot-loader/react-dom'));
+    assert.ok(!source.includes('PLAIN_HMR'));
+  }
+  assert.equal(manifest.dependencies['react-hot-loader'], undefined);
+  assert.equal(manifest.dependencies['@hot-loader/react-dom'], undefined);
+  assert.equal(manifest.dependencies.react, '^16.14.0');
+  assert.equal(manifest.dependencies['react-dom'], '^16.14.0');
+  assert.equal(manifest.devDependencies.webpack, '^4.47.0');
+  assert.equal(manifest.devDependencies['webpack-cli'], '^3.3.12');
+});

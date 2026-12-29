@@ -11,11 +11,13 @@ if (rootManifest.resolutions?.['get-intrinsic'] !== '1.3.0') {
 }
 const forbiddenDirect = /^(?:electron(?:-|$)|devtron$|spectron(?:-|$)|node-sass$)/i;
 const obsoleteNative = new Set(['@tensorflow/tfjs-node', 'better-sqlite3', 'opencv4nodejs']);
+const retiredRendererTooling = new Set(['react-hot-loader', '@hot-loader/react-dom']);
 
 for (const [file, manifest] of manifests) {
   for (const section of ['dependencies', 'devDependencies', 'optionalDependencies']) {
     for (const name of Object.keys(manifest[section] || {})) {
       if (forbiddenDirect.test(name)) throw new Error(file + ' still declares ' + name);
+      if (retiredRendererTooling.has(name)) throw new Error(file + ' still declares retired renderer tooling ' + name);
       if (file === 'app/package.json' && obsoleteNative.has(name)) {
         throw new Error(file + ' still declares obsolete native module ' + name);
       }
@@ -62,6 +64,13 @@ for (const file of walk('app').filter(file => /\.(?:js|jsx|mjs|cjs|html|htm)$/.t
   const source = fs.readFileSync(file, 'utf8');
   for (const pattern of forbiddenRuntimePatterns) {
     if (pattern.test(source)) throw new Error(file + ' contains a forbidden Electron/Node runtime reference: ' + pattern);
+  }
+}
+
+for (const file of ['app/index.js', 'app/containers/Root.js', 'babel.config.js']) {
+  const source = fs.readFileSync(file, 'utf8');
+  if (/react-hot-loader|@hot-loader\\/react-dom|PLAIN_HMR/.test(source)) {
+    throw new Error(file + ' still contains retired hot-reload infrastructure.');
   }
 }
 

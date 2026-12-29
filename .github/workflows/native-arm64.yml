@@ -256,7 +256,7 @@ jobs:
 
   swift-host:
     name: Build and package native macOS app (arm64)
-    needs: [renderer-browser, renderer-tests]
+    needs: [renderer-browser, renderer-tests, swift-tests]
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
