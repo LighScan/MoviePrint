@@ -400,7 +400,6 @@ test('native React renderer does not retain retired hot-reload infrastructure', 
 });
 
 test('SwiftUI @main entry point is kept outside the special main.swift filename', () => {
-  const appPath = '../native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift';
   assert.equal(existsSync(new URL('../native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift', import.meta.url)), false);
   assert.ok(read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift').includes('@main'));
 });
