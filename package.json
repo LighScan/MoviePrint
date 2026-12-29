@@ -120,7 +120,7 @@
     "randomcolor": "^0.6.2",
     "react": "^19.3.1",
     "react-chartjs-2": "^6.0.2",
-    "react-color": "^2.19.3",
+    "react-color": "npm:@antonlimar/react-color@^3.0.10",
     "react-dom": "^19.3.1",
     "react-dropzone": "^20.2.3",
     "react-redux": "^9.3.3",

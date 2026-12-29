@@ -168,7 +168,10 @@ test('stable React utility and interaction packages are kept on current compatib
   const dependencies = JSON.parse(read('package.json')).dependencies;
   assert.equal(dependencies['core-js'], '^3.52.0');
   assert.equal(dependencies.lodash, '^4.18.1');
-  assert.equal(dependencies['react-color'], '^2.19.3');
+  assert.equal(dependencies['react-color'], 'npm:@antonlimar/react-color@^3.0.10');
+  const settings = read('app/containers/SettingsList.js');
+  assert.ok(settings.includes("import { Checkboard, SketchPicker } from 'react-color';"));
+  assert.ok(!settings.includes('react-color/lib/components/common'));
   assert.equal(dependencies['react-draggable'], undefined);
 });
 

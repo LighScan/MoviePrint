@@ -4,9 +4,8 @@ import React, { Component, Fragment } from 'react';
 import PropTypes from 'prop-types';
 import Slider from '@rc-component/slider';
 import Tooltip from '@rc-component/tooltip';
-import { SketchPicker } from 'react-color';
+import { Checkboard, SketchPicker } from 'react-color';
 import throttle from 'lodash/throttle';
-import { Checkboard } from 'react-color/lib/components/common';
 import {
   Accordion,
   Button,
