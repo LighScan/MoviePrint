@@ -190,7 +190,7 @@ jobs:
           for (const file of files) {
             parser.parse(fs.readFileSync(file, 'utf8'), {
               sourceType: 'module',
-              plugins: ['jsx', 'classProperties', 'objectRestSpread', 'optionalChaining'],
+              plugins: ['flow', 'jsx', 'classProperties', 'objectRestSpread', 'optionalChaining'],
             });
             console.log('JSX syntax OK: ' + file);
           }
