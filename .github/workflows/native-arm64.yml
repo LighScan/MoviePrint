@@ -255,7 +255,7 @@ jobs:
   swift-host:
     name: Test native core and package Apple Silicon app
     needs: [renderer-browser, renderer-tests]
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - name: Check out source
