@@ -1,7 +1,7 @@
 import React, { Component } from 'react';
 import { connect } from 'react-redux';
 import PropTypes from 'prop-types';
-import Dropzone from 'react-dropzone';
+import MoviePrintDropzone from '../components/MoviePrintDropzone';
 import {
   Button,
   Container,
@@ -400,7 +400,12 @@ class App extends Component {
       selectedThumbsArray: [],
       jumpToFrameNumber: undefined,
       // file match needs to be in sync with addMoviesToList(), onReplaceMovieListItemClick() and onDrop() !!!
-      accept: 'video/*,.divx,.mkv,.ogg,.VOB,',
+      accept: {
+        'video/*': [],
+        'application/octet-stream': ['.divx', '.mkv', '.ogg', '.vob'],
+        'application/ogg': ['.ogg'],
+        'audio/ogg': ['.ogg'],
+      },
       dropzoneActive: false,
       loadingFirstFile: false,
       keyObject: {
@@ -4796,7 +4801,7 @@ ${exportObject}`;
     }
 
     return (
-      <Dropzone
+      <MoviePrintDropzone
         ref={this.dropzoneRef}
         noClick
         noKeyboard
@@ -4810,6 +4815,10 @@ ${exportObject}`;
         rejectClassName={styles.dropzoneshowReject}
       >
         {({ getRootProps, getInputProps, isDragAccept, isDragReject }) => {
+          // Native WKWebView intercepts OS file drops and supplies real paths
+          // from the Swift bridge rather than browser File objects.
+          const nativeFileDragAccept = platformRuntime.kind === 'native' && dropzoneActive;
+          const showDragAccept = isDragAccept || nativeFileDragAccept;
           return (
             <div {...getRootProps()}>
               <input {...getInputProps()} />
@@ -5416,13 +5425,13 @@ ${exportObject}`;
               />
               {dropzoneActive && (
                 <div
-                  className={`${styles.dropzoneshow} ${isDragAccept ? styles.dropzoneshowAccept : ''} ${
+                  className={`${styles.dropzoneshow} ${showDragAccept ? styles.dropzoneshowAccept : ''} ${
                     isDragReject ? styles.dropzoneshowReject : ''
                   }`}
                 >
                   <div className={styles.dropzoneshowContent}>
                     {`${
-                      isDragAccept
+                      showDragAccept
                         ? this.state.keyObject.altKey
                           ? 'CLEAR LIST AND ADD MOVIES'
                           : 'ADD MOVIES TO LIST'
@@ -5430,7 +5439,7 @@ ${exportObject}`;
                     } ${isDragReject ? 'NOT ALLOWED' : ''}`}
                     <div className={styles.dropZoneSubline}>
                       {`${
-                        isDragAccept
+                        showDragAccept
                           ? this.state.keyObject.altKey
                             ? ''
                             : 'PRESS ALT TO CLEAR LIST AND ADD MOVIES'
@@ -5463,7 +5472,7 @@ ${exportObject}`;
             </div>
           );
         }}
-      </Dropzone>
+      </MoviePrintDropzone>
     );
   }
 }

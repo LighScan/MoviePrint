@@ -191,6 +191,41 @@ test('native renderer removes unused React Router and connected-history plumbing
   assert.ok(prodStore.includes('applyMiddleware(thunk)'));
 });
 
+
+test('MoviePrint Dropzone adapter uses react-dropzone 20 and preserves the existing component contract', () => {
+  const manifest = JSON.parse(read('package.json'));
+  const app = read('app/containers/App.js');
+  const adapter = read('app/components/MoviePrintDropzone.js');
+  assert.equal(manifest.dependencies['react-dropzone'], '^20.2.3');
+  assert.ok(app.includes("import MoviePrintDropzone from '../components/MoviePrintDropzone';"));
+  assert.ok(app.includes('<MoviePrintDropzone'));
+  assert.ok(app.includes('</MoviePrintDropzone>'));
+  assert.ok(app.includes("'video/*': []"));
+  assert.ok(app.includes("'application/octet-stream': ['.divx', '.mkv', '.ogg', '.vob']"));
+  assert.ok(adapter.includes("from 'react-dropzone'"));
+  assert.ok(adapter.includes('useDropzone({'));
+  assert.ok(adapter.includes('useImperativeHandle(ref, () => ({ open })'));
+  assert.ok(adapter.includes('getRootProps: getMoviePrintRootProps'));
+  assert.ok(adapter.includes('getInputProps'));
+  assert.ok(adapter.includes('isDragAccept'));
+  assert.ok(adapter.includes('isDragReject'));
+  for (const prop of ['noClick', 'noKeyboard', 'onDrop', 'onDragEnter', 'onDragLeave']) {
+    assert.ok(adapter.includes(prop), prop + ' must be forwarded into useDropzone');
+  }
+});
+
+test('native macOS file drops retain real filesystem paths independently of browser File objects', () => {
+  const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
+  const app = read('app/containers/App.js');
+  const actions = read('app/actions/index.js');
+  assert.ok(nativeHost.includes('"path": url.path'));
+  assert.ok(nativeHost.includes('handleDroppedFiles(urls)'));
+  assert.ok(nativeHost.includes('emit(event: "native-files-dropped", arguments: [descriptors])'));
+  assert.ok(app.includes("platformRuntime.subscribe('native-files-dropped'"));
+  assert.ok(app.includes('this.onDrop(Array.isArray(files) ? files : [])'));
+  assert.ok(actions.includes('path: files[key].path'));
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');

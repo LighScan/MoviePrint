@@ -25,6 +25,9 @@ if (rootManifest.dependencies?.['chart.js'] !== '^4.6.4' ||
     rootManifest.dependencies?.['react-chartjs-2'] !== '^6.0.2') {
   throw new Error('The detection chart must use the current Chart.js and React wrapper versions.');
 }
+if (rootManifest.dependencies?.['react-dropzone'] !== '^20.2.3') {
+  throw new Error('The native renderer must use react-dropzone 20 with the MoviePrint compatibility wrapper.');
+}
 const compatibleUtilityVersions = {
   'core-js': '^3.52.0',
   lodash: '^4.18.1',
@@ -98,6 +101,9 @@ if (!hasLockSelector('@babel/core@^7.29.21')) {
 if (!hasLockSelector('chart.js@^4.6.4') ||
     !hasLockSelector('react-chartjs-2@^6.0.2')) {
   throw new Error('The lockfile must resolve the current Chart.js and React wrapper pair.');
+}
+if (!hasLockSelector('react-dropzone@^20.2.3')) {
+  throw new Error('The lockfile must resolve react-dropzone 20.');
 }
 for (const selector of [
   'core-js@^3.52.0',
