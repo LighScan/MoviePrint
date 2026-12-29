@@ -32,10 +32,15 @@ type ScrubState = {
 
 class Scrub extends Component<ScrubProps, ScrubState> {
   nativeFrameRequestId: number;
+
   nativeLatestFrameNumber: number | void;
+
   nativePendingFrameNumber: number | void;
+
   nativeFrameDecodeInProgress: boolean;
+
   nativePreviewCache: Map<number, any>;
+
   opencvVideoCanvasRef: HTMLCanvasElement | null = null;
 
   constructor(props: ScrubProps) {
