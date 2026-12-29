@@ -2,6 +2,21 @@
 # yarn lockfile v1
 
 
+"@fontsource/open-sans@^6.0.0":
+  version "6.0.1"
+  resolved "https://registry.yarnpkg.com/@fontsource/open-sans/-/open-sans-6.0.1.tgz#6e0ff84e9d647699948b491771d2bef0540129d2"
+  integrity sha512-9xe4C1G3kmA0oM8mpDg94BTTXKOLTtFDdS3rLt3w0mDTtQ4c9bnt1aqY1mqSaIf7SZFZdAeH/g6a7nNnMRRbSg==
+
+"@fontsource/roboto-condensed@^6.0.1":
+  version "6.0.1"
+  resolved "https://registry.yarnpkg.com/@fontsource/roboto-condensed/-/roboto-condensed-6.0.1.tgz#db2f15db96f47d7243adf0a5ed701cd12993e893"
+  integrity sha512-NeKozkOvzqgAb/qSa7Mgi+n/mIjidXUNJ13gm3ddVZCV4c7UwZrHAFOl726AJp7hMiORgo/Az4NnoFp0wbh6Rw==
+
+"@fontsource/ubuntu@^5.3.0":
+  version "5.3.1"
+  resolved "https://registry.yarnpkg.com/@fontsource/ubuntu/-/ubuntu-5.3.1.tgz#7fb60136a3b62a1f249bd9ec90a953afa80b0b85"
+  integrity sha512-AZ5H+B8rfUn9to13UsIG5olX+PX4f6kEMXqcHdL37n4cQqui8eL5aFvv/DnpLjJkpmZU4vK90yuUuGkUISlANQ==
+
 "@tensorflow/tfjs-core@1.7.0":
   version "1.7.0"
   resolved "https://registry.yarnpkg.com/@tensorflow/tfjs-core/-/tfjs-core-1.7.0.tgz#9207c8f2481c52a6a40135a6aaf21a9bb0339bdf"
@@ -56,18 +71,3 @@ tslib@^1.11.1:
   version "1.14.1"
   resolved "https://registry.yarnpkg.com/tslib/-/tslib-1.14.1.tgz#cf2d38bdc34a134bcaf1091c41f6619e2f672d00"
   integrity sha512-Xni35NKzjgMrwevysHTCArtLDpPvye8zV/0E4EyYn43P7/7qvQwPh9BGkHewbMulVntbigmcT7rdX3BNo9wRJg==
-
-typeface-open-sans@^0.0.54:
-  version "0.0.54"
-  resolved "https://registry.yarnpkg.com/typeface-open-sans/-/typeface-open-sans-0.0.54.tgz#20f5b5ea5c7f95d89dc1f8b2d2b1457680129cee"
-  integrity sha512-w6wOd6EicZdZKf0jSU/K3EzEi3zFgvWQSN7NOpRIQI5KeMWmC5Pg/lqtBVJHB0pRChYRmLdhf4h8ROur0A3JZQ==
-
-typeface-roboto-condensed@^0.0.54:
-  version "0.0.54"
-  resolved "https://registry.yarnpkg.com/typeface-roboto-condensed/-/typeface-roboto-condensed-0.0.54.tgz#4e0d5d24ed95e1e2efa7fcf55b8a9ceaa5bd2be7"
-  integrity sha512-1o6p2h4VGqGKQmhjNUli1jY6EHpUobRCYZilhJJ50WtANOy2jKnhIDudDYSj2TcY2VRGFXVm8xRjct3iUkhS7A==
-
-typeface-ubuntu@^0.0.65:
-  version "0.0.65"
-  resolved "https://registry.yarnpkg.com/typeface-ubuntu/-/typeface-ubuntu-0.0.65.tgz#d2994cc4b1540ed4830cef7aae2a8c393c197a74"
-  integrity sha512-v+s/216IINmqQoO3Y9+bKDn9OgrasPtRLWaVSmjRBljFDkFndmQjHcsLZrv0r89aSeqzxlBvKwZIigFh8pZO9Q==
