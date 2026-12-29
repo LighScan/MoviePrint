@@ -186,6 +186,12 @@ const getOutputSizeOptions = (
 };
 
 class SettingsList extends Component<SettingsListProps, SettingsListState> {
+  onChangeDefaultMoviePrintNameThrottled: (value: string) => void;
+
+  onChangeDefaultSingleThumbNameThrottled: (value: string) => void;
+
+  onChangeDefaultAllThumbsNameThrottled: (value: string) => void;
+
   constructor(props: SettingsListProps) {
     super(props);
 
