@@ -2115,6 +2115,16 @@ class App extends Component {
 
     // when user presses alt key on drop then clear list and add movies
     const clearList = this.state.keyObject.altKey;
+    if (clearList && platformRuntime.kind === 'native') {
+      // Cancel in-flight face scans before the old library's decoder sessions close.
+      files.forEach(file => {
+        if (file && file.id) {
+          nativeFaceScanner.cancel(file.id);
+          toast.dismiss(file.id);
+        }
+      });
+      this.setState({ fileScanRunning: false });
+    }
     const filesToDrop = Array.from(droppedFiles || []);
     // Keep this check aligned with addMoviesToList() and the Dropzone accept list.
     const hasSupportedMovie = filesToDrop.some(file => (
@@ -4071,8 +4081,15 @@ class App extends Component {
   };
 
   onRemoveMovieListItem = async fileId => {
-    const { dispatch, files } = this.props;
+    const { currentFileId, dispatch, files } = this.props;
     const file = files.find(item => item.id === fileId);
+    if (platformRuntime.kind === 'native') {
+      nativeFaceScanner.cancel(fileId);
+    }
+    toast.dismiss(fileId);
+    if (currentFileId === fileId) {
+      this.setState({ fileScanRunning: false });
+    }
     await this.releaseObjectUrlsForFile(fileId, file && file.posterFrameId);
     if (files.length === 1) {
       dispatch(hideMovielist());
@@ -4549,6 +4566,16 @@ ${exportObject}`;
 
   onClearMovieList = () => {
     const { dispatch, files } = this.props;
+    if (platformRuntime.kind === 'native') {
+      // A clear also ends any face scan that is still awaiting a frame or model result.
+      files.forEach(file => {
+        if (file && file.id) {
+          nativeFaceScanner.cancel(file.id);
+          toast.dismiss(file.id);
+        }
+      });
+    }
+    this.setState({ fileScanRunning: false });
     this.clearObjectUrlObjects();
     dispatch(setView(VIEW.STANDARDVIEW));
     dispatch(clearMovieList(files));

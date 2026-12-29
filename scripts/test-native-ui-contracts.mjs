@@ -1130,6 +1130,26 @@ test('native movie removal and clear release decoder sessions and file access', 
   assert.ok(app.includes('platformRuntime.stopFileAccess(file.path)'));
 });
 
+test('native face scans are cancelled before movies are removed, replaced or cleared', () => {
+  const app = read('app/containers/App.js');
+  const removeStart = app.indexOf('onRemoveMovieListItem = async fileId =>');
+  const removeEnd = app.indexOf('onEditTransformListItemClick', removeStart);
+  const removeMethod = app.slice(removeStart, removeEnd);
+  const dropStart = app.indexOf('onDrop(droppedFiles) {');
+  const dropEnd = app.indexOf('  checkForUpdates()', dropStart);
+  const dropMethod = app.slice(dropStart, dropEnd);
+  const clearStart = app.indexOf('onClearMovieList = () =>');
+  const clearEnd = app.indexOf('onDeleteSheetClick', clearStart);
+  const clearMethod = app.slice(clearStart, clearEnd);
+
+  assert.ok(removeMethod.includes('nativeFaceScanner.cancel(fileId)'));
+  assert.ok(removeMethod.indexOf('nativeFaceScanner.cancel(fileId)') < removeMethod.indexOf('releaseObjectUrlsForFile'));
+  assert.ok(dropMethod.includes('nativeFaceScanner.cancel(file.id)'));
+  assert.ok(dropMethod.includes('if (clearList && platformRuntime.kind === \'native\')'));
+  assert.ok(clearMethod.includes('nativeFaceScanner.cancel(file.id)'));
+  assert.ok(clearMethod.includes('fileScanRunning: false'));
+});
+
 test('Alt-drop replaces old pending imports and revokes old thumbnail object URLs', () => {
   const app = read('app/containers/App.js');
   const actions = read('app/actions/index.js');
