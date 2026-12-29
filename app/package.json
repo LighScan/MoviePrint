@@ -20,7 +20,7 @@
   ],
   "homepage": "https://github.com/LighScan/MoviePrint",
   "dependencies": {
-    "face-api.js": "^0.22.1",
+    "face-api.js": "^0.22.2",
     "typeface-open-sans": "^0.0.54",
     "typeface-roboto-condensed": "^0.0.54",
     "typeface-ubuntu": "^0.0.65"

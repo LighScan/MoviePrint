@@ -432,6 +432,24 @@ test('Babel uses current standard presets and no unused proposal syntax plugins'
   assert.ok(!copyScript.includes('@babel/register'));
 });
 
+
+test('browser face analysis pins the latest compatible face-api.js 0.22 release and keeps the existing model pipeline', () => {
+  const appManifest = JSON.parse(read('app/package.json'));
+  const scanner = read('app/utils/nativeFaceDetection.js');
+
+  assert.equal(appManifest.dependencies['face-api.js'], '^0.22.2');
+  for (const model of [
+    'ssdMobilenetv1',
+    'faceLandmark68Net',
+    'ageGenderNet',
+    'faceRecognitionNet',
+  ]) {
+    assert.ok(scanner.includes('faceApi.nets.' + model), model + ' must remain loaded');
+  }
+  assert.ok(scanner.includes('network.loadFromUri(weightsUri)'));
+  assert.ok(scanner.includes('faceApi.detectAllFaces'));
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');

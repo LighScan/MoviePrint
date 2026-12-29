@@ -155,6 +155,15 @@ for (const [file, manifest] of manifests) {
 const rootLock = fs.readFileSync('yarn.lock', 'utf8');
 const appLock = fs.readFileSync('app/yarn.lock', 'utf8');
 const headers = text => text.split(/\r?\n/).map(line => line.replace(/^"/, '').replace(/"(?=:)/, ''));
+const appHeaders = headers(appLock);
+const hasAppLockSelector = selector => appHeaders.some(header => header.includes(selector));
+
+if (manifests[1][1].dependencies?.['face-api.js'] !== '^0.22.2') {
+  throw new Error('The browser face-analysis runtime must use face-api.js 0.22.2.');
+}
+if (!hasAppLockSelector('face-api.js@^0.22.2')) {
+  throw new Error('app/yarn.lock must resolve face-api.js 0.22.2.');
+}
 for (const [name, lock] of [['root', rootLock], ['app', appLock]]) {
   for (const packageName of [
     'electron@', 'electron-builder@', 'electron-log@', 'electron-rebuild@',
