@@ -400,8 +400,8 @@ test('native React renderer does not retain retired hot-reload infrastructure', 
   assert.equal(manifest.dependencies['react-sortable-hoc'], undefined);
   assert.equal(manifest.dependencies.react, '^19.3.1');
   assert.equal(manifest.dependencies['react-dom'], '^19.3.1');
-  assert.equal(manifest.devDependencies.webpack, '^4.47.0');
-  assert.equal(manifest.devDependencies['webpack-cli'], '^3.3.12');
+  assert.equal(manifest.devDependencies.webpack, '^5.114.4');
+  assert.equal(manifest.devDependencies['webpack-cli'], '^8.0.0');
 });
 
 
@@ -519,7 +519,30 @@ test('native Webpack base config retains the Babel loader for JSX', () => {
 test('browser renderer does not bundle Node filesystem code for face-api.js', () => {
   const baseWebpack = read('configs/webpack.config.base.js');
   const appActions = read('app/actions/index.js');
-  assert.ok(baseWebpack.includes("node: {\n    fs: 'empty'"));
+  assert.ok(baseWebpack.includes('fallback: {'));
+  assert.ok(baseWebpack.includes('fs: false'));
+  assert.ok(!baseWebpack.includes("node: {"));
   assert.ok(!appActions.includes("from 'uuid/v4'"));
   assert.ok(appActions.includes("v4 as uuidV4"));
+});
+
+test('Webpack 5 native CSS and Asset Modules preserve the renderer output contract', () => {
+  const manifest = JSON.parse(read('package.json'));
+  const renderer = read('configs/webpack.config.renderer.prod.babel.js');
+  const nativeRenderer = read('configs/webpack.config.native.renderer.babel.js');
+  assert.ok(renderer.includes('css: true'));
+  assert.ok(renderer.includes("type: 'css/module'"));
+  assert.ok(renderer.includes("type: 'css'"));
+  assert.ok(renderer.includes("localIdentName: '[name]__[local]__[hash:base64:5]'"));
+  assert.ok(renderer.includes("cssFilename: '[name].css'"));
+  assert.ok(renderer.includes("type: 'asset'"));
+  assert.ok(renderer.includes("type: 'asset/resource'"));
+  assert.ok(!renderer.includes('mini-css-extract-plugin'));
+  assert.ok(!renderer.includes('css-loader'));
+  assert.ok(!renderer.includes('url-loader'));
+  assert.ok(nativeRenderer.includes("type: 'var'"));
+  assert.equal(manifest.devDependencies['mini-css-extract-plugin'], undefined);
+  assert.equal(manifest.devDependencies['css-loader'], undefined);
+  assert.equal(manifest.devDependencies['url-loader'], undefined);
+  assert.equal(manifest.devDependencies['file-loader'], undefined);
 });

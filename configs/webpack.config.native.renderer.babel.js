@@ -10,8 +10,10 @@ const nativeRendererConfig = Object.assign({}, browserRendererConfig, {
   },
   externals: [],
   output: Object.assign({}, browserRendererConfig.output, {
-    libraryTarget: 'var',
-    library: 'MoviePrintRenderer',
+    library: {
+      type: 'var',
+      name: 'MoviePrintRenderer',
+    },
   }),
 });
 

@@ -1,5 +1,5 @@
 /**
- * Shared Webpack configuration for the browser renderer.
+ * Shared Webpack 5 configuration for the browser renderer.
  */
 
 import path from 'path';
@@ -24,27 +24,26 @@ export default {
     ]
   },
 
-  // face-api.js ships a Node-only adapter as a static dependency; the browser
-  // runtime selects its Web API adapter, so keep Node's filesystem out of WKWebView.
-  node: {
-    fs: 'empty'
+  // face-api.js includes a Node-only adapter as a static dependency. The
+  // renderer uses its browser adapter, so do not bundle Node's filesystem.
+  resolve: {
+    fallback: {
+      fs: false
+    },
+    extensions: ['.js', '.jsx', '.json'],
+    modules: [path.join(__dirname, '..', 'app'), 'node_modules']
   },
 
   output: {
     path: path.join(__dirname, '..', 'app'),
-    libraryTarget: 'commonjs2'
-  },
-
-  resolve: {
-    extensions: ['.js', '.jsx', '.json'],
-    modules: [path.join(__dirname, '..', 'app'), 'node_modules']
+    library: {
+      type: 'commonjs2'
+    }
   },
 
   plugins: [
     new webpack.EnvironmentPlugin({
       NODE_ENV: 'production'
-    }),
-
-    new webpack.NamedModulesPlugin()
+    })
   ]
 };

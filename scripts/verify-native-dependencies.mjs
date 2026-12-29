@@ -7,8 +7,9 @@ const manifests = [
   ['package.json', rootManifest],
   ['app/package.json', JSON.parse(fs.readFileSync('app/package.json', 'utf8'))],
 ];
-if (rootManifest.resolutions?.['get-intrinsic'] !== '1.3.0') {
-  throw new Error('The Webpack 4 CommonJS build requires get-intrinsic 1.3.0 until the bundler is modernised.');
+if (rootManifest.devDependencies?.webpack !== '^5.114.4' ||
+    rootManifest.devDependencies?.['webpack-cli'] !== '^8.0.0') {
+  throw new Error('The native renderer requires the current Webpack 5 toolchain.');
 }
 if (rootManifest.dependencies?.['@dnd-kit/react'] !== '^0.5.4') {
   throw new Error('The renderer must use the React 19-compatible @dnd-kit/react integration.');
@@ -18,7 +19,12 @@ if (rootManifest.dependencies?.['react-sortable-hoc']) {
 }
 const forbiddenDirect = /^(?:electron(?:-|$)|devtron$|spectron(?:-|$)|node-sass$)/i;
 const obsoleteNative = new Set(['@tensorflow/tfjs-node', 'better-sqlite3', 'opencv4nodejs']);
-const retiredRendererTooling = new Set(['react-hot-loader', '@hot-loader/react-dom', 'react-sortable-hoc']);
+const retiredRendererTooling = new Set([
+  'react-hot-loader', '@hot-loader/react-dom', 'react-sortable-hoc',
+  'css-loader', 'file-loader', 'mini-css-extract-plugin',
+  'optimize-css-assets-webpack-plugin', 'style-loader',
+  'terser-webpack-plugin', 'url-loader'
+]);
 const retiredDevelopmentTooling = new Set([
   'concurrently', 'detect-port', 'eslint-import-resolver-webpack', 'eslint-plugin-jest',
   'express', 'flow-runtime', 'identity-obj-proxy', 'minimist', 'npm-logical-tree',
@@ -51,8 +57,13 @@ for (const [name, lock] of [['root', rootLock], ['app', appLock]]) {
   }
 }
 const rootHeaders = headers(rootLock);
-if (!rootHeaders.includes('sass@^1.99.0:') || !rootHeaders.includes('sass-loader@^10.4.1:')) {
-  throw new Error('Dart Sass or its Webpack-compatible loader is not locked.');
+if (!rootHeaders.includes('sass@^1.99.0:') || !rootHeaders.includes('sass-loader@^17.2.0:')) {
+  throw new Error('Dart Sass or its current Webpack 5-compatible loader is not locked.');
+}
+for (const packageName of ['webpack@^5.114.4:', 'webpack-cli@^8.0.0:', 'webpack-merge@^6.0.1:']) {
+  if (!rootHeaders.includes(packageName)) {
+    throw new Error('The Webpack 5 lockfile is missing ' + packageName);
+  }
 }
 for (const packageName of ['opencv4nodejs@', 'better-sqlite3@', '@tensorflow/tfjs-node@']) {
   if (headers(appLock).some(header => header.startsWith(packageName))) {
