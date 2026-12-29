@@ -54,13 +54,13 @@ jobs:
           done < <(find app -type f \( -name '*.js' -o -name '*.jsx' \) -print0)
           git diff --binary -- app > .flow-autofix/app-flow-annotations.patch
 
+      - name: Lint JavaScript and Flow source
+        run: yarn lint
+
       - name: Type-check MoviePrint source with Flow
         run: |
           yarn flow version
           yarn flow-check
-
-      - name: Lint JavaScript and Flow source
-        run: yarn lint
 
       - name: Upload Flow auto-annotation patch for review
         if: always()
