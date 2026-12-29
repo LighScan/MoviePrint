@@ -26,7 +26,7 @@ const DragHandle = React.memo(({ width, height, sceneId, handleRef }: DragHandle
     trigger={
       <button
         ref={handleRef}
-        data-tid={`thumbDragHandleBtn_${sceneId}`}
+        data-tid={`thumbDragHandleBtn_${String(sceneId)}`}
         className={`${styles.dragHandleButton}`}
         style={{ width, height: Math.floor(height) }}
       >
@@ -44,7 +44,7 @@ const DragHandle = React.memo(({ width, height, sceneId, handleRef }: DragHandle
   />
 ));
 
-const Scene = React.memo(
+const Scene = React.memo<SceneProps>(
   ({
     allowSceneToBeSelected,
     aspectRatioInv,
@@ -99,7 +99,7 @@ const Scene = React.memo(
     thumbInfoValue,
     thumbWidth,
     transparentThumb,
-  }: SceneProps) => {
+  }: SceneProps): React.Node => {
     function over(e: any) {
       e.stopPropagation();
       e.target.style.opacity = 1;
