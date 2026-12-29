@@ -13,7 +13,18 @@ import AllFaces from './AllFaces';
 
 import transparent from '../img/Thumb_TRANSPARENT.png';
 
-const DragHandle = React.memo(({ width, height, thumbId, handleRef }) => (
+type ThumbProps = {
+  [string]: any,
+};
+
+type DragHandleProps = {
+  width: number,
+  height: number,
+  thumbId?: string | number,
+  handleRef?: any,
+};
+
+const DragHandle = React.memo<DragHandleProps>(({ width, height, thumbId, handleRef }: DragHandleProps): React.Node => (
   <Popup
     trigger={
       <button
@@ -37,7 +48,7 @@ const DragHandle = React.memo(({ width, height, thumbId, handleRef }) => (
   />
 ));
 
-const Thumb = React.memo(
+const Thumb = React.memo<ThumbProps>(
   ({
     base64,
     borderRadius,
@@ -79,8 +90,8 @@ const Thumb = React.memo(
     sizeFilterEnabled,
     genderFilterEnabled,
     view,
-  }) => {
-    function onThumbDoubleClickWithStop(e) {
+  }: ThumbProps): React.Node => {
+    function onThumbDoubleClickWithStop(e: React.SyntheticEvent<HTMLElement>) {
       e.stopPropagation();
       if (controllersAreVisible) {
         if (view === VIEW.PLAYERVIEW) {
@@ -91,14 +102,14 @@ const Thumb = React.memo(
       }
     }
 
-    function onSelectWithStop(e) {
+    function onSelectWithStop(e: React.SyntheticEvent<HTMLElement>) {
       e.stopPropagation();
       if (controllersAreVisible) {
         onSelect();
       }
     }
 
-    function onOverWithStop(e) {
+    function onOverWithStop(e: React.SyntheticEvent<HTMLElement>) {
       // e.stopPropagation();
       // check if function is not null (passed from thumbgrid)
       if (onOver) {
@@ -106,7 +117,7 @@ const Thumb = React.memo(
       }
     }
 
-    function onOutWithStop(e) {
+    function onOutWithStop(e: React.SyntheticEvent<HTMLElement>) {
       e.stopPropagation();
       // check if function is not null (passed from thumbgrid)
       // if (onOut) {
@@ -116,7 +127,7 @@ const Thumb = React.memo(
 
     return (
       <div
-        ref={element => {
+        ref={(element: HTMLDivElement | null) => {
           if (inputRefThumb && typeof inputRefThumb === 'object') inputRefThumb.current = element;
           if (sortableRef) sortableRef(element);
         }}
