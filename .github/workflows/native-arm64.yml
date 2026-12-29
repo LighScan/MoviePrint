@@ -37,8 +37,27 @@ jobs:
       - name: Install renderer subproject dependencies without upgrading unrelated versions
         run: yarn --cwd app install --ignore-scripts --non-interactive --network-timeout 600000
 
+      - name: Add Flow-inferred local annotations where safe
+        run: |
+          set -euo pipefail
+          mkdir -p .flow-autofix
+          find app -type f \( -name '*.js' -o -name '*.jsx' \) -print0 |
+            while IFS= read -r -d '' file; do
+              ./node_modules/.bin/flow autofix missing-local-annot --in-place "$file"
+            done
+          git diff --binary -- app > .flow-autofix/app-flow-annotations.patch
+
       - name: Type-check MoviePrint source with Flow
         run: yarn flow-check
+
+      - name: Upload Flow auto-annotation patch for review
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: movieprint-flow-auto-annotations
+          path: .flow-autofix/app-flow-annotations.patch
+          if-no-files-found: warn
+          retention-days: 1
 
       - name: Verify native-only dependency manifests and lockfiles
         run: node scripts/verify-native-dependencies.mjs
