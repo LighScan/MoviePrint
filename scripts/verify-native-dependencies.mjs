@@ -34,6 +34,17 @@ if (rootManifest.dependencies?.['react-toastify'] !== '^11.2.0') {
 if (rootManifest.dependencies?.dexie !== '^4.4.7') {
   throw new Error('The renderer must use Dexie 4 with the current table class-mapping API.');
 }
+const reduxVersions = {
+  redux: '^5.0.1',
+  'react-redux': '^9.3.3',
+  'redux-thunk': '^3.1.0',
+  'redux-undo': '^1.1.0',
+};
+for (const [name, version] of Object.entries(reduxVersions)) {
+  if (rootManifest.dependencies?.[name] !== version) {
+    throw new Error(name + ' must use ' + version);
+  }
+}
 const compatibleUtilityVersions = {
   'core-js': '^3.52.0',
   lodash: '^4.18.1',
@@ -116,6 +127,16 @@ if (!hasLockSelector('react-toastify@^11.2.0')) {
 }
 if (!hasLockSelector('dexie@^4.4.7')) {
   throw new Error('The lockfile must resolve Dexie 4.');
+}
+for (const selector of [
+  'redux@^5.0.1',
+  'react-redux@^9.3.3',
+  'redux-thunk@^3.1.0',
+  'redux-undo@^1.1.0',
+]) {
+  if (!hasLockSelector(selector)) {
+    throw new Error('The lockfile must resolve Redux compatibility selector ' + selector);
+  }
 }
 for (const selector of [
   'core-js@^3.52.0',

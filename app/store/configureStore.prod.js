@@ -1,6 +1,6 @@
 // @flow
 import { createStore, applyMiddleware } from 'redux';
-import thunk from 'redux-thunk';
+import { thunk } from 'redux-thunk';
 import throttle from 'lodash/throttle';
 import rootReducer from '../reducers';
 import { loadState, saveState } from './localStorage';

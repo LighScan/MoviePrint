@@ -265,6 +265,30 @@ test('IndexedDB migration uses current Dexie 4 APIs without changing the existin
   assert.ok(indexedDbUtils.includes('imageDB.frameList.toArray()'));
 });
 
+
+test('Redux core, React bindings and thunk middleware use the current compatible major versions', () => {
+  const dependencies = JSON.parse(read('package.json')).dependencies;
+  const devStore = read('app/store/configureStore.dev.js');
+  const prodStore = read('app/store/configureStore.prod.js');
+  const reducers = read('app/reducers/index.js');
+  const entry = read('app/index.js');
+
+  assert.equal(dependencies.redux, '^5.0.1');
+  assert.equal(dependencies['react-redux'], '^9.3.3');
+  assert.equal(dependencies['redux-thunk'], '^3.1.0');
+  assert.equal(dependencies['redux-undo'], '^1.1.0');
+  for (const source of [devStore, prodStore]) {
+    assert.ok(source.includes("import { thunk } from 'redux-thunk';"));
+    assert.ok(!source.includes("import thunk from 'redux-thunk';"));
+    assert.ok(source.includes('applyMiddleware'));
+  }
+  assert.ok(reducers.includes("import { combineReducers } from 'redux';"));
+  assert.ok(reducers.includes("import undoable, { excludeAction, groupByActionTypes } from 'redux-undo';"));
+  assert.ok(reducers.includes('limit: UNDO_STEPS_LIMIT'));
+  assert.ok(entry.includes('UndoActionCreators.undo()'));
+  assert.ok(entry.includes('UndoActionCreators.redo()'));
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');
