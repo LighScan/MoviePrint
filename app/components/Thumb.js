@@ -85,7 +85,6 @@ const Thumb: React$ComponentType<ThumbProps> = React.memo(
     transparentThumb,
     ageFilterEnabled,
     uniqueFilterEnabled,
-    faceCountFilterEnabled,
     faceOccurrenceFilterEnabled,
     sizeFilterEnabled,
     genderFilterEnabled,
@@ -188,7 +187,6 @@ const Thumb: React$ComponentType<ThumbProps> = React.memo(
             thumbHeight={thumbHeight}
             ageFilterEnabled={ageFilterEnabled}
             uniqueFilterEnabled={uniqueFilterEnabled}
-            faceCountFilterEnabled={faceCountFilterEnabled}
             faceOccurrenceFilterEnabled={faceOccurrenceFilterEnabled}
             sizeFilterEnabled={sizeFilterEnabled}
             genderFilterEnabled={genderFilterEnabled}
