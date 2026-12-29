@@ -30,6 +30,17 @@ https://github.com/LighScan/MoviePrint/releases
 
 </details>
 
+### Development checks
+
+The JavaScript renderer uses ESLint 10 with the flat configuration in `eslint.config.mjs`.
+
+- `yarn lint` checks the source and prunes baseline entries for violations that have been fixed.
+- `yarn lint-baseline` is only for creating or deliberately refreshing the initial `eslint-suppressions.json` baseline.
+
+The suppression baseline records pre-existing violations without turning off their rules. New violations still fail linting; as existing code is corrected, the normal lint command removes obsolete baseline entries. Do not regenerate the baseline as a routine way to clear new lint failures.
+
+---
+
 ## Original License:
 MIT © [fakob](https://github.com/fakob)
 
