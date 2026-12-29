@@ -29,12 +29,12 @@ for (const name of ['renderer.prod.js', 'renderer.css']) {
 const rendererCssPath = path.join(distDirectory, 'renderer.css');
 try {
   const css = fs.readFileSync(rendererCssPath, 'utf8');
-  const cssUrlPattern = /url\\(\\s*(['"]?)([^)'"]+)\\1\\s*\\)/gi;
+  const cssUrlPattern = /url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi;
   let verifiedCssAssetCount = 0;
 
   for (const match of css.matchAll(cssUrlPattern)) {
     const rawUrl = match[2].trim();
-    if (/^(?:data:|https?:|\\/\\/|#|blob:)/i.test(rawUrl)) continue;
+    if (/^(?:data:|https?:|\/\/|#|blob:)/i.test(rawUrl)) continue;
 
     const pathPart = decodeURIComponent(rawUrl.split(/[?#]/, 1)[0]);
     if (!pathPart) continue;
@@ -62,7 +62,7 @@ try {
     }
   }
 
-  process.stdout.write('Verified renderer.css local assets: ' + verifiedCssAssetCount + '.\\n');
+  process.stdout.write('Verified renderer.css local assets: ' + verifiedCssAssetCount + '.\n');
 } catch (error) {
   fail('renderer.css could not be read for asset URL verification: ' + error.message);
 }

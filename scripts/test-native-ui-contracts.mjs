@@ -548,6 +548,13 @@ test('third-party CSS data URI normalization only fixes malformed double-semicol
   assert.equal(normalizeCssDataUris(valid), valid);
 });
 
+
+test('native renderer asset verifier uses valid CSS URL patterns', () => {
+  const verifier = read('scripts/verify-native-renderer-assets.mjs');
+  assert.ok(verifier.includes(String.raw`const cssUrlPattern = /url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi;`));
+  assert.ok(verifier.includes(String.raw`if (/^(?:data:|https?:|\/\/|#|blob:)/i.test(rawUrl)) continue;`));
+});
+
 test('Webpack 5 native CSS and Asset Modules preserve the renderer output contract', () => {
   const manifest = JSON.parse(read('package.json'));
   const renderer = read('configs/webpack.config.renderer.prod.babel.js');
