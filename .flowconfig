@@ -19,5 +19,3 @@ module.name_mapper.extension='styl' -> 'internals/flow/CSSModule.js.flow'
 module.name_mapper.extension='scss' -> 'internals/flow/CSSModule.js.flow'
 module.name_mapper.extension='png' -> 'internals/flow/WebpackAsset.js.flow'
 module.name_mapper.extension='jpg' -> 'internals/flow/WebpackAsset.js.flow'
-suppress_comment=\\(.\\|\n\\)*\\$FlowFixMe
-suppress_comment=\\(.\\|\n\\)*\\$FlowIssue
