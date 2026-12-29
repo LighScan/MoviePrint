@@ -2105,17 +2105,28 @@ class App extends Component {
 
     // when user presses alt key on drop then clear list and add movies
     const clearList = this.state.keyObject.altKey;
+    const filesToDrop = Array.from(droppedFiles || []);
+    // Keep this check aligned with addMoviesToList() and the Dropzone accept list.
+    const hasSupportedMovie = filesToDrop.some(file => (
+      file &&
+      ((file.type || '').match('video.*') || (file.name || '').match(/.divx|.mkv|.ogg|.VOB/i))
+    ));
     this.setState({
       dropzoneActive: false,
-      loadingFirstFile: true,
+      loadingFirstFile: hasSupportedMovie,
     });
     log.debug('Files where dropped');
-    log.debug(droppedFiles);
-    // file match needs to be in sync with addMoviesToList() and accept !!!
-    if (Array.from(droppedFiles).some(file => file.type.match('video.*') || file.name.match(/.divx|.mkv|.ogg|.VOB/i))) {
+    log.debug(filesToDrop);
+
+    if (hasSupportedMovie) {
       dispatch(setDefaultSheetView(SHEET_VIEW.GRIDVIEW));
-      dispatch(addMoviesToList(droppedFiles, clearList, files))
+      dispatch(addMoviesToList(filesToDrop, clearList, files))
         .then(response => {
+          if (!Array.isArray(response) || response.length === 0) {
+            this.setState({ loadingFirstFile: false });
+            return [];
+          }
+
           // add a property to first movie indicating that it should be displayed when ready
           response[0].displayMe = true;
 
@@ -2138,11 +2149,11 @@ class App extends Component {
         })
         .catch(error => {
           log.error(error);
+          this.setState({ loadingFirstFile: false });
         });
     }
     return false;
   }
-
   checkForUpdates() {
     this.setState({
       isCheckingForUpdates: true,

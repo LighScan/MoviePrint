@@ -1155,3 +1155,15 @@ test('video player safely handles empty scene sheets and seeking back to time ze
   assert.ok(player.includes('currentScene === undefined || !Array.isArray(allScenes) || allScenes.length === 0'));
   assert.ok(player.includes('if (newSceneToSelect === undefined) {'));
 });
+
+
+test('unsupported and failed movie drops always clear the initial loading indicator', () => {
+  const app = read('app/containers/App.js');
+  const onDropStart = app.indexOf('  onDrop(droppedFiles) {');
+  const onDropEnd = app.indexOf('  checkForUpdates()', onDropStart);
+  const onDrop = app.slice(onDropStart, onDropEnd);
+  assert.ok(onDrop.includes('const filesToDrop = Array.from(droppedFiles || [])'));
+  assert.ok(onDrop.includes('loadingFirstFile: hasSupportedMovie'));
+  assert.ok(onDrop.includes('if (!Array.isArray(response) || response.length === 0)'));
+  assert.ok(onDrop.includes('this.setState({ loadingFirstFile: false })'));
+});
