@@ -20,6 +20,15 @@ export default [
       'dll/**',
       '.eslintcache',
       '.flow-autofix/**',
+      'flow-typed/**',
+      'logs/**',
+      'pids/**',
+      'lib-cov/**',
+      'coverage/**',
+      '.grunt/**',
+      '.lock-wscript',
+      'build/Release/**',
+      '.DS_Store',
       'app/main.prod.js',
       'app/main.prod.js.map',
     ],
@@ -75,7 +84,7 @@ export default [
   // Flow syntax is only used in the renderer source; keep normal Espree parsing
   // for Node scripts and the build configuration.
   {
-    files: ['app/**/*.{js,jsx}'],
+    files: ['app/**/*.{js,jsx}', 'internals/scripts/**/*.js'],
     languageOptions: {
       parser: hermesParser,
       parserOptions: {
