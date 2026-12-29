@@ -1577,7 +1577,7 @@ export const addMoviesToList = (files, clearList, filesToClear = []) => {
       // type: 'LOAD_MOVIE_LIST_FROM_DROP',
       payload: newFiles,
     });
-    return Promise.resolve(newFiles);
+    return newFiles;
   };
 };
 
