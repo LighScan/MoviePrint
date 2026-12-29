@@ -1509,6 +1509,10 @@ class App extends Component {
     const { files } = this.props;
     const { objectUrlObjects } = this.state;
     if (platformRuntime.kind === 'native') {
+      // Stop any in-flight face-model work before the native media sessions close.
+      (files || []).forEach(file => {
+        if (file && file.id) nativeFaceScanner.cancel(file.id);
+      });
       [this.unsubscribeNativeFileDrop, this.unsubscribeNativeFileDragEntered, this.unsubscribeNativeFileDragExited]
         .filter(unsubscribe => typeof unsubscribe === 'function')
         .forEach(unsubscribe => unsubscribe());

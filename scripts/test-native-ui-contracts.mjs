@@ -1130,6 +1130,15 @@ test('native movie removal and clear release decoder sessions and file access', 
   assert.ok(app.includes('platformRuntime.stopFileAccess(file.path)'));
 });
 
+test('native face scans are cancelled before the renderer releases sessions on unmount', () => {
+  const app = read('app/containers/App.js');
+  const unmountStart = app.indexOf('componentWillUnmount() {');
+  const unmountEnd = app.indexOf('  handleKeyPress(event)', unmountStart);
+  const unmountMethod = app.slice(unmountStart, unmountEnd);
+  assert.ok(unmountMethod.includes('nativeFaceScanner.cancel(file.id)'));
+  assert.ok(unmountMethod.indexOf('nativeFaceScanner.cancel(file.id)') < unmountMethod.indexOf('closeAllMediaSessions()'));
+});
+
 test('native face scans are cancelled before movies are removed, replaced or cleared', () => {
   const app = read('app/containers/App.js');
   const removeStart = app.indexOf('onRemoveMovieListItem = async fileId =>');
