@@ -39,12 +39,19 @@ jobs:
 
       - name: Add Flow-inferred local annotations where safe
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p .flow-autofix
-          find app -type f \( -name '*.js' -o -name '*.jsx' \) -print0 |
-            while IFS= read -r -d '' file; do
-              ./node_modules/.bin/flow autofix missing-local-annot --in-place "$file"
-            done
+          while IFS= read -r -d '' file; do
+            if ! grep -Eq '^[[:space:]]*(//|/\\*)[[:space:]]*@flow([[:space:]]|$)' "$file"; then
+              continue
+            fi
+            echo "Applying Flow local-annotation autofix to $file"
+            ./node_modules/.bin/flow autofix missing-local-annot --in-place "$file"
+            result=$?
+            if [ "$result" -ne 0 ]; then
+              echo "Flow could not autofix $file (exit $result); retaining the original diagnostics."
+            fi
+          done < <(find app -type f \\( -name '*.js' -o -name '*.jsx' \\) -print0)
           git diff --binary -- app > .flow-autofix/app-flow-annotations.patch
 
       - name: Type-check MoviePrint source with Flow
