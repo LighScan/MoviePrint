@@ -25,7 +25,25 @@ import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
 
-const getFrameSize = sentData => {
+type WorkerAppData = {
+  [string]: any,
+};
+
+type WorkerAppProps = {
+  sentData?: WorkerAppData,
+  onComplete?: () => void,
+  [string]: any,
+};
+
+type WorkerAppState = {
+  savingMoviePrint: boolean,
+  sentData: WorkerAppData,
+  thumbObjectBase64s: { [string]: string | void },
+  debugKeepView: boolean,
+  visibleThumbs: Array<any>,
+};
+
+const getFrameSize = (sentData: WorkerAppData): number => {
   const { newThumbWidth, aspectRatioInv } = sentData.scaleValueObject || {};
   const { file } = sentData;
   const originalWidth = Number(file && file.originalWidth);
@@ -56,8 +74,14 @@ const getFrameSize = sentData => {
   return Number.isFinite(frameSize) && frameSize > 0 ? frameSize : 640;
 };
 
-class WorkerApp extends Component {
-  constructor(props) {
+class WorkerApp extends Component<WorkerAppProps, WorkerAppState> {
+  exportStarted: boolean;
+
+  divOfSortedVisibleThumbGridRef: HTMLDivElement | null;
+
+  sortedVisibleThumbGridRef: any;
+
+  constructor(props: WorkerAppProps) {
     super(props);
     this.state = {
       savingMoviePrint: false,
@@ -69,7 +93,7 @@ class WorkerApp extends Component {
     this.exportStarted = false;
   }
 
-  componentDidMount() {
+  componentDidMount(): void {
     log.debug('MoviePrint export renderer mounted');
 
     if (platformRuntime.kind !== 'native') {
@@ -81,7 +105,7 @@ class WorkerApp extends Component {
     }
   }
 
-  sendSaveError = message => {
+  sendSaveError = (message: string): void => {
     if (platformRuntime.kind === 'native') {
       platformRuntime.sendEvent('received-saved-file-error', message).catch(error => {
         log.error('Could not report the native MoviePrint export error:', error);
@@ -91,7 +115,7 @@ class WorkerApp extends Component {
     log.error('MoviePrint export error:', message);
   };
 
-  finishNativeExport = () => {
+  finishNativeExport = (): void => {
     this.exportStarted = false;
     this.setState({
       savingMoviePrint: false,
@@ -105,7 +129,11 @@ class WorkerApp extends Component {
     });
   };
 
-  captureNativeThumbs = async (sentData, visibleThumbs, frameSize) => {
+  captureNativeThumbs = async (
+    sentData: WorkerAppData,
+    visibleThumbs: Array<any>,
+    frameSize: number,
+  ): Promise<{ [string]: string | void }> => {
     const { file } = sentData;
     const sessionId = `movieprint-export-${uuidV4()}`;
     const base64ByFrameId = {};
@@ -149,7 +177,7 @@ class WorkerApp extends Component {
     return base64ByFrameId;
   };
 
-  prepareSentData = async sentData => {
+  prepareSentData = async (sentData: WorkerAppData): Promise<void> => {
     if (platformRuntime.kind !== 'native') {
       this.sendSaveError('MoviePrint export requires the native macOS host.');
       this.finishNativeExport();
@@ -192,7 +220,7 @@ class WorkerApp extends Component {
     }
   };
 
-  componentDidUpdate() {
+  componentDidUpdate(): void {
     const { sentData, savingMoviePrint, visibleThumbs } = this.state;
     if (!savingMoviePrint || this.exportStarted) {
       return;
@@ -235,7 +263,7 @@ class WorkerApp extends Component {
       });
   }
 
-  render() {
+  render(): React.Node {
     const { debugKeepView, sentData, savingMoviePrint, thumbObjectBase64s, visibleThumbs } = this.state;
     let sheetView;
     if (savingMoviePrint || debugKeepView) {
@@ -247,7 +275,7 @@ class WorkerApp extends Component {
         <div>
           {(savingMoviePrint || debugKeepView) && (
             <div
-              ref={r => {
+              ref={(r: HTMLDivElement | null) => {
                 this.divOfSortedVisibleThumbGridRef = r;
               }}
               className={`${styles.ItemMain}`}
@@ -326,11 +354,6 @@ class WorkerApp extends Component {
 WorkerApp.propTypes = {
   onComplete: PropTypes.func,
   sentData: PropTypes.object,
-};
-
-WorkerApp.defaultProps = {
-  onComplete: undefined,
-  sentData: undefined,
 };
 
 export default WorkerApp;
