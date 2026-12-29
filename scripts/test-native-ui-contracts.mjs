@@ -170,7 +170,6 @@ test('stable React utility and interaction packages are kept on current compatib
   assert.equal(dependencies.lodash, '^4.18.1');
   assert.equal(dependencies['react-color'], '^2.19.3');
   assert.equal(dependencies['react-draggable'], undefined);
-  assert.equal(dependencies['react-draggable'], '^4.7.2');
 });
 
 
