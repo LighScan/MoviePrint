@@ -830,34 +830,49 @@ test('React 19 components receive dnd-kit refs and do not rely on retired functi
 });
 
 
-test('ESLint 10 uses flat config and Hermes to parse Flow with a maintained Airbnb-style ruleset', () => {
+test('ESLint 10 uses flat config and preserves React, Flow, import, promise and browser checks', () => {
   const manifest = JSON.parse(read('package.json'));
   const config = read('eslint.config.mjs');
 
   assert.equal(manifest.devDependencies.eslint, '^10.17.0');
   assert.equal(manifest.devDependencies['eslint-stylistic-airbnb'], '^3.2.0');
   assert.equal(manifest.devDependencies['@stylistic/eslint-plugin'], '^6.1.0');
+  assert.equal(manifest.devDependencies['@eslint/compat'], '^2.1.1');
   assert.equal(manifest.devDependencies['hermes-eslint'], '^0.37.0');
+  assert.equal(manifest.devDependencies['eslint-plugin-ft-flow'], '^3.0.11');
   assert.equal(manifest.devDependencies['eslint-plugin-react'], '^7.37.5');
   assert.equal(manifest.devDependencies['eslint-plugin-react-hooks'], '^7.1.1');
+  assert.equal(manifest.devDependencies['eslint-plugin-jsx-a11y'], '^6.10.2');
+  assert.equal(manifest.devDependencies['eslint-plugin-import-x'], '^4.20.5');
+  assert.equal(manifest.devDependencies['eslint-plugin-compat'], '^7.0.2');
+  assert.equal(manifest.devDependencies['eslint-plugin-promise'], '^7.3.0');
   assert.equal(manifest.devDependencies['eslint-config-prettier'], '^10.2.0');
   assert.equal(manifest.devDependencies.prettier, '^3.10.3');
   assert.equal(manifest.devDependencies['lint-staged'], '^17.7.1');
 
   assert.ok(config.includes("from 'hermes-eslint'"));
+  assert.ok(config.includes("from '@eslint/compat'"));
   assert.ok(config.includes("airbnb.configs['flat/compat']"));
+  assert.ok(config.includes("importX.configs['flat/recommended']"));
+  assert.ok(config.includes("promise.configs['flat/recommended']"));
+  assert.ok(config.includes("compat.configs['flat/recommended']"));
   assert.ok(config.includes('react.configs.flat.recommended'));
   assert.ok(config.includes('reactHooks.configs.flat.recommended'));
+  assert.ok(config.includes('jsxA11y.configs.recommended.rules'));
+  assert.ok(config.includes("'ft-flow/valid-syntax': 'error'"));
+  assert.ok(config.includes("version: '19.3'"));
   assert.ok(config.includes("from 'eslint-config-prettier/flat'"));
   assert.ok(!config.includes('babel-eslint'));
+
+  assert.equal(existsSync(new URL('../.eslintrc.js', import.meta.url)), false);
   assert.equal(manifest.devDependencies['babel-eslint'], undefined);
   assert.equal(manifest.devDependencies['eslint-config-airbnb'], undefined);
   assert.equal(manifest.devDependencies['eslint-config-erb'], undefined);
   assert.equal(manifest.devDependencies['eslint-plugin-flowtype'], undefined);
+  assert.equal(manifest.devDependencies['eslint-plugin-import'], undefined);
   assert.equal(manifest.devDependencies['eslint-plugin-prettier'], undefined);
   assert.equal(manifest.devDependencies.husky, undefined);
 });
-
 test('SwiftUI @main entry point is kept outside the special main.swift filename', () => {
   assert.equal(existsSync(new URL('../native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift', import.meta.url)), false);
   assert.ok(read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift').includes('@main'));
