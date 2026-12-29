@@ -473,6 +473,9 @@ test('Flow 0.353 checks app code without parsing obsolete third-party libdefs', 
   assert.equal(manifest.scripts['flow-check'], 'flow check');
   assert.equal(manifest.scripts['flow-install-definitions'], undefined);
   assert.ok(!config.includes('suppress_comment='));
+  assert.ok(config.includes('include_warnings=true'));
+  assert.ok(config.includes('[lints]'));
+  assert.ok(config.includes('missing-local-annot=warn'));
   assert.ok(!config.includes('esproposal.'));
   assert.ok(config.includes('node_modules/**'));
   assert.ok(config.includes('app/node_modules/**'));

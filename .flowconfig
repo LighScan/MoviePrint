@@ -23,3 +23,7 @@ module.name_mapper.extension='styl' -> 'internals/flow/CSSModule.js.flow'
 module.name_mapper.extension='scss' -> 'internals/flow/CSSModule.js.flow'
 module.name_mapper.extension='png' -> 'internals/flow/WebpackAsset.js.flow'
 module.name_mapper.extension='jpg' -> 'internals/flow/WebpackAsset.js.flow'
+include_warnings=true
+
+[lints]
+missing-local-annot=warn
