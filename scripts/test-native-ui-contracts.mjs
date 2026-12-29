@@ -157,6 +157,16 @@ test('native detection chart uses the React 19-compatible Chart.js v4/v6 APIs', 
   assert.ok(app.includes('data={this.state.chartData}'));
 });
 
+
+test('stable React utility and interaction packages are kept on current compatible releases', () => {
+  const dependencies = JSON.parse(read('package.json')).dependencies;
+  assert.equal(dependencies['core-js'], '^3.52.0');
+  assert.equal(dependencies.lodash, '^4.18.1');
+  assert.equal(dependencies['react-color'], '^2.19.3');
+  assert.equal(dependencies['react-draggable'], '^4.7.2');
+  assert.equal(dependencies['react-modal'], '^3.16.3');
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');

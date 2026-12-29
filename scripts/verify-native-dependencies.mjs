@@ -25,6 +25,18 @@ if (rootManifest.dependencies?.['chart.js'] !== '^4.6.4' ||
     rootManifest.dependencies?.['react-chartjs-2'] !== '^6.0.2') {
   throw new Error('The detection chart must use the current Chart.js and React wrapper versions.');
 }
+const compatibleUtilityVersions = {
+  'core-js': '^3.52.0',
+  lodash: '^4.18.1',
+  'react-color': '^2.19.3',
+  'react-draggable': '^4.7.2',
+  'react-modal': '^3.16.3',
+};
+for (const [name, version] of Object.entries(compatibleUtilityVersions)) {
+  if (rootManifest.dependencies?.[name] !== version) {
+    throw new Error(name + ' must be pinned to the current compatible release range ' + version);
+  }
+}
 if (rootManifest.dependencies?.['react-sortable-hoc']) {
   throw new Error('The retired react-sortable-hoc dependency must not be declared.');
 }
@@ -75,6 +87,17 @@ if (!hasLockSelector('@babel/core@^7.29.21')) {
 if (!hasLockSelector('chart.js@^4.6.4') ||
     !hasLockSelector('react-chartjs-2@^6.0.2')) {
   throw new Error('The lockfile must resolve the current Chart.js and React wrapper pair.');
+}
+for (const selector of [
+  'core-js@^3.52.0',
+  'lodash@^4.18.1',
+  'react-color@^2.19.3',
+  'react-draggable@^4.7.2',
+  'react-modal@^3.16.3',
+]) {
+  if (!hasLockSelector(selector)) {
+    throw new Error('The lockfile must resolve compatible dependency selector ' + selector);
+  }
 }
 if (!hasLockSelector('path-browserify@^1.0.1')) {
   throw new Error('The lockfile must include the browser path polyfill.');
