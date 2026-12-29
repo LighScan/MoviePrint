@@ -107,7 +107,9 @@ public actor MoviePrintMediaEngine {
     }
 
     private var sessions: [String: Session] = [:]
-    private var cancelledSceneScans = Set<String>()
+    private var activeSceneScanIDs: [String: UUID] = [:]
+    private var cancelledSceneScanIDs = Set<UUID>()
+    private var activeSceneReaders: [String: AVAssetReader] = [:]
     private let imageContext = CIContext(options: [.useSoftwareRenderer: false])
 
     public init() {}
@@ -122,6 +124,9 @@ public actor MoviePrintMediaEngine {
             throw MoviePrintMediaEngineError.fileNotFound
         }
 
+        if sessions[fileId] != nil {
+            cancelActiveSceneScan(fileId: fileId)
+        }
         if let previousSession = sessions.removeValue(forKey: fileId) {
             previousSession.generator.cancelAllCGImageGeneration()
         }
@@ -256,6 +261,7 @@ public actor MoviePrintMediaEngine {
     }
 
     public func closeSession(fileId: String) {
+        cancelActiveSceneScan(fileId: fileId)
         guard let session = sessions.removeValue(forKey: fileId) else {
             return
         }
@@ -263,10 +269,20 @@ public actor MoviePrintMediaEngine {
     }
 
     public func closeAllSessions() {
+        for fileId in Array(activeSceneScanIDs.keys) {
+            cancelActiveSceneScan(fileId: fileId)
+        }
         for session in sessions.values {
             session.generator.cancelAllCGImageGeneration()
         }
         sessions.removeAll()
+    }
+
+    private func cancelActiveSceneScan(fileId: String) {
+        if let scanID = activeSceneScanIDs[fileId] {
+            cancelledSceneScanIDs.insert(scanID)
+        }
+        activeSceneReaders[fileId]?.cancelReading()
     }
 
     /// Reads the movie sequentially and records the legacy per-frame metrics
@@ -282,10 +298,30 @@ public actor MoviePrintMediaEngine {
         progress: (@Sendable (Double) async -> Void)? = nil,
         previewScenes: (@Sendable ([MoviePrintScene]) async -> Void)? = nil
     ) async throws -> MoviePrintSceneScanResult {
+        // Each scan owns a token and reader. Closing a movie can therefore
+        // cancel the actual AVAssetReader, including while a callback yields
+        // control back to the WebKit bridge.
+        cancelActiveSceneScan(fileId: fileId)
+        let scanID = UUID()
+        activeSceneScanIDs[fileId] = scanID
+        var reader: AVAssetReader?
+        defer {
+            if activeSceneScanIDs[fileId] == scanID {
+                activeSceneScanIDs.removeValue(forKey: fileId)
+                if let reader, activeSceneReaders[fileId] === reader {
+                    activeSceneReaders.removeValue(forKey: fileId)
+                }
+            }
+            cancelledSceneScanIDs.remove(scanID)
+        }
+
         // A scene scan may be the first native media operation after importing
         // a saved MoviePrint. Open the source if thumbnails have not opened it.
         if sessions[fileId] == nil {
             _ = try await openSession(fileId: fileId, filePath: filePath)
+        }
+        if cancelledSceneScanIDs.contains(scanID) {
+            return MoviePrintSceneScanResult(frameCount: 0, records: [], cancelled: true)
         }
         guard let session = sessions[fileId] else {
             throw MoviePrintMediaEngineError.sessionNotFound
@@ -294,10 +330,9 @@ public actor MoviePrintMediaEngine {
             throw MoviePrintSceneDetectorError.invalidPixelBuffer
         }
 
-        cancelledSceneScans.remove(fileId)
-        defer { cancelledSceneScans.remove(fileId) }
-
-        let reader = try AVAssetReader(asset: session.asset)
+        let activeReader = try AVAssetReader(asset: session.asset)
+        reader = activeReader
+        activeSceneReaders[fileId] = activeReader
         let output = AVAssetReaderTrackOutput(
             track: session.track,
             outputSettings: [
@@ -305,13 +340,13 @@ public actor MoviePrintMediaEngine {
             ]
         )
         output.alwaysCopiesSampleData = false
-        guard reader.canAdd(output) else {
+        guard activeReader.canAdd(output) else {
             throw MoviePrintMediaEngineError.frameUnavailable("AVFoundation cannot create a frame-scan reader for this video.")
         }
-        reader.add(output)
-        guard reader.startReading() else {
+        activeReader.add(output)
+        guard activeReader.startReading() else {
             throw MoviePrintMediaEngineError.frameUnavailable(
-                reader.error?.localizedDescription ?? "AVFoundation could not start reading this video."
+                activeReader.error?.localizedDescription ?? "AVFoundation could not start reading this video."
             )
         }
 
@@ -327,8 +362,8 @@ public actor MoviePrintMediaEngine {
         var previewQueue: [MoviePrintScene] = []
 
         while let sampleBuffer = output.copyNextSampleBuffer() {
-            if cancelledSceneScans.contains(fileId) {
-                reader.cancelReading()
+            if cancelledSceneScanIDs.contains(scanID) || activeReader.status == .cancelled {
+                activeReader.cancelReading()
                 return MoviePrintSceneScanResult(frameCount: frameNumber, records: records, cancelled: true)
             }
 
@@ -403,12 +438,12 @@ public actor MoviePrintMediaEngine {
             }
         }
 
-        if cancelledSceneScans.contains(fileId) || reader.status == .cancelled {
+        if cancelledSceneScanIDs.contains(scanID) || activeReader.status == .cancelled {
             return MoviePrintSceneScanResult(frameCount: frameNumber, records: records, cancelled: true)
         }
-        if reader.status == .failed {
+        if activeReader.status == .failed {
             throw MoviePrintMediaEngineError.frameUnavailable(
-                reader.error?.localizedDescription ?? "AVFoundation failed while scanning the video."
+                activeReader.error?.localizedDescription ?? "AVFoundation failed while scanning the video."
             )
         }
         if let sceneStart = lastSceneCut, frameNumber > sceneStart,
@@ -424,11 +459,14 @@ public actor MoviePrintMediaEngine {
         if !previewQueue.isEmpty {
             await previewScenes?(previewQueue)
         }
+        if cancelledSceneScanIDs.contains(scanID) || activeReader.status == .cancelled {
+            return MoviePrintSceneScanResult(frameCount: frameNumber, records: records, cancelled: true)
+        }
         return MoviePrintSceneScanResult(frameCount: frameNumber, records: records, cancelled: false)
     }
 
     public func cancelSceneScan(fileId: String) {
-        cancelledSceneScans.insert(fileId)
+        cancelActiveSceneScan(fileId: fileId)
     }
 
     private func bgraPixels(from image: CGImage) throws -> [UInt8] {

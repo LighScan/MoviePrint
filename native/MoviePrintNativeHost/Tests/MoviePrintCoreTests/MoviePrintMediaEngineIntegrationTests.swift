@@ -68,6 +68,37 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
         await engine.closeSession(fileId: fileId)
     }
 
+    func testClosingSessionCancelsAnInProgressSceneScan() async throws {
+        let engine = MoviePrintMediaEngine()
+        let fileId = "native-close-active-scene-scan"
+        _ = try await engine.openSession(
+            fileId: fileId,
+            filePath: sampleMovieURL.path
+        )
+
+        let result = try await engine.scanScenes(
+            fileId: fileId,
+            filePath: sampleMovieURL.path,
+            sheetId: "native-close-active-scene-scan-sheet",
+            useRatio: false,
+            threshold: 6,
+            transform: MoviePrintTransform(),
+            detectionMethod: .meanAverage,
+            progress: { _ in
+                await engine.closeSession(fileId: fileId)
+            }
+        )
+
+        XCTAssertTrue(result.cancelled)
+        XCTAssertGreaterThan(result.frameCount, 0)
+        do {
+            _ = try await engine.metadata(fileId: fileId)
+            XCTFail("Closing the session should remove its media metadata.")
+        } catch MoviePrintMediaEngineError.sessionNotFound {
+            // Expected: closing a media session also cancels its active scan.
+        }
+    }
+
     func testRatioBasedFadeDetectionCanReadTheFinalDecodableFrame() async throws {
         let engine = MoviePrintMediaEngine()
         let fileId = "native-ratio-fade-detection-fixture"
