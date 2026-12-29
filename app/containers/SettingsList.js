@@ -79,6 +79,9 @@ type SettingsListState = {
 };
 
 type SettingsEvent = React.SyntheticEvent<HTMLElement>;
+type InputFocusEvent = {
+  currentTarget: HTMLInputElement | HTMLTextAreaElement,
+};
 type CheckboxChangeData = { checked: boolean };
 type ValueChangeData = { value: any };
 type ColorPickerId = 'moviePrintBackgroundColor' | 'frameninfoBackgroundColor' | 'frameinfoColor';
@@ -274,8 +277,8 @@ class SettingsList extends Component<SettingsListProps, SettingsListState> {
     });
   };
 
-  setFocusReference = (e: React.SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
-    const ref = e.currentTarget as HTMLInputElement | HTMLTextAreaElement;
+  setFocusReference = (e: InputFocusEvent): void => {
+    const ref = e.currentTarget;
     this.setState({
       focusReference: ref,
     });
