@@ -321,9 +321,7 @@ jobs:
           done
 
       - name: Test native Swift core on macOS
-        env:
-          MOVIEPRINT_FFMPEG_PATH: ${{ env.MOVIEPRINT_TEST_FFMPEG_PATH }}
-        run: swift test --package-path native/MoviePrintNativeHost
+        run: MOVIEPRINT_FFMPEG_PATH="$MOVIEPRINT_TEST_FFMPEG_PATH" swift test --package-path native/MoviePrintNativeHost
 
       - name: Download and verify pinned ARM64 FFmpeg for the app
         run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist
