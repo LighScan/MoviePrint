@@ -46,41 +46,6 @@ type FaceRectProps = FaceDisplayProps & {
   face: FaceData,
 };
 
-const AllFaces = ({
-  facesArray,
-  thumbWidth,
-  thumbHeight,
-  ageFilterEnabled,
-  uniqueFilterEnabled,
-  faceCountFilterEnabled,
-  faceOccurrenceFilterEnabled,
-  sizeFilterEnabled,
-  genderFilterEnabled,
-  isExpanded,
-  thumbHover = false,
-}: AllFacesProps): React.Node =>
-  facesArray.map(face => {
-    if (!face.faceIsHidden) {
-      return (
-        <FaceRect
-          key={face.faceId}
-          ageFilterEnabled={ageFilterEnabled}
-          uniqueFilterEnabled={uniqueFilterEnabled}
-          faceCountFilterEnabled={faceCountFilterEnabled}
-          faceOccurrenceFilterEnabled={faceOccurrenceFilterEnabled}
-          sizeFilterEnabled={sizeFilterEnabled}
-          genderFilterEnabled={genderFilterEnabled}
-          isExpanded={isExpanded}
-          face={face}
-          thumbWidth={thumbWidth}
-          thumbHeight={thumbHeight}
-          thumbHover={thumbHover}
-        />
-      );
-    }
-    return undefined;
-  });
-
 const FaceRect = ({
     face: { box, ...faceExceptForBox },
     thumbWidth,
@@ -178,6 +143,41 @@ const FaceRect = ({
       </>
     );
   };
+
+const AllFaces = ({
+  facesArray,
+  thumbWidth,
+  thumbHeight,
+  ageFilterEnabled,
+  uniqueFilterEnabled,
+  faceCountFilterEnabled,
+  faceOccurrenceFilterEnabled,
+  sizeFilterEnabled,
+  genderFilterEnabled,
+  isExpanded,
+  thumbHover = false,
+}: AllFacesProps): React.Node =>
+  facesArray.map(face => {
+    if (!face.faceIsHidden) {
+      return (
+        <FaceRect
+          key={face.faceId}
+          ageFilterEnabled={ageFilterEnabled}
+          uniqueFilterEnabled={uniqueFilterEnabled}
+          faceCountFilterEnabled={faceCountFilterEnabled}
+          faceOccurrenceFilterEnabled={faceOccurrenceFilterEnabled}
+          sizeFilterEnabled={sizeFilterEnabled}
+          genderFilterEnabled={genderFilterEnabled}
+          isExpanded={isExpanded}
+          face={face}
+          thumbWidth={thumbWidth}
+          thumbHeight={thumbHeight}
+          thumbHover={thumbHover}
+        />
+      );
+    }
+    return undefined;
+  });
 
 // Thumb.defaultProps = {
 //   controllersAreVisible: false,
