@@ -48,7 +48,9 @@ jobs:
           git diff --binary -- app > .flow-autofix/app-flow-annotations.patch
 
       - name: Type-check MoviePrint source with Flow
-        run: yarn flow-check
+        run: |
+          yarn flow version
+          yarn flow-check
 
       - name: Upload Flow auto-annotation patch for review
         if: always()

@@ -24,6 +24,10 @@ if (rootManifest.devDependencies?.['flow-bin'] !== '^0.340.0' ||
   throw new Error('Flow and flow-typed must use the current 0.353/4.2 toolchain.');
 }
 const flowConfig = fs.readFileSync('.flowconfig', 'utf8');
+if (flowConfig.includes('missing-local-annot=') || flowConfig.includes('suppress_comment=')) {
+  throw new Error('The Flow configuration contains lint/suppression options unsupported by Flow 0.340.');
+}
+
 if (!/^\\[libs\\]\\r?\\nflow-typed\\/\\r?$/m.test(flowConfig) ||
     flowConfig.includes('flow-typed/npm/**') ||
     flowConfig.includes('flow-typed/environments/**')) {
