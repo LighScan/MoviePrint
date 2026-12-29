@@ -255,7 +255,7 @@ jobs:
   swift-host:
     name: Test native core and package Apple Silicon app
     needs: [renderer-browser, renderer-tests]
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - name: Check out source
@@ -272,34 +272,21 @@ jobs:
         with:
           node-version: 22
 
-      - name: Verify the Intel macOS build runner
+      - name: Verify native Apple Silicon build runner
         run: |
           echo "Runner architecture: $(uname -m)"
           test "$(uname -s)" = "Darwin"
-          test "$(uname -m)" = "x86_64"
+          test "$(uname -m)" = "arm64"
           swift --version
           xcode-select -p
 
-      - name: Install host FFmpeg for native integration tests
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            brew install ffmpeg
-          fi
-          HOST_FFMPEG="$(command -v ffmpeg)"
-          test -x "$HOST_FFMPEG"
-          echo "MOVIEPRINT_TEST_FFMPEG_PATH=$HOST_FFMPEG" >> "$GITHUB_ENV"
-          "$HOST_FFMPEG" -version
-          "$HOST_FFMPEG" -hide_banner -formats 2>&1 | grep -qi matroska
-          "$HOST_FFMPEG" -hide_banner -formats 2>&1 | grep -qi ogv
-          "$HOST_FFMPEG" -hide_banner -codecs 2>&1 | grep -qi h264
-          "$HOST_FFMPEG" -hide_banner -codecs 2>&1 | grep -qi mpeg2video
-          "$HOST_FFMPEG" -hide_banner -encoders 2>&1 | grep -qi libvpx
-          "$HOST_FFMPEG" -hide_banner -encoders 2>&1 | grep -qi h264_videotoolbox
+      - name: Download and verify pinned ARM64 FFmpeg for native tests and app
+        run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist
 
-      - name: Create legacy-container integration fixtures
+      - name: Create legacy-container integration fixtures with native ARM64 FFmpeg
         run: |
           set -euo pipefail
-          FFMPEG="$MOVIEPRINT_TEST_FFMPEG_PATH"
+          FFMPEG="$PWD/ffmpeg-dist/ffmpeg"
           "$FFMPEG" -y -hide_banner -loglevel error \
             -i resources/test_files/test_movie_1.mp4 \
             -map 0:v:0 -an -c:v copy -f matroska \
@@ -320,18 +307,15 @@ jobs:
             test -s "resources/test_files/test_movie_1.$fixture"
           done
 
-      - name: Test native Swift core on macOS
-        run: MOVIEPRINT_FFMPEG_PATH="$MOVIEPRINT_TEST_FFMPEG_PATH" swift test --package-path native/MoviePrintNativeHost
+      - name: Run native Swift tests on Apple Silicon
+        run: MOVIEPRINT_FFMPEG_PATH="$PWD/ffmpeg-dist/ffmpeg" swift test --package-path native/MoviePrintNativeHost
 
-      - name: Download and verify pinned ARM64 FFmpeg for the app
-        run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist
+      - name: Build the native host on Apple Silicon
+        run: swift build --package-path native/MoviePrintNativeHost --configuration release
 
-      - name: Cross-compile the native host for Apple Silicon
-        run: swift build --package-path native/MoviePrintNativeHost --configuration release --arch arm64
-
-      - name: Enforce arm64-only host executable
+      - name: Enforce native arm64 host executable
         run: |
-          BIN_PATH="$(swift build --package-path native/MoviePrintNativeHost --configuration release --arch arm64 --show-bin-path)"
+          BIN_PATH="$(swift build --package-path native/MoviePrintNativeHost --configuration release --show-bin-path)"
           ARCHS="$(lipo -archs "$BIN_PATH/MoviePrintNativeHost")"
           echo "Built executable architectures: $ARCHS"
           test "$ARCHS" = "arm64"
