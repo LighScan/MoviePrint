@@ -63,7 +63,7 @@ const ThumbComponent = ({
     hidden = false,
     index,
     indexForId,
-    inputRefThumb,
+    inputRefThumb: inputRefThumbRef,
     sortableRef,
     sortableHandleRef,
     isDragging,
@@ -126,7 +126,7 @@ const ThumbComponent = ({
     return (
       <div
         ref={(element: HTMLDivElement | null) => {
-          if (inputRefThumb && typeof inputRefThumb === 'object') inputRefThumb.current = element;
+          if (inputRefThumbRef && typeof inputRefThumbRef === 'object') inputRefThumbRef.current = element;
           if (sortableRef) sortableRef(element);
         }}
         role="button"
