@@ -1221,19 +1221,23 @@ export const changeThumb = (sheetId, file, thumbId, newFrameNumber, frameSize = 
 
 // files
 export const removeMovieListItem = (fileId, filePath = undefined) => {
-  return dispatch => {
+  return async dispatch => {
     log.debug(`action: removeMovieListItem - ${fileId}`);
 
     if (platformRuntime.kind === 'native') {
       // Keep the security-scoped URL alive until AVFoundation has closed its decoder.
-      platformRuntime.closeMediaSession(fileId)
-        .catch(error => {
-          log.error('Could not close the removed movie media session:', error);
-        })
-        .then(() => (filePath ? platformRuntime.stopFileAccess(filePath) : undefined))
-        .catch(error => {
+      try {
+        await platformRuntime.closeMediaSession(fileId);
+      } catch (error) {
+        log.error('Could not close the removed movie media session:', error);
+      }
+      if (filePath) {
+        try {
+          await platformRuntime.stopFileAccess(filePath);
+        } catch (error) {
           log.error('Could not release the removed movie file access:', error);
-        });
+        }
+      }
     }
 
     // remove from file list
@@ -1535,7 +1539,7 @@ export const updateInOutPoint = (fileId, fadeInPoint, fadeOutPoint) => {
 };
 
 export const addMoviesToList = (files, clearList, filesToClear = []) => {
-  return dispatch => {
+  return async dispatch => {
     log.debug('action: addMoviesToList');
 
     // create array with new files
@@ -1563,7 +1567,9 @@ export const addMoviesToList = (files, clearList, filesToClear = []) => {
       return newFiles.slice();
     });
     if (clearList) {
-      dispatch(clearMovieList(filesToClear));
+      // Do not start opening the replacement batch until every previous decoder
+      // is closed and its security-scoped file access has been released.
+      await dispatch(clearMovieList(filesToClear));
     }
 
     dispatch({
@@ -1576,23 +1582,21 @@ export const addMoviesToList = (files, clearList, filesToClear = []) => {
 };
 
 export const clearMovieList = (filesToClear = []) => {
-  return dispatch => {
+  return async dispatch => {
     if (platformRuntime.kind === 'native') {
       // Release all file scopes only after the native host has closed its media readers.
-      platformRuntime.closeAllMediaSessions()
-        .catch(error => {
-          log.error('Could not close native movie sessions while clearing the list:', error);
-        })
-        .then(() => Promise.all(
-          filesToClear
-            .filter(file => file && file.path)
-            .map(file => platformRuntime.stopFileAccess(file.path).catch(error => {
-              log.error('Could not release a cleared movie file access:', error);
-            })),
-        ))
-        .catch(error => {
-          log.error('Could not finish native movie cleanup while clearing the list:', error);
-        });
+      try {
+        await platformRuntime.closeAllMediaSessions();
+      } catch (error) {
+        log.error('Could not close native movie sessions while clearing the list:', error);
+      }
+      await Promise.all(
+        filesToClear
+          .filter(file => file && file.path)
+          .map(file => platformRuntime.stopFileAccess(file.path).catch(error => {
+            log.error('Could not release a cleared movie file access:', error);
+          })),
+      );
     }
 
     dispatch({

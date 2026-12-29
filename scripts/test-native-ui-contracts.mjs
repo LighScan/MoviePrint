@@ -1191,3 +1191,16 @@ test('native movie cleanup keeps security-scoped file access until media readers
   assert.ok(clearAction.indexOf('closeAllMediaSessions()') < clearAction.indexOf('stopFileAccess(file.path)'));
   assert.ok(app.includes('closeAllMediaSessions()\n        .catch(error => log.error(error))\n        .then(() => Promise.all('));
 });
+
+
+test('Alt-drop waits for old native sessions and file scopes to release before adding the replacement batch', () => {
+  const actions = read('app/actions/index.js');
+  const addStart = actions.indexOf('export const addMoviesToList');
+  const clearCall = actions.indexOf('await dispatch(clearMovieList(filesToClear))', addStart);
+  const addDispatch = actions.indexOf("type: 'ADD_MOVIE_LIST_ITEMS'", addStart);
+  const clearStart = actions.indexOf('export const clearMovieList');
+  const clearSessionClose = actions.indexOf('await platformRuntime.closeAllMediaSessions()', clearStart);
+  const clearFileRelease = actions.indexOf('platformRuntime.stopFileAccess(file.path)', clearStart);
+  assert.ok(clearCall > addStart && addDispatch > clearCall);
+  assert.ok(clearSessionClose > clearStart && clearFileRelease > clearSessionClose);
+});
