@@ -438,7 +438,9 @@ test('native renderer is transpiled for the Safari version bundled with macOS 14
   const packageScript = read('scripts/package-native-macos.sh');
   assert.ok(!babel.includes('MOVIEPRINT_NATIVE_BUILD'), 'the renderer target must not depend on an Electron/native build flag');
   assert.ok(babel.includes("{ safari: '17' }"));
-  assert.ok(babel.includes("const targets = { safari: '17' };"));
+  assert.ok(babel.includes("targets: { safari: '17' }"));
+  assert.ok(babel.includes('setPublicClassFields: true'));
+  assert.ok(babel.includes("require('@babel/plugin-transform-class-properties')"));
   assert.ok(!babel.includes("require('electron/package.json')"));
   assert.ok(workflow.includes("MOVIEPRINT_NATIVE_BUILD: '1'"));
   assert.ok(packageScript.includes('MOVIEPRINT_NATIVE_BUILD=1 yarn build-renderer-native'));
