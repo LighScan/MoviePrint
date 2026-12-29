@@ -44,7 +44,7 @@ import extract from 'png-chunks-extract';
 import text from 'png-chunk-text';
 import { Zoom, ToastContainer, toast } from 'react-toastify';
 import axios from 'axios';
-import compareVersions from 'compare-versions';
+import { compareVersions } from 'compare-versions';
 import * as faceapi from 'face-api.js';
 import { resolveRendererRuntimeAdapter, subscribeNativeIPCEvent } from '../utils/runtimeAdapter';
 import {

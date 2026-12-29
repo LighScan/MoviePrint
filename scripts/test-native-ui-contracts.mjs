@@ -348,6 +348,24 @@ test('settings and floating-menu sliders use current rc-component slider and too
   assert.ok(!globalCss.includes("rc-slider/assets/index.css"));
 });
 
+
+test('UUID and semantic-version comparison use current ESM-compatible utility releases', () => {
+  const dependencies = JSON.parse(read('package.json')).dependencies;
+  const app = read('app/containers/App.js');
+  const thumbGrid = read('app/components/ThumbGrid.js');
+  const worker = read('app/containers/WorkerApp.js');
+
+  assert.equal(dependencies.uuid, '^14.0.3');
+  assert.equal(dependencies['compare-versions'], '^6.1.1');
+  for (const source of [app, thumbGrid, worker]) {
+    assert.ok(source.includes("import { v4 as uuidV4 } from 'uuid';"));
+    assert.ok(source.includes('uuidV4()'));
+  }
+  assert.ok(app.includes("import { compareVersions } from 'compare-versions';"));
+  assert.ok(app.includes('compareVersions(latestVersion, installedVersion)'));
+  assert.ok(!app.includes("import compareVersions from 'compare-versions';"));
+});
+
 test('native renderer is transpiled for the Safari version bundled with macOS 14 WKWebView', () => {
   const babel = read('babel.config.js');
   const workflow = read('.github/workflows/native-arm64.yml');
@@ -721,7 +739,7 @@ test('native-only cleanup retires unused Jest and development-server scaffolding
   assert.equal(manifest.dependencies['rc-tooltip'], undefined);
   assert.equal(manifest.dependencies['@rc-component/slider'], '^1.2.1');
   assert.equal(manifest.dependencies['@rc-component/tooltip'], '^1.5.2');
-  assert.equal(manifest.dependencies.uuid, '^8.3.2');
+  assert.equal(manifest.dependencies.uuid, '^14.0.3');
   assert.ok(!read('.eslintrc.js').includes('webpack'));
 });
 

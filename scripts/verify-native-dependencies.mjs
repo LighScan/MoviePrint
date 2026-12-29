@@ -59,6 +59,15 @@ for (const name of ['rc-slider', 'rc-tooltip']) {
     throw new Error(name + ' must not remain as a direct dependency after the slider migration.');
   }
 }
+const utilityVersions = {
+  uuid: '^14.0.3',
+  'compare-versions': '^6.1.1',
+};
+for (const [name, version] of Object.entries(utilityVersions)) {
+  if (rootManifest.dependencies?.[name] !== version) {
+    throw new Error(name + ' must use ' + version);
+  }
+}
 const compatibleUtilityVersions = {
   'core-js': '^3.52.0',
   lodash: '^4.18.1',
@@ -165,6 +174,11 @@ for (const selector of [
 ]) {
   if (!hasLockSelector(selector)) {
     throw new Error('The lockfile must resolve slider compatibility selector ' + selector);
+  }
+}
+for (const selector of ['uuid@^14.0.3', 'compare-versions@^6.1.1']) {
+  if (!hasLockSelector(selector)) {
+    throw new Error('The lockfile must resolve utility dependency selector ' + selector);
   }
 }
 for (const selector of [
