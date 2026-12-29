@@ -731,7 +731,7 @@ class App extends Component {
     runtimeEvents.on('error-savingMoviePrint', () => {
       return;
       if (this.state.savingMoviePrint) {
-        setTimeout(this.setState({ savingMoviePrint: false }), 1000); // adding timeout to prevent clicking multiple times
+        setTimeout(() => this.setState({ savingMoviePrint: false }), 1000); // adding timeout to prevent clicking multiple times
       }
       runtimeEvents.send('reload-workerWindow');
     });
@@ -1052,7 +1052,7 @@ class App extends Component {
       // ignore when saved file event was triggered from saving a single thumb
       if (!isSingleThumb) {
         if (this.state.savingMoviePrint) {
-          setTimeout(this.setState({ savingMoviePrint: false }), 1000); // adding timeout to prevent clicking multiple times
+          setTimeout(() => this.setState({ savingMoviePrint: false }), 1000); // adding timeout to prevent clicking multiple times
           // open file explorer if checked
           if (defaultOpenFileExplorerAfterSaving) {
             this.onOpenFileExplorer(path);
@@ -1073,20 +1073,18 @@ class App extends Component {
               };
             });
             log.debug(sheetsToPrint);
+            // Evaluate completion against the updated local array. React state is not
+            // guaranteed to be updated until after this event handler returns.
+            const completedSheets = sheetsToPrint.filter(item => item.status !== 'undefined');
+            const allSheetsSaved = completedSheets.every(item => item.status === 'done');
             this.setState({
               sheetsToPrint,
+              ...(allSheetsSaved && { savingAllMoviePrints: false }),
             });
-            // check if all files have been printed, then set savingAllMoviePrints to false
-            if (
-              this.state.sheetsToPrint.filter(item => item.status === 'done').length ===
-              this.state.sheetsToPrint.filter(item => item.status !== 'undefined').length
-            ) {
-              this.setState({ savingAllMoviePrints: false });
 
-              // open file explorer if checked
-              if (defaultOpenFileExplorerAfterSaving) {
-                this.onOpenFileExplorer(path);
-              }
+            // Open the export folder once the final eligible sheet is saved.
+            if (allSheetsSaved && defaultOpenFileExplorerAfterSaving) {
+              this.onOpenFileExplorer(path);
             }
           }
         }
@@ -1327,7 +1325,7 @@ class App extends Component {
             settings,
             visibilitySettings,
             getColumnCount(sheetsByFileId, sheetToPrint.fileId, sheetToPrint.sheetId, settings),
-            file.thumbCount,
+            tempFile.thumbCount,
             defaultMoviePrintWidth,
             sheetView === SHEET_VIEW.TIMELINEVIEW ? defaultMoviePrintWidth * defaultPaperAspectRatioInv : undefined,
             1,

@@ -1065,3 +1065,22 @@ test('Webpack 5 native CSS and Asset Modules preserve the renderer output contra
     assert.equal(manifest.devDependencies[dependency], undefined);
   }
 });
+
+
+test('save-all export uses the target movie and completes from the updated sheet list', () => {
+  const app = read('app/containers/App.js');
+  const saveEventStart = app.indexOf("runtimeEvents.on('received-saved-file'");
+  const saveEventEnd = app.indexOf("runtimeEvents.on('received-saved-file-error'", saveEventStart);
+  const saveEvent = app.slice(saveEventStart, saveEventEnd);
+  assert.ok(saveEvent.includes('setTimeout(() => this.setState({ savingMoviePrint: false }), 1000)'));
+  assert.ok(saveEvent.includes("const completedSheets = sheetsToPrint.filter(item => item.status !== 'undefined')"));
+  assert.ok(saveEvent.includes("completedSheets.every(item => item.status === 'done')"));
+  assert.ok(!saveEvent.includes('this.state.sheetsToPrint.filter'));
+
+  const saveAllStart = app.indexOf('if (sheetsToPrint.length !== 0)');
+  const scaleCallStart = app.indexOf('const scaleValueObject = getScaleValueObject(', saveAllStart);
+  const embedStart = app.indexOf('const dataToEmbed = prepareDataToExportOrEmbed(', scaleCallStart);
+  const scaleCall = app.slice(scaleCallStart, embedStart);
+  assert.ok(scaleCall.includes('tempFile.thumbCount'));
+  assert.ok(!scaleCall.includes('file.thumbCount'));
+});
