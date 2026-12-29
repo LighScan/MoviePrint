@@ -137,8 +137,6 @@ const compatibleUtilityVersions = {
   'core-js': '^3.52.0',
   lodash: '^4.18.1',
   'react-color': '^2.19.3',
-  'react-draggable': '^4.7.2',
-  'react-modal': '^3.16.3',
 };
 for (const [name, version] of Object.entries(compatibleUtilityVersions)) {
   if (rootManifest.dependencies?.[name] !== version) {
@@ -320,8 +318,6 @@ for (const selector of [
   'core-js@^3.52.0',
   'lodash@^4.18.1',
   'react-color@^2.19.3',
-  'react-draggable@^4.7.2',
-  'react-modal@^3.16.3',
 ]) {
   if (!hasLockSelector(selector)) {
     throw new Error('The lockfile must resolve compatible dependency selector ' + selector);
