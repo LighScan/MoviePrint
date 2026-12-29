@@ -1220,9 +1220,20 @@ export const changeThumb = (sheetId, file, thumbId, newFrameNumber, frameSize = 
 };
 
 // files
-export const removeMovieListItem = fileId => {
+export const removeMovieListItem = (fileId, filePath = undefined) => {
   return dispatch => {
     log.debug(`action: removeMovieListItem - ${fileId}`);
+
+    if (platformRuntime.kind === 'native') {
+      platformRuntime.closeMediaSession(fileId).catch(error => {
+        log.error('Could not close the removed movie media session:', error);
+      });
+      if (filePath) {
+        platformRuntime.stopFileAccess(filePath).catch(error => {
+          log.error('Could not release the removed movie file access:', error);
+        });
+      }
+    }
 
     // remove from file list
     dispatch({
@@ -1522,7 +1533,7 @@ export const updateInOutPoint = (fileId, fadeInPoint, fadeOutPoint) => {
   };
 };
 
-export const addMoviesToList = (files, clearList) => {
+export const addMoviesToList = (files, clearList, filesToClear = []) => {
   return dispatch => {
     log.debug('action: addMoviesToList');
 
@@ -1551,7 +1562,7 @@ export const addMoviesToList = (files, clearList) => {
       return newFiles.slice();
     });
     if (clearList) {
-      dispatch(clearMovieList());
+      dispatch(clearMovieList(filesToClear));
     }
 
     dispatch({
@@ -1563,8 +1574,21 @@ export const addMoviesToList = (files, clearList) => {
   };
 };
 
-export const clearMovieList = () => {
+export const clearMovieList = (filesToClear = []) => {
   return dispatch => {
+    if (platformRuntime.kind === 'native') {
+      platformRuntime.closeAllMediaSessions().catch(error => {
+        log.error('Could not close native movie sessions while clearing the list:', error);
+      });
+      filesToClear.forEach(file => {
+        if (file && file.path) {
+          platformRuntime.stopFileAccess(file.path).catch(error => {
+            log.error('Could not release a cleared movie file access:', error);
+          });
+        }
+      });
+    }
+
     dispatch({
       type: 'CLEAR_CURRENT_FILEID',
     });

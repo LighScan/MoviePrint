@@ -1115,3 +1115,25 @@ test('cancelling save-all prevents the component update loop from starting anoth
   assert.ok(queueEnd > queueStart);
   assert.ok(app.slice(queueStart, queueEnd).includes('if (sheetsToPrint.length !== 0)'));
 });
+
+
+test('native movie removal and clear release decoder sessions and file access', () => {
+  const app = read('app/containers/App.js');
+  const actions = read('app/actions/index.js');
+  assert.ok(actions.includes('platformRuntime.closeMediaSession(fileId)'));
+  assert.ok(actions.includes('platformRuntime.stopFileAccess(filePath)'));
+  assert.ok(actions.includes('platformRuntime.closeAllMediaSessions()'));
+  assert.ok(actions.includes('filesToClear.forEach(file =>'));
+  assert.ok(app.includes('dispatch(removeMovieListItem(fileId, file && file.path))'));
+  assert.ok(app.includes('dispatch(clearMovieList(files))'));
+  assert.ok(app.includes('platformRuntime.stopFileAccess(file.path)'));
+});
+
+test('Alt-drop replaces old pending imports and revokes old thumbnail object URLs', () => {
+  const app = read('app/containers/App.js');
+  const actions = read('app/actions/index.js');
+  assert.ok(app.includes('filesToLoad: clearList ? response : [...state.filesToLoad, ...response]'));
+  assert.ok(app.includes('this.clearObjectUrlObjects()'));
+  assert.ok(actions.includes('dispatch(clearMovieList(filesToClear))'));
+  assert.ok(app.includes('window.URL.revokeObjectURL(objectUrl)'));
+});

@@ -817,7 +817,8 @@ class App extends Component {
         this.setState({
           filesToLoad: copyOfFilesToLoad,
         });
-        dispatch(removeMovieListItem(fileId));
+        const failedFile = this.props.files.find(item => item.id === fileId);
+        dispatch(removeMovieListItem(fileId, failedFile && failedFile.path));
       }
     });
 
@@ -1501,7 +1502,15 @@ class App extends Component {
         .filter(unsubscribe => typeof unsubscribe === 'function')
         .forEach(unsubscribe => unsubscribe());
       platformRuntime.closeAllMediaSessions().catch(error => log.error(error));
+      (this.props.files || []).forEach(file => {
+        if (file.path) {
+          platformRuntime.stopFileAccess(file.path).catch(error => log.error(error));
+        }
+      });
     }
+    Object.values(this.state.objectUrlObjects).forEach(objectUrl => {
+      if (objectUrl) window.URL.revokeObjectURL(objectUrl);
+    });
     const { dispatch } = this.props;
 
     document.removeEventListener('keydown', this.handleKeyPress);
@@ -2068,7 +2077,7 @@ class App extends Component {
       if (preserveOnFailure) {
         return false;
       }
-      dispatch(removeMovieListItem(fileId));
+      dispatch(removeMovieListItem(fileId, filePath));
       this.setState(state => ({
         filesToLoad: state.filesToLoad.filter(item => item.id !== fileId),
         loadingFirstFile: false,
@@ -2103,23 +2112,20 @@ class App extends Component {
     // file match needs to be in sync with addMoviesToList() and accept !!!
     if (Array.from(droppedFiles).some(file => file.type.match('video.*') || file.name.match(/.divx|.mkv|.ogg|.VOB/i))) {
       dispatch(setDefaultSheetView(SHEET_VIEW.GRIDVIEW));
-      dispatch(addMoviesToList(droppedFiles, clearList))
+      dispatch(addMoviesToList(droppedFiles, clearList, files))
         .then(response => {
           // add a property to first movie indicating that it should be displayed when ready
           response[0].displayMe = true;
 
           // add newly dropped files to filesToLoad
-          this.setState(state => {
-            const addedToFilesToLoad = [...state.filesToLoad, ...response];
-            return {
-              filesToLoad: addedToFilesToLoad,
-            };
-          });
+          this.setState(state => ({
+            // Alt-drop starts a new import batch; do not retain queued movies
+            // from the library that was just cleared.
+            filesToLoad: clearList ? response : [...state.filesToLoad, ...response],
+          }));
 
           if (clearList) {
-            this.setState({
-              objectUrlObjects: {}, // clear objectUrlObjects
-            });
+            this.clearObjectUrlObjects();
           }
           log.debug(response);
           // showMovielist if more than one movie
@@ -4007,13 +4013,46 @@ class App extends Component {
     dispatch(setDefaultThumbInfo(value));
   };
 
-  onRemoveMovieListItem = fileId => {
-    const { dispatch } = this.props;
-    const { files } = this.props;
+  clearObjectUrlObjects = () => {
+    Object.values(this.state.objectUrlObjects).forEach(objectUrl => {
+      if (objectUrl) window.URL.revokeObjectURL(objectUrl);
+    });
+    this.setState({ objectUrlObjects: {} });
+  };
+
+  releaseObjectUrlsForFile = async (fileId, posterFrameId) => {
+    let frameIds = [];
+    try {
+      if (!imageDB.isOpen()) {
+        await imageDB.open();
+      }
+      frameIds = await imageDB.frameList.where('fileId').equals(fileId).primaryKeys();
+    } catch (error) {
+      log.error('Could not inspect cached thumbnail URLs before removing a movie:', error);
+    }
+
+    if (posterFrameId) frameIds.push(posterFrameId);
+    const frameIdSet = new Set(frameIds);
+    this.setState(state => {
+      const objectUrlObjects = { ...state.objectUrlObjects };
+      frameIdSet.forEach(frameId => {
+        if (objectUrlObjects[frameId]) {
+          window.URL.revokeObjectURL(objectUrlObjects[frameId]);
+          delete objectUrlObjects[frameId];
+        }
+      });
+      return { objectUrlObjects };
+    });
+  };
+
+  onRemoveMovieListItem = async fileId => {
+    const { dispatch, files } = this.props;
+    const file = files.find(item => item.id === fileId);
+    await this.releaseObjectUrlsForFile(fileId, file && file.posterFrameId);
     if (files.length === 1) {
       dispatch(hideMovielist());
     }
-    dispatch(removeMovieListItem(fileId));
+    dispatch(removeMovieListItem(fileId, file && file.path));
     // dispatch(setCurrentSheetId(newSheetId));
   };
 
@@ -4087,9 +4126,11 @@ class App extends Component {
     if (!file) return;
 
     if (platformRuntime.kind === 'native') {
+      let replacementPath;
       try {
         const replacement = await platformRuntime.chooseMovieReplacement(file.path);
         if (!replacement || !replacement.path) return;
+        replacementPath = replacement.path;
 
         const replacementInfo = await platformRuntime.getFileInfo(replacement.path);
         if (!replacementInfo) {
@@ -4107,12 +4148,14 @@ class App extends Component {
         );
         if (!loaded) {
           // openSession may have replaced the old decoder before the new file failed.
+          await platformRuntime.stopFileAccess(replacement.path).catch(accessError => log.error(accessError));
           await platformRuntime.openMediaSession(file.id, file.path).catch(restoreError => {
             log.error('Could not restore the original MoviePrint media session:', restoreError);
           });
           return;
         }
 
+        await platformRuntime.stopFileAccess(file.path).catch(accessError => log.error(accessError));
         dispatch(replaceFileDetails(
           fileId,
           replacement.path,
@@ -4128,6 +4171,9 @@ class App extends Component {
           this.setState({ fileIdToBeCaptured: fileId });
         }
       } catch (error) {
+        if (replacementPath) {
+          await platformRuntime.stopFileAccess(replacementPath).catch(accessError => log.error(accessError));
+        }
         log.error('Could not replace the MoviePrint source movie:', error);
         this.showMessage(
           'Could not replace movie: ' + (error.message || error),
@@ -4477,9 +4523,10 @@ ${exportObject}`;
   };
 
   onClearMovieList = () => {
-    const { dispatch } = this.props;
+    const { dispatch, files } = this.props;
+    this.clearObjectUrlObjects();
     dispatch(setView(VIEW.STANDARDVIEW));
-    dispatch(clearMovieList());
+    dispatch(clearMovieList(files));
     dispatch(hideMovielist());
     dispatch(hideSettings());
   };
