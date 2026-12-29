@@ -20,7 +20,12 @@ import { MENU_FOOTER_HEIGHT, MENU_HEADER_HEIGHT, SHEET_TYPE, TRANSFORMOBJECT_INI
 import { resolveRendererRuntimeAdapter } from '../utils/runtimeAdapter';
 
 const platformRuntime = resolveRendererRuntimeAdapter();
-const opencv = undefined;
+type OpenCVRuntime = {
+  COLOR_GRAY2RGBA: number,
+  COLOR_BGR2RGBA: number,
+};
+
+const opencv: OpenCVRuntime | void = undefined;
 
 type ScrubProps = {
   [string]: any,
@@ -312,6 +317,12 @@ class Scrub extends Component<ScrubProps, ScrubState> {
       return;
     }
 
+    // OpenCV is not bundled in the native renderer. Keep this legacy path inert
+    // unless both the runtime and a video instance are actually available.
+    if (!opencv || !opencvVideo) {
+      return;
+    }
+
     setPosition(opencvVideo, currentFrame, file.useRatio);
     const mat = opencvVideo.read();
 
@@ -326,11 +337,18 @@ class Scrub extends Component<ScrubProps, ScrubState> {
       );
       const matRGBA = img.channels === 1 ? img.cvtColor(opencv.COLOR_GRAY2RGBA) : img.cvtColor(opencv.COLOR_BGR2RGBA);
 
-      this.opencvVideoCanvasRef.height = img.rows;
-      this.opencvVideoCanvasRef.width = img.cols;
+      const canvas = this.opencvVideoCanvasRef;
+      if (!canvas) {
+        return;
+      }
+
+      canvas.height = img.rows;
+      canvas.width = img.cols;
       const imgData = new ImageData(new Uint8ClampedArray(matRGBA.getData()), img.cols, img.rows);
-      const ctx = this.opencvVideoCanvasRef.getContext('2d');
-      ctx.putImageData(imgData, 0, 0);
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.putImageData(imgData, 0, 0);
+      }
     }
   }
 
@@ -584,10 +602,6 @@ class Scrub extends Component<ScrubProps, ScrubState> {
     );
   }
 }
-
-Scrub.defaultProps = {
-  // thumbImageObjectUrl: empty,
-};
 
 Scrub.propTypes = {
   file: PropTypes.shape({
