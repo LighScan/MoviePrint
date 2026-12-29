@@ -71,15 +71,6 @@ const configureStore = (initialState) => {
     // });
   }, 1000));
 
-  if (module.hot) {
-    module.hot.accept(
-      '../reducers',
-      // eslint-disable-line global-require
-
-      () => store.replaceReducer(require('../reducers').default)
-    );
-  }
-
   return store;
 };
 

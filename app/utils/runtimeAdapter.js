@@ -8,8 +8,6 @@ const unsupported = (runtimeName, capability) =>
     ),
   );
 
-const fileNameFromPath = filePath => filePath.split(/[\\/]/).pop() || filePath;
-
 /**
  * Adapts native event payloads to the positional listener contract used by the UI.
  */

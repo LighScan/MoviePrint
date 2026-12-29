@@ -62,9 +62,11 @@ const walk = directory => fs.readdirSync(directory, { withFileTypes: true }).fla
   return entry.isDirectory() ? walk(fullPath) : [fullPath];
 });
 
-const declaredRuntimePackages = new Set([
+const declaredRendererPackages = new Set([
   ...Object.keys(rootManifest.dependencies || {}),
+  ...Object.keys(rootManifest.devDependencies || {}),
   ...Object.keys(manifests[1][1].dependencies || {}),
+  ...Object.keys(manifests[1][1].devDependencies || {}),
 ]);
 const builtinNames = new Set(builtinModules.map(name => name.replace(/^node:/, '')));
 const importPattern = /(?:from\s+|require\s*\(|import\s*\()\s*['"]([^'"]+)['"]/g;
@@ -77,7 +79,7 @@ for (const file of walk('app').filter(file => /\.(?:js|jsx|mjs|cjs)$/.test(file)
       ? specifier.split('/').slice(0, 2).join('/')
       : specifier.split('/')[0];
     if (builtinNames.has(packageName)) continue;
-    if (!declaredRuntimePackages.has(packageName)) {
+    if (!declaredRendererPackages.has(packageName)) {
       throw new Error(file + ' imports undeclared runtime dependency ' + packageName);
     }
   }

@@ -436,3 +436,13 @@ test('native-only cleanup retires unused Jest and development-server scaffolding
   assert.equal(manifest.dependencies.uuid, '^8.3.2');
   assert.ok(!read('.eslintrc.js').includes('webpack'));
 });
+
+test('native renderer removes the final hot-reload block and unused runtime helper', () => {
+  const developmentStore = read('app/store/configureStore.dev.js');
+  const runtimeAdapter = read('app/utils/runtimeAdapter.js');
+  const baseWebpack = read('configs/webpack.config.base.js');
+  assert.ok(!developmentStore.includes('module.hot'));
+  assert.ok(!runtimeAdapter.includes('fileNameFromPath'));
+  assert.ok(!baseWebpack.includes('filterDepWithoutEntryPoints'));
+  assert.ok(!baseWebpack.includes('possibleExternals'));
+});
