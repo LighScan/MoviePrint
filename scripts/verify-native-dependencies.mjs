@@ -64,8 +64,8 @@ const declaredRuntimePackages = new Set([
   ...Object.keys(manifests[1][1].dependencies || {}),
 ]);
 const builtinNames = new Set(builtinModules.map(name => name.replace(/^node:/, '')));
-const importPattern = /(?:from\\s+|require\\s*\\(|import\\s*\\()\\s*['"]([^'"]+)['"]/g;
-for (const file of walk('app').filter(file => /\\.(?:js|jsx|mjs|cjs)$/.test(file) && !file.endsWith('.test.js'))) {
+const importPattern = /(?:from\s+|require\s*\(|import\s*\()\s*['"]([^'"]+)['"]/g;
+for (const file of walk('app').filter(file => /\.(?:js|jsx|mjs|cjs)$/.test(file) && !file.endsWith('.test.js'))) {
   const source = fs.readFileSync(file, 'utf8');
   for (const match of source.matchAll(importPattern)) {
     const specifier = match[1];
