@@ -55,7 +55,11 @@ const saveThumb = (
           useAspectRatio: true,
         });
         if (!captured || !captured.base64) {
-          await platformRuntime.sendEvent('received-saved-file-error', 'Frame is empty');
+          const emptyFrameError = new Error('Frame is empty');
+          if (throwOnError) {
+            throw emptyFrameError;
+          }
+          await platformRuntime.sendEvent('received-saved-file-error', emptyFrameError.message);
           return null;
         }
         const result = await platformRuntime.writeBase64File(

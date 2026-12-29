@@ -1084,3 +1084,15 @@ test('save-all export uses the target movie and completes from the updated sheet
   assert.ok(scaleCall.includes('tempFile.thumbCount'));
   assert.ok(!scaleCall.includes('file.thumbCount'));
 });
+
+
+test('native individual-frame export propagates empty-frame failures during batch export', () => {
+  const saveThumb = read('app/utils/saveThumb.js');
+  const branchStart = saveThumb.indexOf('if (!captured || !captured.base64)');
+  const branchEnd = saveThumb.indexOf('const result = await platformRuntime.writeBase64File', branchStart);
+  const missingFrameBranch = saveThumb.slice(branchStart, branchEnd);
+  assert.ok(missingFrameBranch.includes('const emptyFrameError = new Error(\'Frame is empty\')'));
+  assert.ok(missingFrameBranch.includes('if (throwOnError)'));
+  assert.ok(missingFrameBranch.includes('throw emptyFrameError'));
+  assert.ok(missingFrameBranch.includes("sendEvent('received-saved-file-error', emptyFrameError.message)"));
+});
