@@ -51,13 +51,22 @@ export default merge(baseConfig, {
     },
 
     rules: [
-      // Preserve the existing distinction between global styles and CSS Modules.
+      // Stylesheets supplied by dependencies (Semantic UI, Toastify, fonts,
+      // and the slider) use global class names and must not be CSS Modules.
+      {
+        test: /\.css$/i,
+        include: /node_modules/,
+        type: 'css'
+      },
+
+      // Preserve MoviePrint's global stylesheet and component CSS Modules.
       {
         test: /\.global\.css$/i,
         type: 'css'
       },
       {
         test: /^((?!\.global).)*\.css$/i,
+        exclude: /node_modules/,
         type: 'css/module'
       },
 

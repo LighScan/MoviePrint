@@ -542,6 +542,8 @@ test('Webpack 5 native CSS and Asset Modules preserve the renderer output contra
   const globalCss = read('app/app.global.css');
   assert.ok(renderer.includes('css: true'));
   assert.ok(renderer.includes("type: 'css/module'"));
+  assert.ok(renderer.includes("include: /node_modules/"));
+  assert.ok(renderer.includes("exclude: /node_modules/"));
   assert.ok(renderer.includes("type: 'css'"));
   assert.ok(renderer.includes("localIdentName: '[name]__[local]__[hash:base64:5]'"));
   assert.ok(renderer.includes("cssFilename: '[name].css'"));
