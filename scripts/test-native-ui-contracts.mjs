@@ -1167,3 +1167,12 @@ test('unsupported and failed movie drops always clear the initial loading indica
   assert.ok(onDrop.includes('if (!Array.isArray(response) || response.length === 0)'));
   assert.ok(onDrop.includes('this.setState({ loadingFirstFile: false })'));
 });
+
+
+test('movie-import filter tolerates files with a missing MIME type', () => {
+  const app = read('app/containers/App.js');
+  const actions = read('app/actions/index.js');
+  assert.ok(app.includes("(file.type || '').match('video.*')"));
+  assert.ok(actions.includes("(files[key].type || '').match('video.*')"));
+  assert.ok(actions.includes("(files[key].name || '').match(/.divx|.mkv|.ogg|.VOB/i)"));
+});

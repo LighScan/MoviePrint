@@ -1541,7 +1541,7 @@ export const addMoviesToList = (files, clearList, filesToClear = []) => {
     const newFiles = [];
     Object.keys(files).map(key => {
       // file match need(s) to be in sync with onDrop() and accept in App.js !!!
-      if (files[key].type.match('video.*') || files[key].name.match(/.divx|.mkv|.ogg|.VOB/i)) {
+      if ((files[key].type || '').match('video.*') || (files[key].name || '').match(/.divx|.mkv|.ogg|.VOB/i)) {
         const id = uuidV4();
         const posterFrameId = uuidV4();
         const fileToAdd = {
