@@ -19,9 +19,6 @@
   "app/components/AllFaces.js": {
     "import-x/order": {
       "count": 1
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "app/components/EditTransformModal.js": {
