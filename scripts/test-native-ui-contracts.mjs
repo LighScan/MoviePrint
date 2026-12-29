@@ -290,24 +290,34 @@ test('Redux core, React bindings and thunk middleware use the current compatible
 });
 
 
-test('settings sliders use current rc-component slider and tooltip APIs', () => {
+test('settings and floating-menu sliders use current rc-component slider and tooltip APIs', () => {
   const dependencies = JSON.parse(read('package.json')).dependencies;
   const settings = read('app/containers/SettingsList.js');
+  const floatingMenu = read('app/components/FloatingMenu.js');
   const globalCss = read('app/app.global.css');
 
   assert.equal(dependencies['@rc-component/slider'], '^1.2.1');
   assert.equal(dependencies['@rc-component/tooltip'], '^1.5.2');
   assert.equal(dependencies['rc-slider'], undefined);
   assert.equal(dependencies['rc-tooltip'], undefined);
-  assert.ok(settings.includes("import Slider from '@rc-component/slider';"));
-  assert.ok(settings.includes("import Tooltip from '@rc-component/tooltip';"));
+  for (const source of [settings, floatingMenu]) {
+    assert.ok(source.includes("import Slider from '@rc-component/slider';"));
+    assert.ok(source.includes("import Tooltip from '@rc-component/tooltip';"));
+    assert.ok(source.includes('handleRender={renderSliderHandle}'));
+    assert.ok(source.includes('overlay={value}'));
+    assert.ok(source.includes('prefixCls="rc-tooltip"'));
+    assert.ok(source.includes('visible'));
+    assert.ok(source.includes('placement="top"'));
+    assert.ok(!source.includes('createSliderWithTooltip'));
+    assert.ok(!source.includes('handle={handle}'));
+    assert.ok(!source.includes("from 'rc-slider'"));
+    assert.ok(!source.includes("from 'rc-tooltip'"));
+  }
   assert.ok(settings.includes('<Slider {...props} handleRender={renderSliderHandle} />'));
-  assert.ok(settings.includes('overlay={value}'));
-  assert.ok(settings.includes('visible'));
-  assert.ok(settings.includes('placement="top"'));
-  assert.ok(!settings.includes('createSliderWithTooltip'));
-  assert.ok(!settings.includes('import { Handle'));
-  assert.ok(!settings.includes('handle={handle}'));
+  assert.ok(floatingMenu.includes('<Slider {...props} handleRender={renderSliderHandle} />'));
+  assert.ok(floatingMenu.includes('<Slider {...props} range handleRender={renderSliderHandle} />'));
+  assert.equal((floatingMenu.match(/<RangeWithTooltip/g) || []).length, 4);
+  assert.equal((floatingMenu.match(/onChangeComplete=/g) || []).length, 5);
   for (const dataTestId of [
     'columnCountSlider',
     'rowCountSlider',
@@ -323,8 +333,18 @@ test('settings sliders use current rc-component slider and tooltip APIs', () => 
   ]) {
     assert.ok(settings.includes(dataTestId), dataTestId + ' must remain wired');
   }
+  for (const dataTestId of [
+    'faceCountRangeSlider',
+    'ageRangeSlider',
+    'faceOccurrenceRangeSlider',
+    'sizeRangeSlider',
+    'faceUniquenessThresholdSlider',
+  ]) {
+    assert.ok(floatingMenu.includes(dataTestId), dataTestId + ' must remain wired');
+  }
   assert.ok(globalCss.includes("@rc-component/slider/assets/index.css"));
   assert.ok(globalCss.includes("@rc-component/tooltip/assets/bootstrap_white.css"));
+  assert.ok(globalCss.includes('.rc-tooltip {'));
   assert.ok(!globalCss.includes("rc-slider/assets/index.css"));
 });
 
@@ -698,7 +718,9 @@ test('native-only cleanup retires unused Jest and development-server scaffolding
     assert.equal(manifest.dependencies?.[dependency], undefined, dependency + ' is no longer used');
   }
   assert.equal(manifest.dependencies['prop-types'], '^15.8.1');
-  assert.equal(manifest.dependencies['rc-tooltip'], '^5.3.1');
+  assert.equal(manifest.dependencies['rc-tooltip'], undefined);
+  assert.equal(manifest.dependencies['@rc-component/slider'], '^1.2.1');
+  assert.equal(manifest.dependencies['@rc-component/tooltip'], '^1.5.2');
   assert.equal(manifest.dependencies.uuid, '^8.3.2');
   assert.ok(!read('.eslintrc.js').includes('webpack'));
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button, Checkbox, Divider, Dropdown, Popup, Radio } from 'semantic-ui-react';
-import Slider, { Handle, createSliderWithTooltip } from 'rc-slider';
-import Tooltip from 'rc-tooltip';
+import Slider from '@rc-component/slider';
+import Tooltip from '@rc-component/tooltip';
 import {
   FACE_UNIQUENESS_THRESHOLD,
   FACE_SIZE_THRESHOLD,
@@ -55,17 +55,24 @@ import icon4x4 from '../img/icon-4x4.svg';
 import icon5x5 from '../img/icon-5x5.svg';
 import icon6x6 from '../img/icon-6x6.svg';
 
-const SliderWithTooltip = createSliderWithTooltip(Slider);
-const Range = createSliderWithTooltip(Slider.Range);
+const renderSliderHandle = (handleNode, { value }) => (
+  <Tooltip
+    prefixCls="rc-tooltip"
+    overlay={value}
+    visible
+    placement="top"
+  >
+    {handleNode}
+  </Tooltip>
+);
 
-const handle = props => {
-  const { value, dragging, index, ...restProps } = props;
-  return (
-    <Tooltip prefixCls="rc-slider-tooltip" overlay={value} visible placement="top" key={index}>
-      <Handle value={value} {...restProps} />
-    </Tooltip>
-  );
-};
+const SliderWithTooltip = props => (
+  <Slider {...props} handleRender={renderSliderHandle} />
+);
+
+const RangeWithTooltip = props => (
+  <Slider {...props} range handleRender={renderSliderHandle} />
+);
 
 const FloatingMenu = ({
   currentSheetFilter,
@@ -395,7 +402,7 @@ const FloatingMenu = ({
                       });
                     }}
                   />
-                  <Range
+                  <RangeWithTooltip
                     data-tid="faceCountRangeSlider"
                     className={`${styles.slider} ${!faceCountFilter.enabled ? styles.dropDownItemHidden : ''}`}
                     disabled={!isFaceType || !faceCountFilter.enabled}
@@ -406,8 +413,8 @@ const FloatingMenu = ({
                       [FILTER_METHOD_FACECOUNT.MIN]: FILTER_METHOD_FACECOUNT.MIN,
                       [FILTER_METHOD_FACECOUNT.MAX]: 'max',
                     }}
-                    handle={handle}
-                    onAfterChange={value => {
+                    
+                    onChangeComplete={value => {
                       onFilterChange(FILTER_METHOD.FACECOUNT, {
                         ...faceCountFilter,
                         lower: value[0],
@@ -432,7 +439,7 @@ const FloatingMenu = ({
                       });
                     }}
                   />
-                  <Range
+                  <RangeWithTooltip
                     data-tid="ageRangeSlider"
                     className={`${styles.slider} ${!ageFilter.enabled ? styles.dropDownItemHidden : ''}`}
                     disabled={!isFaceType || !ageFilter.enabled}
@@ -443,8 +450,8 @@ const FloatingMenu = ({
                       [FILTER_METHOD_AGE.MIN]: FILTER_METHOD_AGE.MIN,
                       [FILTER_METHOD_AGE.MAX]: 'max',
                     }}
-                    handle={handle}
-                    onAfterChange={value => {
+                    
+                    onChangeComplete={value => {
                       onFilterChange(FILTER_METHOD.AGE, {
                         ...ageFilter,
                         lower: value[0],
@@ -471,7 +478,7 @@ const FloatingMenu = ({
                       });
                     }}
                   />
-                  <Range
+                  <RangeWithTooltip
                     data-tid="faceOccurrenceRangeSlider"
                     className={`${styles.slider} ${!faceOccurrenceFilter.enabled ? styles.dropDownItemHidden : ''}`}
                     disabled={!isFaceType || !faceOccurrenceFilter.enabled}
@@ -482,8 +489,8 @@ const FloatingMenu = ({
                       [FILTER_METHOD_FACEOCCURRENCE.MIN]: FILTER_METHOD_FACEOCCURRENCE.MIN,
                       [FILTER_METHOD_FACEOCCURRENCE.MAX]: 'max',
                     }}
-                    handle={handle}
-                    onAfterChange={value => {
+                    
+                    onChangeComplete={value => {
                       onFilterChange(FILTER_METHOD.FACEOCCURRENCE, {
                         ...faceOccurrenceFilter,
                         lower: value[0],
@@ -508,7 +515,7 @@ const FloatingMenu = ({
                       });
                     }}
                   />
-                  <Range
+                  <RangeWithTooltip
                     data-tid="sizeRangeSlider"
                     className={`${styles.slider} ${!sizeFilter.enabled ? styles.dropDownItemHidden : ''}`}
                     disabled={!isFaceType || !sizeFilter.enabled}
@@ -520,8 +527,8 @@ const FloatingMenu = ({
                       [FILTER_METHOD_FACESIZE.CLOSE]: 'close',
                       [FILTER_METHOD_FACESIZE.MAX]: 'max',
                     }}
-                    handle={handle}
-                    onAfterChange={value => {
+                    
+                    onChangeComplete={value => {
                       onFilterChange(FILTER_METHOD.FACESIZE, {
                         ...sizeFilter,
                         lower: value[0],
@@ -613,8 +620,8 @@ const FloatingMenu = ({
                       60: 'more unique faces | less unique faces   ',
                       // 70: 'similar',
                     }}
-                    handle={handle}
-                    onAfterChange={value => {
+                    
+                    onChangeComplete={value => {
                       const valueFloat = value / 100.0;
                       onChangeFaceUniquenessThreshold(valueFloat);
                       onFilterSheet(currentSheetFilter, undefined, undefined, valueFloat);

@@ -74,6 +74,13 @@ for (const [name, version] of Object.entries(compatibleUtilityVersions)) {
 if (rootManifest.dependencies?.['react-sortable-hoc']) {
   throw new Error('The retired react-sortable-hoc dependency must not be declared.');
 }
+for (const path of ['app/containers/SettingsList.js', 'app/components/FloatingMenu.js']) {
+  const source = fs.readFileSync(path, 'utf8');
+  if (source.includes("from 'rc-slider'") || source.includes("from 'rc-tooltip'") ||
+      source.includes('createSliderWithTooltip') || source.includes('handle={handle}')) {
+    throw new Error(path + ' still imports the retired slider/tooltip API.');
+  }
+}
 const forbiddenDirect = /^(?:electron(?:-|$)|devtron$|spectron(?:-|$)|node-sass$)/i;
 const obsoleteNative = new Set(['@tensorflow/tfjs-node', 'better-sqlite3', 'opencv4nodejs']);
 const retiredRendererTooling = new Set([

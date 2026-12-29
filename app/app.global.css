@@ -11,7 +11,7 @@
   src: url("./dist/Franchise-Bold.woff");
 }
 
-.rc-slider-tooltip {
+.rc-tooltip {
   z-index: 1000;
 }
 
