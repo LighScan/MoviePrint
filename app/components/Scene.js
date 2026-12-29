@@ -525,8 +525,6 @@ const Scene = React.memo(
   },
 );
 
-Scene.defaultProps = {};
-
 Scene.propTypes = {};
 
 export default Scene;

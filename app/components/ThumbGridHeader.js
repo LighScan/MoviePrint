@@ -159,8 +159,7 @@ const ThumbGridHeader = ({
   );
 };
 
-ThumbGridHeader.defaultProps = {
-};
+
 
 ThumbGridHeader.propTypes = {
   filePath: PropTypes.string.isRequired,

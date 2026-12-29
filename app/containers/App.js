@@ -5500,10 +5500,6 @@ const mapStateToProps = state => {
   };
 };
 
-App.contextTypes = {
-  store: PropTypes.object,
-};
-
 App.defaultProps = {
   currentFileId: undefined,
   currentSheetId: undefined,

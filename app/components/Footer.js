@@ -91,8 +91,6 @@ const Footer = ({
   );
 };
 
-Footer.defaultProps = {};
-
 Footer.propTypes = {
   file: PropTypes.object,
 };

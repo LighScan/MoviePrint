@@ -204,8 +204,7 @@ const Timeline = ({
   );
 };
 
-Timeline.defaultProps = {
-};
+
 
 Timeline.propTypes = {
 };

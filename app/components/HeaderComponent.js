@@ -125,10 +125,6 @@ const Header = ({
   );
 };
 
-Header.defaultProps = {
-  file: undefined,
-};
-
 Header.propTypes = {
   file: PropTypes.object,
 };

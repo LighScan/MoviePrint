@@ -135,8 +135,7 @@ const mapDispatchToProps = (dispatch, ownProps) => {
   };
 };
 
-SortedVisibleSceneGrid.contextTypes = {
-};
+
 
 SortedVisibleSceneGrid.defaultProps = {
   selectedThumbsArray: [],

@@ -1760,8 +1760,4 @@ class SettingsList extends Component {
   }
 }
 
-SettingsList.contextTypes = {
-  store: PropTypes.object,
-};
-
 export default SettingsList;

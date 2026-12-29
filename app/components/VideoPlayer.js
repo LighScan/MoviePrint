@@ -1434,13 +1434,6 @@ class VideoPlayer extends Component {
   }
 }
 
-VideoPlayer.contextTypes = {
-  thumbId: PropTypes.number,
-  positionRatio: PropTypes.number,
-  setNewFrame: PropTypes.func,
-  closeModal: PropTypes.func,
-};
-
 VideoPlayer.defaultProps = {
   file: {
     id: undefined,

@@ -282,10 +282,6 @@ const mapDispatchToProps = (dispatch, ownProps) => {
   };
 };
 
-SortedVisibleThumbGrid.contextTypes = {
-  store: PropTypes.object,
-};
-
 SortedVisibleThumbGrid.defaultProps = {
   currentSheetId: undefined,
   file: {},

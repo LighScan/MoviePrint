@@ -428,6 +428,40 @@ test('native sortable grids use dnd-kit and preserve MoviePrint reorder behaviou
   assert.ok(visibleThumbGrid.includes("import arrayMove from '../utils/arrayMove';"));
 });
 
+
+test('React 19 components receive dnd-kit refs and do not rely on retired function defaults or legacy context', () => {
+  const thumb = read('app/components/Thumb.js');
+  assert.ok(thumb.includes('sortableRef,'));
+  assert.ok(thumb.includes('sortableHandleRef,'));
+  assert.ok(thumb.includes('isDragging,'));
+  assert.ok(thumb.includes('controllersAreVisible = false'));
+  assert.ok(thumb.includes('hidden = false'));
+  assert.ok(thumb.includes('keyObject = {}'));
+  assert.ok(thumb.includes('onOver = null'));
+  assert.ok(thumb.includes('onSelect = null'));
+  assert.ok(thumb.includes('selected = false'));
+  assert.ok(!thumb.includes('Thumb.defaultProps'));
+
+  for (const path of [
+    'app/containers/App.js',
+    'app/components/VideoPlayer.js',
+    'app/containers/SettingsList.js',
+    'app/containers/VisibleSceneGrid.js',
+    'app/containers/VisibleThumbGrid.js',
+  ]) {
+    assert.ok(!read(path).includes('.contextTypes'), path + ' must not declare legacy contextTypes');
+  }
+  for (const path of [
+    'app/components/HeaderComponent.js',
+    'app/components/Footer.js',
+    'app/components/Timeline.js',
+    'app/components/ThumbGridHeader.js',
+    'app/components/Scene.js',
+  ]) {
+    assert.ok(!read(path).includes('.defaultProps'), path + ' must not use function-component defaultProps');
+  }
+});
+
 test('SwiftUI @main entry point is kept outside the special main.swift filename', () => {
   assert.equal(existsSync(new URL('../native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/main.swift', import.meta.url)), false);
   assert.ok(read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift').includes('@main'));
