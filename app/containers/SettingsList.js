@@ -69,11 +69,7 @@ type SettingsListProps = {
 type SettingsListState = {
   changeSceneCount: boolean,
   showSliders: boolean,
-  displayColorPicker: {
-    moviePrintBackgroundColor: boolean,
-    frameninfoBackgroundColor: boolean,
-    frameinfoColor: boolean,
-  },
+  displayColorPicker: { [string]: boolean },
   previewMoviePrintName: string,
   previewSingleThumbName: string,
   previewAllThumbsName: string,
@@ -279,7 +275,7 @@ class SettingsList extends Component<SettingsListProps, SettingsListState> {
   };
 
   setFocusReference = (e: React.SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
-    const ref = e.currentTarget;
+    const ref = (e.currentTarget: HTMLInputElement | HTMLTextAreaElement);
     this.setState({
       focusReference: ref,
     });
@@ -341,28 +337,28 @@ class SettingsList extends Component<SettingsListProps, SettingsListState> {
 
   onChangeColumnCountViaInput = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter') {
-      const value = limitRange(Math.floor(e.currentTarget.value), 1, 100);
+      const value = limitRange(Math.floor(Number(e.currentTarget.value)), 1, 100);
       this.props.onChangeColumn(value);
     }
   };
 
   onChangeColumnCountViaInputAndApply = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter') {
-      const value = limitRange(Math.floor(e.currentTarget.value), 1, 100);
+      const value = limitRange(Math.floor(Number(e.currentTarget.value)), 1, 100);
       this.props.onChangeColumnAndApply(value);
     }
   };
 
   onChangeRowViaInput = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter') {
-      const value = limitRange(Math.floor(e.currentTarget.value), 1, 100);
+      const value = limitRange(Math.floor(Number(e.currentTarget.value)), 1, 100);
       this.props.onChangeRow(value);
     }
   };
 
   onChangeTimelineViewSecondsPerRowViaInput = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter') {
-      const value = limitRange(Math.floor(e.currentTarget.value), 1, 20000); // 1 second to 5 hours
+      const value = limitRange(Math.floor(Number(e.currentTarget.value)), 1, 20000); // 1 second to 5 hours
       this.props.onChangeTimelineViewSecondsPerRow(value);
     }
   };
@@ -584,8 +580,10 @@ class SettingsList extends Component<SettingsListProps, SettingsListState> {
     } = settings;
     const fileFps = file !== undefined ? file.fps : 25;
     const minutes = file !== undefined ? frameCountToMinutes(file.frameCount, fileFps) : undefined;
-    const minutesRounded = Math.round(minutes);
-    const cutsPerMinuteRounded = Math.round((thumbCountTemp - 1) / minutes);
+    const minutesRounded = minutes === undefined ? 0 : Math.round(minutes);
+    const cutsPerMinuteRounded = minutes === undefined || minutes <= 0
+      ? 0
+      : Math.round((thumbCountTemp - 1) / minutes);
 
     const frameNumberOrTimecode = ['[FN]', '[TC]'];
     const defaultSingleThumbNameContainsFrameNumberOrTimeCode = frameNumberOrTimecode.some(item =>
