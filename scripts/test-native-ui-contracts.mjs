@@ -569,6 +569,8 @@ test('Webpack 5 native CSS and Asset Modules preserve the renderer output contra
   assert.ok(base.includes('fs: false'));
   assert.ok(base.includes("path: 'path-browserify'"));
   assert.ok(base.includes('fullySpecified: false'));
+  assert.ok(base.includes('include: /node_modules/'));
+  assert.ok(base.includes('test: /\\.m?js$/'));
   assert.equal(manifest.devDependencies['path-browserify'], '^1.0.1');
   assert.ok(renderer.includes("type: 'css/auto'"));
   assert.ok(renderer.includes('normalize-css-data-uris-loader.cjs'));

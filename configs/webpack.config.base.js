@@ -17,6 +17,15 @@ export default {
 
   module: {
     rules: [
+      // Babel Runtime and Semantic UI publish ESM with extensionless relative
+      // imports. Match Webpack 4's resolution for dependencies only.
+      {
+        test: /\.m?js$/,
+        include: /node_modules/,
+        resolve: {
+          fullySpecified: false
+        }
+      },
       {
         test: /\.jsx?$/,
         exclude: /node_modules/,
