@@ -8,9 +8,12 @@ import {
 } from '../utils/utils';
 import { MENU_HEADER_HEIGHT, MENU_FOOTER_HEIGHT } from '../utils/constants';
 
-class SortedFileList extends Component {
+type SortedFileListProps = {
+  [string]: any,
+};
 
-  render() {
+class SortedFileList extends Component<SortedFileListProps, void> {
+  render(): React.Node {
     const { files, settings, posterobjectUrlObjects, visibilitySettings } = this.props;
 
     return (
