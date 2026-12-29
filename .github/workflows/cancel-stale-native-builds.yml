@@ -18,12 +18,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          CURRENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          # This cleanup workflow may start after a newer push. Always keep
+          # the build for the branch's current HEAD, not the SHA that triggered
+          # this cleanup workflow.
           for attempt in 1 2 3 4 5; do
+            branch_head="$(gh api "repos/$GH_REPO/branches/macos-native-arm64" --jq '.commit.sha')"
             runs="$(gh run list --workflow native-arm64.yml --branch macos-native-arm64 --limit 50 --json databaseId,headSha,status,createdAt)"
-            keep_id="$(jq -r --arg sha "$CURRENT_SHA" '[.[] | select(.headSha == $sha)] | sort_by(.createdAt) | last | .databaseId // empty' <<<"$runs")"
+            keep_id="$(jq -r --arg sha "$branch_head" '[.[] | select(.headSha == $sha)] | sort_by(.createdAt) | last | .databaseId // empty' <<<"$runs")"
             if [[ -n "$keep_id" ]]; then
               break
             fi
@@ -31,11 +34,11 @@ jobs:
           done
 
           if [[ -z "${keep_id:-}" ]]; then
-            echo "No native build run found for current commit; leaving queued runs untouched."
+            echo "No native build run found for the branch's current HEAD; leaving queued runs untouched."
             exit 0
           fi
 
-          echo "Keeping native build run $keep_id for commit $CURRENT_SHA."
+          echo "Keeping native build run $keep_id for current branch HEAD $branch_head."
           jq -r --argjson keep "$keep_id" '
             .[]
             | select(.databaseId != $keep)
