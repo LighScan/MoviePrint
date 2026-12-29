@@ -452,3 +452,11 @@ test('native Webpack base config retains the Babel loader for JSX', () => {
   assert.ok(baseWebpack.includes('test: /\\.jsx?$/,'), 'JSX files must match the Babel loader rule');
   assert.ok(baseWebpack.includes("loader: 'babel-loader'"));
 });
+
+test('browser renderer does not bundle Node filesystem code for face-api.js', () => {
+  const baseWebpack = read('configs/webpack.config.base.js');
+  const appActions = read('app/actions/index.js');
+  assert.ok(baseWebpack.includes("node: {\n    fs: 'empty'"));
+  assert.ok(!appActions.includes("from 'uuid/v4'"));
+  assert.ok(appActions.includes("v4 as uuidV4"));
+});

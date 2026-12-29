@@ -24,6 +24,12 @@ export default {
     ]
   },
 
+  // face-api.js ships a Node-only adapter as a static dependency; the browser
+  // runtime selects its Web API adapter, so keep Node's filesystem out of WKWebView.
+  node: {
+    fs: 'empty'
+  },
+
   output: {
     path: path.join(__dirname, '..', 'app'),
     libraryTarget: 'commonjs2'
