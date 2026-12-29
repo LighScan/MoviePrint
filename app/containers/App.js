@@ -817,7 +817,8 @@ class App extends Component {
         this.setState({
           filesToLoad: copyOfFilesToLoad,
         });
-        const failedFile = this.props.files.find(item => item.id === fileId);
+        const { files: latestFiles } = this.props;
+        const failedFile = latestFiles.find(item => item.id === fileId);
         dispatch(removeMovieListItem(fileId, failedFile && failedFile.path));
       }
     });
@@ -1200,7 +1201,7 @@ class App extends Component {
   componentDidUpdate(prevProps, prevState) {
     // log.debug('App.js componentDidUpdate');
     const { dispatch } = this.props;
-    const { filesToLoad, sheetsToPrint, sheetsToUpdate } = this.state;
+    const { filesToLoad, sheetsToPrint, sheetsToUpdate, savingAllMoviePrints } = this.state;
     const { files, file, settings, sheetsByFileId, visibilitySettings } = this.props;
     const {
       defaultMoviePrintWidth,
@@ -1243,7 +1244,7 @@ class App extends Component {
 
     // check if all files have been initially loaded (have gotten file details like frameCount)
     console.log(filesToLoad);
-    if (filesToLoad.length === 0 && this.state.savingAllMoviePrints) {
+    if (filesToLoad.length === 0 && savingAllMoviePrints) {
       // Stop advancing the batch immediately when the user cancels or an export fails.
       if (sheetsToPrint.length !== 0) {
         const filesToUpdateStatus = [];
@@ -1497,21 +1498,22 @@ class App extends Component {
   }
 
   componentWillUnmount() {
+    const { files } = this.props;
+    const { objectUrlObjects } = this.state;
     if (platformRuntime.kind === 'native') {
       [this.unsubscribeNativeFileDrop, this.unsubscribeNativeFileDragEntered, this.unsubscribeNativeFileDragExited]
         .filter(unsubscribe => typeof unsubscribe === 'function')
         .forEach(unsubscribe => unsubscribe());
       platformRuntime.closeAllMediaSessions().catch(error => log.error(error));
-      (this.props.files || []).forEach(file => {
+      (files || []).forEach(file => {
         if (file.path) {
           platformRuntime.stopFileAccess(file.path).catch(error => log.error(error));
         }
       });
     }
-    Object.values(this.state.objectUrlObjects).forEach(objectUrl => {
+    Object.values(objectUrlObjects).forEach(objectUrl => {
       if (objectUrl) window.URL.revokeObjectURL(objectUrl);
     });
-    const { dispatch } = this.props;
 
     document.removeEventListener('keydown', this.handleKeyPress);
     document.removeEventListener('keyup', this.handleKeyUp);
@@ -4014,7 +4016,8 @@ class App extends Component {
   };
 
   clearObjectUrlObjects = () => {
-    Object.values(this.state.objectUrlObjects).forEach(objectUrl => {
+    const { objectUrlObjects } = this.state;
+    Object.values(objectUrlObjects).forEach(objectUrl => {
       if (objectUrl) window.URL.revokeObjectURL(objectUrl);
     });
     this.setState({ objectUrlObjects: {} });

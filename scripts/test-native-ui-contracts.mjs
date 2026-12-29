@@ -1137,3 +1137,13 @@ test('Alt-drop replaces old pending imports and revokes old thumbnail object URL
   assert.ok(actions.includes('dispatch(clearMovieList(filesToClear))'));
   assert.ok(app.includes('window.URL.revokeObjectURL(objectUrl)'));
 });
+
+
+test('new native resource cleanup paths follow the existing React destructuring lint convention', () => {
+  const app = read('app/containers/App.js');
+  assert.ok(app.includes('const { files: latestFiles } = this.props'));
+  assert.ok(app.includes('const { files } = this.props;\n    const { objectUrlObjects } = this.state;'));
+  assert.ok(app.includes('const { objectUrlObjects } = this.state;'));
+  assert.ok(app.includes('savingAllMoviePrints } = this.state'));
+  assert.ok(!app.includes('if (filesToLoad.length === 0 && this.state.savingAllMoviePrints)'));
+});
