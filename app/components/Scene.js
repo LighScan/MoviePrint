@@ -44,8 +44,7 @@ const DragHandle = React.memo(({ width, height, sceneId, handleRef }: DragHandle
   />
 ));
 
-const Scene = React.memo(
-  ({
+const SceneComponent = ({
     allowSceneToBeSelected,
     aspectRatioInv,
     borderRadius,
@@ -533,8 +532,9 @@ const Scene = React.memo(
         </div>
       </div>
     );
-  },
-) as React.ComponentType<SceneProps>;
+};
+
+const Scene: React.ComponentType<SceneProps> = React.memo(SceneComponent);
 
 Scene.propTypes = {};
 
