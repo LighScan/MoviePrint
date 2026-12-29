@@ -446,3 +446,9 @@ test('native renderer removes the final hot-reload block and unused runtime help
   assert.ok(!baseWebpack.includes('filterDepWithoutEntryPoints'));
   assert.ok(!baseWebpack.includes('possibleExternals'));
 });
+
+test('native Webpack base config retains the Babel loader for JSX', () => {
+  const baseWebpack = read('configs/webpack.config.base.js');
+  assert.ok(baseWebpack.includes('test: /\\.jsx?$/,'), 'JSX files must match the Babel loader rule');
+  assert.ok(baseWebpack.includes("loader: 'babel-loader'"));
+});
