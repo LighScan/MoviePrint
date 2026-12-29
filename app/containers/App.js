@@ -1211,7 +1211,15 @@ class App extends Component {
     } = settings;
     const { visibilityFilter } = visibilitySettings;
 
-    if (filesToLoad.length !== 0 && prevState.filesToLoad.length !== filesToLoad.length) {
+    const firstQueuedFileChanged = (
+      filesToLoad.length > 0 &&
+      prevState.filesToLoad.length > 0 &&
+      prevState.filesToLoad[0].id !== filesToLoad[0].id
+    );
+    if (
+      filesToLoad.length !== 0 &&
+      (prevState.filesToLoad.length !== filesToLoad.length || firstQueuedFileChanged)
+    ) {
       if (platformRuntime.kind === 'native') {
         const firstFile = filesToLoad[0];
         this.loadNativeMovie(firstFile.id, firstFile.path, firstFile.posterFrameId);

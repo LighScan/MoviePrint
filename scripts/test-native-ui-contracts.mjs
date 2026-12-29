@@ -1134,6 +1134,8 @@ test('Alt-drop replaces old pending imports and revokes old thumbnail object URL
   const app = read('app/containers/App.js');
   const actions = read('app/actions/index.js');
   assert.ok(app.includes('filesToLoad: clearList ? response : [...state.filesToLoad, ...response]'));
+  assert.ok(app.includes('prevState.filesToLoad[0].id !== filesToLoad[0].id'));
+  assert.ok(app.includes('firstQueuedFileChanged'));
   assert.ok(app.includes('this.clearObjectUrlObjects()'));
   assert.ok(actions.includes('dispatch(clearMovieList(filesToClear))'));
   assert.ok(app.includes('window.URL.revokeObjectURL(objectUrl)'));
