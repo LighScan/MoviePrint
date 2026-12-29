@@ -470,7 +470,7 @@ test('Flow uses the current checker, current libdef CLI, and supported project c
   const flowTypedConfig = JSON.parse(read('flow-typed.config.json'));
   assert.equal(manifest.devDependencies['flow-bin'], '^0.353.0');
   assert.equal(manifest.devDependencies['flow-typed'], '^4.2.0');
-  assert.equal(manifest.scripts['flow-check'], 'flow check --max-workers 2');
+  assert.equal(manifest.scripts['flow-check'], 'flow check');
   assert.equal(manifest.scripts['flow-install-definitions'], 'flow-typed install');
   assert.ok(!config.includes('esproposal.'));
   assert.deepEqual(flowTypedConfig.env, [
