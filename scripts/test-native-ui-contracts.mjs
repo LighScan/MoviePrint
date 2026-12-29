@@ -780,9 +780,11 @@ test('Flow types the scene controls and sortable scene grid state boundary', () 
   const scrub = read('app/components/Scrub.js');
   const faces = read('app/components/AllFaces.js');
   const fileListElement = read('app/components/FileListElement.js');
-  assert.ok(scene.includes('type SceneEvent ='));
+  assert.ok(scene.includes('type SceneProps ='));
+  assert.ok(scene.includes('type DragHandleProps ='));
+  assert.ok(scene.includes('}: SceneProps) => {'));
   for (const handler of ['onForwardWithStop', 'onBackWithStop', 'onSelectWithStop', 'onOverWithStop']) {
-    assert.ok(scene.includes(`function ${handler}(e: SceneEvent)`), handler);
+    assert.ok(scene.includes(`function ${handler}(e: any)`), handler);
   }
   assert.ok(sceneGrid.includes('Component<SceneGridProps, SceneGridState>'));
   assert.ok(scrub.includes('Component<ScrubProps, ScrubState>'));
