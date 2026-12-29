@@ -55,6 +55,9 @@ for (const packageName of ['opencv4nodejs@', 'better-sqlite3@', '@tensorflow/tfj
 }
 
 const walk = directory => fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+  if (entry.isDirectory() && ['node_modules', 'dist', '.git'].includes(entry.name)) {
+    return [];
+  }
   const fullPath = path.join(directory, entry.name);
   return entry.isDirectory() ? walk(fullPath) : [fullPath];
 });
