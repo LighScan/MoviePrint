@@ -42,7 +42,7 @@ jobs:
           set -uo pipefail
           mkdir -p .flow-autofix
           while IFS= read -r -d '' file; do
-            if ! grep -Eq '^[[:space:]]*(//|/\\*)[[:space:]]*@flow([[:space:]]|$)' "$file"; then
+            if ! grep -Eq '^[[:space:]]*(//|/\*)[[:space:]]*@flow([[:space:]]|$)' "$file"; then
               continue
             fi
             echo "Applying Flow local-annotation autofix to $file"
@@ -51,7 +51,7 @@ jobs:
             if [ "$result" -ne 0 ]; then
               echo "Flow could not autofix $file (exit $result); retaining the original diagnostics."
             fi
-          done < <(find app -type f \\( -name '*.js' -o -name '*.jsx' \\) -print0)
+          done < <(find app -type f \( -name '*.js' -o -name '*.jsx' \) -print0)
           git diff --binary -- app > .flow-autofix/app-flow-annotations.patch
 
       - name: Type-check MoviePrint source with Flow
