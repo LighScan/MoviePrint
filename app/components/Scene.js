@@ -58,7 +58,7 @@ const SceneComponent = ({
     hidden,
     index,
     indexForId,
-    inputRefThumb,
+    inputRefThumb: inputRefThumbRef,
     sortableRef,
     sortableHandleRef,
     isDragging,
@@ -243,7 +243,7 @@ const SceneComponent = ({
     return (
       <div
         ref={element => {
-          if (inputRefThumb && typeof inputRefThumb === 'object') inputRefThumb.current = element;
+          if (inputRefThumbRef && typeof inputRefThumbRef === 'object') inputRefThumbRef.current = element;
           if (sortableRef) sortableRef(element);
         }}
         role="button"
