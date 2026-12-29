@@ -1,0 +1,17 @@
+{
+  "env": [
+    "node",
+    "geometry",
+    "html",
+    "streams",
+    "web-animations",
+    "dom",
+    "bom",
+    "cssom",
+    "serviceworkers",
+    "jsx"
+  ],
+  "workspaces": [
+    "app"
+  ]
+}

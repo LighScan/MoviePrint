@@ -13,7 +13,9 @@
     "postlint-fix": "prettier --ignore-path .eslintignore --single-quote --write '**/*.{js,jsx,json,html,css,less,scss,yml}'",
     "precommit": "lint-staged",
     "test": "node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs scripts/test-dnd-migration.mjs",
-    "test-watch": "node --experimental-default-type=module --test --watch scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs scripts/test-dnd-migration.mjs"
+    "test-watch": "node --experimental-default-type=module --test --watch scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs scripts/test-dnd-migration.mjs",
+    "flow-check": "flow check --max-workers 2",
+    "flow-install-definitions": "flow-typed install"
   },
   "browserslist": {
     "production": [
@@ -90,8 +92,8 @@
     "eslint-plugin-promise": "^4.2.1",
     "eslint-plugin-react": "^7.18.0",
     "fbjs-scripts": "^1.0.1",
-    "flow-bin": "^0.117.0",
-    "flow-typed": "^2.5.1",
+    "flow-bin": "^0.353.0",
+    "flow-typed": "^4.2.0",
     "husky": "^4.2.1",
     "lint-staged": "^10.0.7",
     "prettier": "^1.14.2",
