@@ -621,7 +621,7 @@ test('unsupported video containers use a bundled LGPL FFmpeg fallback', () => {
   assert.ok(ffmpegBuild.includes('--enable-nonfree'));
   assert.ok(workflow.includes('Test native core and package Apple Silicon app'));
   assert.ok(!workflow.includes('swift-tests:'), 'native tests and packaging must use one macOS runner');
-  assert.ok(workflow.includes('runs-on: macos-15-intel'));
+  assert.ok(workflow.includes('runs-on: macos-26-intel'));
   assert.ok(!workflow.includes('runs-on: macos-15\\n'), 'the flaky Apple Silicon runner queue is not required');
   assert.ok(workflow.includes('test "$(uname -m)" = "x86_64"'));
   assert.ok(workflow.includes('MOVIEPRINT_FFMPEG_PATH="$MOVIEPRINT_TEST_FFMPEG_PATH" swift test'));
