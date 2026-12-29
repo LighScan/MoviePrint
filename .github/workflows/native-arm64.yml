@@ -197,69 +197,6 @@ jobs:
           NODE
           node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs scripts/test-native-ui-contracts.mjs
 
-  swift-tests:
-    name: Test native core and bundled ARM64 FFmpeg on Apple Silicon
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Verify native Apple Silicon test runner
-        run: |
-          echo "Runner architecture: $(uname -m)"
-          test "$(uname -m)" = "arm64"
-
-      - name: Download and verify pinned ARM64 FFmpeg runtime
-        run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist
-
-      - name: Create legacy-container integration fixtures with bundled FFmpeg
-        run: |
-          set -euo pipefail
-          FFMPEG="$PWD/ffmpeg-dist/ffmpeg"
-          "$FFMPEG" -y -hide_banner -loglevel error \
-            -i resources/test_files/test_movie_1.mp4 \
-            -map 0:v:0 -an -c:v copy -f matroska \
-            resources/test_files/test_movie_1.mkv
-          "$FFMPEG" -y -hide_banner -loglevel error \
-            -i resources/test_files/test_movie_1.mp4 \
-            -map 0:v:0 -an -c:v libvpx -deadline realtime -cpu-used 8 \
-            -b:v 500k -f ogv resources/test_files/test_movie_1.ogg
-          "$FFMPEG" -y -hide_banner -loglevel error \
-            -i resources/test_files/test_movie_1.mp4 \
-            -map 0:v:0 -an -c:v mpeg2video -q:v 5 -f mpeg \
-            resources/test_files/test_movie_1.vob
-          "$FFMPEG" -y -hide_banner -loglevel error \
-            -i resources/test_files/test_movie_1.mp4 \
-            -map 0:v:0 -an -c:v mpeg4 -q:v 5 -f avi \
-            resources/test_files/test_movie_1.divx
-          for fixture in mkv ogg vob divx; do
-            test -s "resources/test_files/test_movie_1.$fixture"
-          done
-
-      - name: Verify bundled FFmpeg formats and codecs
-        run: |
-          FFMPEG="$PWD/ffmpeg-dist/ffmpeg"
-          "$FFMPEG" -hide_banner -formats 2>&1 | grep -qi matroska
-          "$FFMPEG" -hide_banner -formats 2>&1 | grep -qi ogv
-          "$FFMPEG" -hide_banner -codecs 2>&1 | grep -qi h264
-          "$FFMPEG" -hide_banner -codecs 2>&1 | grep -qi mpeg2video
-          "$FFMPEG" -hide_banner -encoders 2>&1 | grep -qi libvpx
-          "$FFMPEG" -hide_banner -encoders 2>&1 | grep -qi h264_videotoolbox
-
-      - name: Test native core and bundled ARM64 FFmpeg
-        run: MOVIEPRINT_FFMPEG_PATH="$PWD/ffmpeg-dist/ffmpeg" swift test --package-path native/MoviePrintNativeHost
-
-      - name: Upload verified FFmpeg runtime for app packaging
-        uses: actions/upload-artifact@v7
-        with:
-          name: movieprint-ffmpeg-arm64
-          path: ffmpeg-dist/
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
-
-
   commit-compatible-dependencies:
     name: Commit refreshed compatible dependency versions
     needs: [renderer-browser]
@@ -316,10 +253,10 @@ jobs:
           git push origin "HEAD:$GH_REF_NAME"
 
   swift-host:
-    name: Build and package native macOS app (arm64)
+    name: Test native core and package Apple Silicon app
     needs: [renderer-browser, renderer-tests]
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -330,15 +267,12 @@ jobs:
           name: movieprint-renderer-assets
           path: app/dist
 
-      - name: Download and verify pinned ARM64 FFmpeg runtime
-        run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist
-
       - name: Set up Node for package asset verification
         uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      - name: Verify the macOS cross-compilation toolchain
+      - name: Verify the Intel macOS build runner
         run: |
           echo "Runner architecture: $(uname -m)"
           test "$(uname -s)" = "Darwin"
@@ -346,7 +280,55 @@ jobs:
           swift --version
           xcode-select -p
 
-      - name: Cross-compile native host for Apple Silicon
+      - name: Install host FFmpeg for native integration tests
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            brew install ffmpeg
+          fi
+          HOST_FFMPEG="$(command -v ffmpeg)"
+          test -x "$HOST_FFMPEG"
+          echo "MOVIEPRINT_TEST_FFMPEG_PATH=$HOST_FFMPEG" >> "$GITHUB_ENV"
+          "$HOST_FFMPEG" -version
+          "$HOST_FFMPEG" -hide_banner -formats 2>&1 | grep -qi matroska
+          "$HOST_FFMPEG" -hide_banner -formats 2>&1 | grep -qi ogv
+          "$HOST_FFMPEG" -hide_banner -codecs 2>&1 | grep -qi h264
+          "$HOST_FFMPEG" -hide_banner -codecs 2>&1 | grep -qi mpeg2video
+          "$HOST_FFMPEG" -hide_banner -encoders 2>&1 | grep -qi libvpx
+          "$HOST_FFMPEG" -hide_banner -encoders 2>&1 | grep -qi h264_videotoolbox
+
+      - name: Create legacy-container integration fixtures
+        run: |
+          set -euo pipefail
+          FFMPEG="$MOVIEPRINT_TEST_FFMPEG_PATH"
+          "$FFMPEG" -y -hide_banner -loglevel error \
+            -i resources/test_files/test_movie_1.mp4 \
+            -map 0:v:0 -an -c:v copy -f matroska \
+            resources/test_files/test_movie_1.mkv
+          "$FFMPEG" -y -hide_banner -loglevel error \
+            -i resources/test_files/test_movie_1.mp4 \
+            -map 0:v:0 -an -c:v libvpx -deadline realtime -cpu-used 8 \
+            -b:v 500k -f ogv resources/test_files/test_movie_1.ogg
+          "$FFMPEG" -y -hide_banner -loglevel error \
+            -i resources/test_files/test_movie_1.mp4 \
+            -map 0:v:0 -an -c:v mpeg2video -q:v 5 -f mpeg \
+            resources/test_files/test_movie_1.vob
+          "$FFMPEG" -y -hide_banner -loglevel error \
+            -i resources/test_files/test_movie_1.mp4 \
+            -map 0:v:0 -an -c:v mpeg4 -q:v 5 -f avi \
+            resources/test_files/test_movie_1.divx
+          for fixture in mkv ogg vob divx; do
+            test -s "resources/test_files/test_movie_1.$fixture"
+          done
+
+      - name: Test native Swift core on macOS
+        env:
+          MOVIEPRINT_FFMPEG_PATH: ${{ env.MOVIEPRINT_TEST_FFMPEG_PATH }}
+        run: swift test --package-path native/MoviePrintNativeHost
+
+      - name: Download and verify pinned ARM64 FFmpeg for the app
+        run: bash scripts/fetch-ffmpeg-macos-arm64.sh ffmpeg-dist
+
+      - name: Cross-compile the native host for Apple Silicon
         run: swift build --package-path native/MoviePrintNativeHost --configuration release --arch arm64
 
       - name: Enforce arm64-only host executable
@@ -371,6 +353,7 @@ jobs:
           plutil -lint release/MoviePrint.app/Contents/Info.plist
           codesign --verify --deep --strict release/MoviePrint.app
           test "$(lipo -archs release/MoviePrint.app/Contents/MacOS/MoviePrintNativeHost)" = "arm64"
+          test "$(lipo -archs release/MoviePrint.app/Contents/Resources/ffmpeg/ffmpeg)" = "arm64"
           ditto -c -k --sequesterRsrc --keepParent release/MoviePrint.app release/MoviePrint-macos-arm64.zip
 
       - name: Upload native macOS ARM64 development build
