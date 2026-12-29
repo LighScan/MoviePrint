@@ -2,12 +2,13 @@
 import configureStoreDev from './configureStore.dev';
 import configureStoreProd from './configureStore.prod';
 
-const selectedConfigureStore =
+type ConfigureStoreFunction = (initialState?: any) => any;
 
+const configureStoreFactory: ConfigureStoreFunction =
   process.env.NODE_ENV === 'production'
-    ? configureStoreProd
-    : configureStoreDev;
+    ? configureStoreProd.configureStore
+    : configureStoreDev.configureStore;
 
-export const { configureStore } = selectedConfigureStore;
+export const configureStore = configureStoreFactory;
 
 
