@@ -1109,7 +1109,7 @@ test('save-all marks only the sheet whose thumbnail capture actually finished', 
 
 test('cancelling save-all prevents the component update loop from starting another sheet', () => {
   const app = read('app/containers/App.js');
-  const queueStart = app.indexOf('if (filesToLoad.length === 0 && this.state.savingAllMoviePrints)');
+  const queueStart = app.indexOf('if (filesToLoad.length === 0 && savingAllMoviePrints)');
   const queueEnd = app.indexOf('    // run if there was a change in the sheetsToUpdate array', queueStart);
   assert.ok(queueStart >= 0);
   assert.ok(queueEnd > queueStart);
