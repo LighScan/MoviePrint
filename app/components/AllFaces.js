@@ -8,6 +8,44 @@ import React from 'react';
 // import { SHEET_TYPE, VIEW } from '../utils/constants';
 import styles from './ThumbGrid.css';
 
+type FaceBox = {
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+};
+
+type FaceData = {
+  faceId: string | number,
+  faceIsHidden?: boolean,
+  faceOccurrence?: number,
+  size?: number,
+  age?: number,
+  gender?: string,
+  box: FaceBox,
+};
+
+type FaceDisplayProps = {
+  thumbWidth: number,
+  thumbHeight: number,
+  ageFilterEnabled: boolean,
+  uniqueFilterEnabled: boolean,
+  faceCountFilterEnabled: boolean,
+  faceOccurrenceFilterEnabled: boolean,
+  sizeFilterEnabled: boolean,
+  genderFilterEnabled: boolean,
+  isExpanded: boolean,
+  thumbHover?: boolean,
+};
+
+type AllFacesProps = FaceDisplayProps & {
+  facesArray: Array<FaceData>,
+};
+
+type FaceRectProps = FaceDisplayProps & {
+  face: FaceData,
+};
+
 const AllFaces = ({
   facesArray,
   thumbWidth,
@@ -20,7 +58,7 @@ const AllFaces = ({
   genderFilterEnabled,
   isExpanded,
   thumbHover = false,
-}) =>
+}: AllFacesProps): React.Node =>
   facesArray.map(face => {
     if (!face.faceIsHidden) {
       return (
@@ -56,7 +94,7 @@ const FaceRect = React.memo(
     genderFilterEnabled,
     isExpanded,
     thumbHover,
-  }) => {
+  }: FaceRectProps): React.Node => {
     const left = box.x * thumbWidth;
     const top = box.y * thumbHeight;
     const width = box.width * thumbWidth;

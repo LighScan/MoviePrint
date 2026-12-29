@@ -1,11 +1,36 @@
 // @flow
 import React, { useEffect, useRef, useState } from 'react';
+import type { Node } from 'react';
 import PropTypes from 'prop-types';
 import { Button, Image, Input, Icon, Popup, Dropdown, Label } from 'semantic-ui-react';
 import { truncate, truncatePath, frameCountToTimeCode, formatBytes, sanitizeString } from '../utils/utils';
 import styles from './FileList.css';
 import stylesPop from './Popup.css';
 import { EXPORT_FORMAT_OPTIONS, SHEET_TYPE, SHEET_VIEW } from '../utils/constants';
+
+type FileListElementProps = {
+  [string]: any,
+  fileId: string,
+  name: string,
+  path: string,
+  size: number,
+  fps?: number,
+  frameCount?: number,
+  width?: number,
+  height?: number,
+  currentFileId?: string,
+  currentSheetId?: string,
+  objectUrl?: string,
+  fileMissingStatus?: boolean,
+  fileScanStatus?: boolean,
+  sheetsObject: { [string]: any },
+};
+
+type InputState = {
+  isRenaming: string | boolean,
+  isHovering: string | boolean,
+  [string]: any,
+};
 
 const FileListElement = ({
   currentFileId,
@@ -36,15 +61,15 @@ const FileListElement = ({
   sheetsObject,
   size,
   width,
-}) => {
-  const inputRef = useRef(null);
-  const [input, setInput] = useState({
+}: FileListElementProps): Node => {
+  const inputRef = useRef<any>(null);
+  const [input, setInput] = useState<InputState>({
     isRenaming: false, // initial state
     isHovering: false, // initial state
   });
   const sheetsArray = Object.getOwnPropertyNames(sheetsObject);
 
-  const onSubmitMoviePrintName = (e, sheetId) => {
+  const onSubmitMoviePrintName = (e: any, sheetId: string): void => {
     // console.log(e.currentTarget.value);
     if (e.key === 'Enter' || e.key === undefined) {
       const value = sanitizeString(e.target.value);
@@ -66,7 +91,7 @@ const FileListElement = ({
     }
   }, [input.isRenaming]);
 
-  const onStartRenameClickWithStop = (e, sheetId) => {
+  const onStartRenameClickWithStop = (e: any, sheetId: string): void => {
     e.stopPropagation();
     let valueToSet;
     if (input.isRenaming === sheetId) {
@@ -80,7 +105,7 @@ const FileListElement = ({
     });
   };
 
-  const onMouseEnterElement = (e, sheetId) => {
+  const onMouseEnterElement = (e: any, sheetId: string): void => {
     e.stopPropagation();
     // let valueToSet;
     // if (input.isHovering === sheetId) {
@@ -94,7 +119,7 @@ const FileListElement = ({
     });
   };
 
-  const onMouseLeaveElement = (e, sheetId) => {
+  const onMouseLeaveElement = (e: any): void => {
     e.stopPropagation();
     // let valueToSet;
     // if (input.isHovering === sheetId) {
@@ -108,7 +133,7 @@ const FileListElement = ({
     });
   };
 
-  function getSheetIcon(sheetView) {
+  function getSheetIcon(sheetView: string): string {
     switch (sheetView) {
       case SHEET_VIEW.GRIDVIEW:
         return 'grid layout';
@@ -119,62 +144,62 @@ const FileListElement = ({
     }
   }
 
-  function onRemoveMovieListItemClickWithStop(e, fileId) {
+  function onRemoveMovieListItemClickWithStop(e: any, fileId: string): void {
     e.stopPropagation();
     onRemoveMovieListItem(fileId);
   }
 
-  function onSheetClickWithStop(e, fileId, sheetId, sheetView) {
+  function onSheetClickWithStop(e: any, fileId: string, sheetId: string, sheetView: string): void {
     e.stopPropagation();
     onSetSheetClick(fileId, sheetId, sheetView);
   }
 
-  function onChangeSheetViewClickWithStop(e, fileId, sheetId, sheetView) {
+  function onChangeSheetViewClickWithStop(e: any, fileId: string, sheetId: string, sheetView: string): void {
     e.stopPropagation();
     onChangeSheetViewClick(fileId, sheetId, sheetView);
   }
 
-  function onConvertToIntervalBasedClickWithStop(e, fileId, sheetId) {
+  function onConvertToIntervalBasedClickWithStop(e: any, fileId: string, sheetId: string): void {
     e.stopPropagation();
     onConvertToIntervalBasedClick(fileId, sheetId);
   }
 
-  function onDuplicateSheetClickWithStop(e, fileId, sheetId) {
+  function onDuplicateSheetClickWithStop(e: any, fileId: string, sheetId: string): void {
     e.stopPropagation();
     onDuplicateSheetClick(fileId, sheetId);
   }
 
-  function onExportSheetClickWithStop(e, fileId, sheetId, exportType) {
+  function onExportSheetClickWithStop(e: any, fileId: string, sheetId: string, exportType: string): void {
     e.stopPropagation();
     onExportSheetClick(fileId, sheetId, exportType, fps);
   }
 
-  function onDeleteSheetClickWithStop(e, fileId, sheetId) {
+  function onDeleteSheetClickWithStop(e: any, fileId: string, sheetId: string): void {
     e.stopPropagation();
     onDeleteSheetClick(fileId, sheetId);
   }
 
-  function onFileListElementClickWithStop(e, fileId) {
+  function onFileListElementClickWithStop(e: any, fileId: string): void {
     e.stopPropagation();
     onFileListElementClick(fileId);
   }
 
-  function onScanMovieListItemClickWithStop(e, fileId) {
+  function onScanMovieListItemClickWithStop(e: any, fileId: string): void {
     e.stopPropagation();
     onScanMovieListItemClick(fileId);
   }
 
-  function onAddIntervalSheetClickWithStop(e, fileId) {
+  function onAddIntervalSheetClickWithStop(e: any, fileId: string): void {
     e.stopPropagation();
     onAddIntervalSheetClick(fileId);
   }
 
-  function onEditTransformListItemClickWithStop(e, fileId) {
+  function onEditTransformListItemClickWithStop(e: any, fileId: string): void {
     e.stopPropagation();
     onEditTransformListItemClick(fileId);
   }
 
-  function onReplaceMovieListItemClickWithStop(e, fileId) {
+  function onReplaceMovieListItemClickWithStop(e: any, fileId: string): void {
     e.stopPropagation();
     onReplaceMovieListItemClick(fileId);
   }
