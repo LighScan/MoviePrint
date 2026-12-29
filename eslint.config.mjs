@@ -111,6 +111,11 @@ export default [
       'ft-flow/union-intersection-spacing': ['error', 'always'],
       'ft-flow/use-flow-type': 'error',
       'ft-flow/valid-syntax': 'error',
+
+      // Flow is the source of truth for component prop types in these files;
+      // eslint-plugin-react's PropTypes rule cannot reliably infer Hermes Flow ASTs.
+      'react/prop-types': 'off',
+      'react/no-unused-prop-types': 'off',
     },
   },
 
@@ -123,13 +128,34 @@ export default [
   // Existing MoviePrint conventions and React 19 adjustments.
   {
     rules: {
+      // Preserve the project-specific legacy ERB overrides.
+      'arrow-parens': 'off',
+      'comma-dangle': 'off',
+      'consistent-return': 'off',
+      'no-console': 'off',
+      'no-multi-assign': 'off',
+      'no-use-before-define': 'off',
       'react/require-default-props': 'off',
       'react/default-props-match-prop-types': 'off',
       'react/function-component-definition': 'off',
       'react/jsx-filename-extension': 'off',
       'react/jsx-no-bind': 'off',
       'react/jsx-props-no-spreading': 'off',
+      'react/prefer-stateless-function': 'off',
       'react/react-in-jsx-scope': 'off',
+      'react/static-property-placement': 'off',
+      'react/sort-comp': [
+        'error',
+        {
+          order: [
+            'type-annotations',
+            'static-methods',
+            'lifecycle',
+            'everything-else',
+            'render',
+          ],
+        },
+      ],
     },
   },
 
