@@ -64,7 +64,7 @@ import getScaleValueObject from '../utils/getScaleValueObject';
 
 const renderSliderHandle = (handleNode, { value }) => (
   <Tooltip
-    prefixCls="rc-slider-tooltip"
+    prefixCls="rc-tooltip"
     overlay={value}
     visible
     placement="top"
