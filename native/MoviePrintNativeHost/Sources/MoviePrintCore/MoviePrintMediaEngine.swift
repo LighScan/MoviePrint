@@ -104,6 +104,7 @@ public actor MoviePrintMediaEngine {
         let metadata: MoviePrintProbedMedia
         let sourceURL: URL
         let playbackURL: URL
+        let sourceModificationDate: Date?
     }
 
     private var sessions: [String: Session] = [:]
@@ -122,6 +123,16 @@ public actor MoviePrintMediaEngine {
         let sourceURL = URL(fileURLWithPath: filePath)
         guard FileManager.default.fileExists(atPath: sourceURL.path) else {
             throw MoviePrintMediaEngineError.fileNotFound
+        }
+
+        // Import, playback and thumbnail capture can request the same movie
+        // concurrently. Removing its decoder before an await strands pending reads.
+        if let current = sessions[fileId],
+           current.sourceURL == sourceURL.standardizedFileURL,
+           let modified = current.sourceModificationDate,
+           modified == (try? sourceURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate),
+           FileManager.default.fileExists(atPath: current.playbackURL.path) {
+            return current.metadata
         }
 
         if sessions[fileId] != nil {
@@ -221,6 +232,12 @@ public actor MoviePrintMediaEngine {
         var firstFrameActualTime = CMTime.zero
         do {
             _ = try generator.copyCGImage(at: .zero, actualTime: &firstFrameActualTime)
+            // A remux can decode its first keyframe yet fail the seek used for
+            // the import poster. Reject it here while transcoding is available.
+            if url != sourceURL, url.lastPathComponent.hasSuffix("-remux.mp4"), frameCount > 1 {
+                let posterTime = CMTime(seconds: Double(frameCount / 2) / nominalFrameRate, preferredTimescale: 60_000)
+                _ = try generator.copyCGImage(at: posterTime, actualTime: nil)
+            }
         } catch {
             throw MoviePrintMediaEngineError.frameUnavailable(error.localizedDescription)
         }
@@ -239,7 +256,8 @@ public actor MoviePrintMediaEngine {
             generator: generator,
             metadata: metadata,
             sourceURL: sourceURL.standardizedFileURL,
-            playbackURL: url.standardizedFileURL
+            playbackURL: url.standardizedFileURL,
+            sourceModificationDate: try? sourceURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         )
         return metadata
     }

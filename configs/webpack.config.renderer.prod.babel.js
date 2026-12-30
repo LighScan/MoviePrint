@@ -162,7 +162,9 @@ export default merge(baseConfig, {
   // Production Webpack defaults minify JavaScript and native CSS. E2E builds
   // deliberately disable minimization to keep tests and diagnostics readable.
   optimization: {
-    minimize: !process.env.E2E_BUILD
+    // Webpack 5.114 compression miscompiles dnd-kit's manager guard on import.
+    // Keep identifier mangling and CSS minification while preserving JS expressions.
+    minimize: process.env.E2E_BUILD ? false : { javascript: { compress: false } }
   },
 
   plugins: [

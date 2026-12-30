@@ -55,14 +55,6 @@
   dependencies:
     "@babel/types" "^7.29.17"
 
-"@babel/helper-builder-react-jsx@^7.29.17":
-  version "7.29.17"
-  resolved "https://registry.yarnpkg.com/@babel/helper-builder-react-jsx/-/helper-builder-react-jsx-7.29.17.tgz#a7b2cb89a16ae2ee366a328cd53f12882c4a5165"
-  integrity sha512-zuXRxQKX6NqhGkDqXLOojop9r5hYtA4v54EaHazyO02GIYSw/8W/SvXmtw1d5sS46A6ftp8zuEctN0AHhb5ZZw==
-  dependencies:
-    "@babel/helper-annotate-as-pure" "^7.29.17"
-    "@babel/types" "^7.29.17"
-
 "@babel/helper-compilation-targets@^7.28.6", "@babel/helper-compilation-targets@^7.29.17":
   version "7.29.17"
   resolved "https://registry.yarnpkg.com/@babel/helper-compilation-targets/-/helper-compilation-targets-7.29.17.tgz#013d145fe392b20c4d91aafca6966acc2c825489"
@@ -636,14 +628,6 @@
   resolved "https://registry.yarnpkg.com/@babel/plugin-transform-react-display-name/-/plugin-transform-react-display-name-7.29.17.tgz#7c6739f0f5f42fb21104267eeb0ccfa639c2a35b"
   integrity sha512-mIhA+hflKmq73ydBVpNz3Xe8+w7665LDlgOGn/KWh7rKom3KVNkwjs0ihk3mNG6eHzdzE2V+H51L6yHjv7hGpA==
   dependencies:
-    "@babel/helper-plugin-utils" "^7.29.17"
-
-"@babel/plugin-transform-react-inline-elements@^7.29.17":
-  version "7.29.17"
-  resolved "https://registry.yarnpkg.com/@babel/plugin-transform-react-inline-elements/-/plugin-transform-react-inline-elements-7.29.17.tgz#340cda6c2c5027c27a3d2a6782983ca2ec71bab7"
-  integrity sha512-iNR9BVmDjIAUVsrveEkNnEWNjWauYdn68dcg+V2S8HcVhccndy9bFECt7s3xzE+E7ogUVXHApo7zj7RsNdF01A==
-  dependencies:
-    "@babel/helper-builder-react-jsx" "^7.29.17"
     "@babel/helper-plugin-utils" "^7.29.17"
 
 "@babel/plugin-transform-react-jsx-development@^7.29.17":

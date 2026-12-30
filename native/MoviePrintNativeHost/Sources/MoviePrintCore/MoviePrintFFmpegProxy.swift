@@ -50,6 +50,13 @@ public enum MoviePrintFFmpegProxy {
         }
         try? FileManager.default.removeItem(at: outputURL)
 
+        // A failed remux is discarded before creating the H.264 fallback.
+        // Reuse that fallback for later preview and export sessions.
+        let transcodedURL = cacheDirectory.appendingPathComponent("\(cacheKey)-h264.mp4")
+        if !forceTranscode, isUsableProxy(transcodedURL) {
+            return transcodedURL
+        }
+
         if !forceTranscode {
             do {
                 try run(
@@ -70,12 +77,6 @@ public enum MoviePrintFFmpegProxy {
             }
         }
 
-        let transcodedURL = forceTranscode
-            ? outputURL
-            : cacheDirectory.appendingPathComponent("\(cacheKey)-h264.mp4")
-        if isUsableProxy(transcodedURL) {
-            return transcodedURL
-        }
         try? FileManager.default.removeItem(at: transcodedURL)
 
         do {

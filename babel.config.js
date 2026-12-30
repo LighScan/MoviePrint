@@ -5,9 +5,8 @@ const developmentEnvironments = ['development', 'test'];
 const productionPlugins = [
   require('babel-plugin-dev-expression'),
 
-  // Keep the existing React production optimisations.
+  // Let React create elements. Babel inline elements use the pre-React 19 symbol.
   require('@babel/plugin-transform-react-constant-elements'),
-  require('@babel/plugin-transform-react-inline-elements'),
   require('babel-plugin-transform-react-remove-prop-types')
 ];
 

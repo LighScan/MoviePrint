@@ -1,9 +1,12 @@
 import pathR from 'path';
+
 import { html2canvas as renderHtmlToCanvas } from 'html2canvas-pro';
-import log from './logger';
 import extract from 'png-chunks-extract';
 import encode from 'png-chunks-encode';
 import text from 'png-chunk-text';
+
+import waitForExportLayout from './waitForExportLayout';
+import log from './logger';
 import { getFilePathObject, getMimeType } from './utils';
 import saveThumb from './saveThumb';
 import { bytesToBase64 } from './bytesToBase64';
@@ -154,7 +157,9 @@ const saveMoviePrint = (
   defaultThumbJpgQuality = DEFAULT_THUMB_JPG_QUALITY,
 ) => {
   log.debug(file);
-  const node = document.getElementById(elementId);
+  // The visible preview uses the same grid ID at screen resolution.
+  const stage = document.getElementById('nativeMoviePrintExportStage');
+  const node = stage && stage.querySelector(`#${elementId}`);
   if (!node) {
     return Promise.reject(new Error(`The MoviePrint export layout "${elementId}" is not available.`));
   }
@@ -181,10 +186,7 @@ const saveMoviePrint = (
     : `rgb(${backgroundColor.r}, ${backgroundColor.g}, ${backgroundColor.b})`;
 
   return waitForImages(node)
-    .then(() => new Promise(resolve => {
-      // Let WebKit finish the image and layout updates before taking the snapshot.
-      window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
-    }))
+    .then(() => waitForExportLayout(node))
     .then(() => renderHtmlToCanvas(node, {
       backgroundColor: backgroundColorDependentOnFormat,
       allowTaint: true,
@@ -194,13 +196,13 @@ const saveMoviePrint = (
       onclone: clonedDocument => {
           // The live export stage is kept outside the visible window. Move only
           // its cloned copy into the viewport so WebKit does not clip the export.
-          const stage = clonedDocument.getElementById('nativeMoviePrintExportStage');
-          if (stage) {
-            stage.style.position = 'fixed';
-            stage.style.left = '0';
-            stage.style.top = '0';
-            stage.style.zIndex = '2147483647';
-            stage.style.pointerEvents = 'none';
+          const clonedStage = clonedDocument.getElementById('nativeMoviePrintExportStage');
+          if (clonedStage) {
+            clonedStage.style.position = 'fixed';
+            clonedStage.style.left = '0';
+            clonedStage.style.top = '0';
+            clonedStage.style.zIndex = '2147483647';
+            clonedStage.style.pointerEvents = 'none';
           }
         },
     }))

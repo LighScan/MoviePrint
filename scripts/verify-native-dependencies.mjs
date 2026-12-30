@@ -258,7 +258,6 @@ for (const selector of [
   '@babel/preset-react@^7.29.17',
   '@babel/plugin-transform-class-properties@^7.29.17',
   '@babel/plugin-transform-react-constant-elements@^7.29.17',
-  '@babel/plugin-transform-react-inline-elements@^7.29.17',
 ]) {
   if (!hasLockSelector(selector)) {
     throw new Error('The lockfile must resolve Babel compatibility selector ' + selector);

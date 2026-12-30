@@ -82,6 +82,9 @@ test('native contact-sheet export waits for loaded thumbnails and avoids WKWebVi
   assert.ok(!thumb.includes('`data:image/jpeg;base64, ${base64}`'));
   assert.ok(exporter.includes('await waitForImages(node)') || exporter.includes('return waitForImages(node)'));
   assert.ok(exporter.includes('foreignObjectRendering: false'));
+  assert.ok(exporter.includes("document.getElementById('nativeMoviePrintExportStage')"));
+  assert.match(exporter, /stage\.querySelector\(`#\$\{elementId\}`\)/);
+  assert.ok(!exporter.includes('document.getElementById(elementId)'));
   assert.ok(exporter.includes('clonedDocument.getElementById(\'nativeMoviePrintExportStage\')'));
   assert.ok(exporter.includes('canvasToBlob(canvas'));
   assert.ok(worker.includes('instead of an invalid empty data:image URL'));
@@ -432,7 +435,7 @@ test('Babel uses current standard presets and no unused proposal syntax plugins'
   assert.equal(manifest.devDependencies['@babel/preset-react'], '^7.29.17');
   assert.equal(manifest.devDependencies['@babel/plugin-transform-class-properties'], '^7.29.17');
   assert.equal(manifest.devDependencies['@babel/plugin-transform-react-constant-elements'], '^7.29.17');
-  assert.equal(manifest.devDependencies['@babel/plugin-transform-react-inline-elements'], '^7.29.17');
+  assert.equal(manifest.devDependencies['@babel/plugin-transform-react-inline-elements'], undefined);
 
   assert.ok(config.includes("require('@babel/preset-env')"));
   assert.ok(config.includes("require('@babel/preset-flow')"));
@@ -1268,4 +1271,45 @@ test('Alt-drop waits for old native sessions and file scopes to release before a
   const clearFileRelease = actions.indexOf('platformRuntime.stopFileAccess(file.path)', clearStart);
   assert.ok(clearCall > addStart && addDispatch > clearCall);
   assert.ok(clearSessionClose > clearStart && clearFileRelease > clearSessionClose);
+});
+
+test('production JSX creates elements accepted by the installed React renderer', () => {
+  const { transformSync } = require('@babel/core');
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { code } = transformSync('module.exports = label => <span>{label}</span>', {
+    envName: 'production',
+    filename: fileURLToPath(new URL('../app/index.js', import.meta.url)),
+  });
+  const compiled = {};
+  require('node:vm').runInNewContext(code, { module: compiled, React, require });
+  assert.equal(renderToStaticMarkup(compiled.exports('MoviePrint')), '<span>MoviePrint</span>');
+});
+
+test('export flushes layout even when WebKit suspends animation frames', async () => {
+  const source = read('app/utils/waitForExportLayout.js');
+  const { default: waitForExportLayout } = await import(`data:text/javascript,${encodeURIComponent(source)}`);
+  await Promise.all([true, false].map(async hidden => {
+    let flushes = 0;
+    let pendingFrame;
+    let timeout;
+    const view = {
+      setTimeout(callback) { timeout = callback; return 1; },
+      clearTimeout() { timeout = undefined; },
+      requestAnimationFrame(callback) { pendingFrame = callback; return 2; },
+      cancelAnimationFrame() { pendingFrame = undefined; },
+    };
+    const ready = waitForExportLayout({ getBoundingClientRect() { flushes += 1; } }, view);
+    if (hidden) {
+      timeout();
+    } else {
+      pendingFrame();
+      assert.equal(flushes, 0);
+      pendingFrame();
+    }
+    await ready;
+    assert.equal(flushes, 1);
+    assert.equal(pendingFrame, undefined);
+    assert.equal(timeout, undefined);
+  }));
 });

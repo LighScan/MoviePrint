@@ -65,7 +65,6 @@
   "devDependencies": {
     "@babel/core": "^7.29.21",
     "@babel/plugin-transform-react-constant-elements": "^7.29.17",
-    "@babel/plugin-transform-react-inline-elements": "^7.29.17",
     "@babel/preset-env": "^7.29.20",
     "@babel/preset-flow": "^7.29.17",
     "@babel/preset-react": "^7.29.17",

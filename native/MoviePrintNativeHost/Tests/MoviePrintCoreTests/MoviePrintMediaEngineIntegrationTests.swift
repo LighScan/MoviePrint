@@ -12,6 +12,29 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
             .appendingPathComponent("resources/test_files/test_movie_1.mp4")
     }
 
+    func testRepeatedOpensKeepTheActiveDecoderAvailable() async throws {
+        let engine = MoviePrintMediaEngine()
+        let path = sampleMovieURL.path
+        let fileId = "concurrent-import"
+        try await engine.openSession(fileId: fileId, filePath: path)
+        let transform = MoviePrintTransform()
+        let request = try MoviePrintFrameCaptureRequest(
+            fileId: fileId, frameNumber: 0, useRatio: false, frameSize: 128,
+            imageFormat: .jpg, jpegQuality: 85, transformObject: transform, useAspectRatio: false
+        )
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<8 {
+                group.addTask { _ = try await engine.openSession(fileId: fileId, filePath: path) }
+                group.addTask {
+                    let frame = try await engine.readFrame(request, transform: transform)
+                    XCTAssertFalse(frame.data.isEmpty)
+                }
+            }
+            try await group.waitForAll()
+        }
+        await engine.closeSession(fileId: fileId)
+    }
+
     func testNativeMediaEngineOpensReadsAndScansTheBundledVideoFixture() async throws {
         XCTAssertTrue(
             FileManager.default.fileExists(atPath: sampleMovieURL.path),
@@ -159,6 +182,15 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
         let frame = try await engine.readFrame(request, transform: transform)
         XCTAssertFalse(frame.data.isEmpty)
         XCTAssertEqual(frame.mimeType, "image/jpeg")
+
+        // Import requests a full-resolution midpoint poster immediately after opening.
+        let posterRequest = try MoviePrintFrameCaptureRequest(
+            fileId: fileId, frameNumber: metadata.frameCount / 2, useRatio: false,
+            frameSize: 0, imageFormat: .jpg, jpegQuality: 95,
+            transformObject: transform, useAspectRatio: false
+        )
+        let poster = try await engine.readFrame(posterRequest, transform: transform)
+        XCTAssertFalse(poster.data.isEmpty)
 
         // Reusing a MoviePrint file ID for a replacement movie must not return
         // the first movie's stale registered HTML5 playback URL.

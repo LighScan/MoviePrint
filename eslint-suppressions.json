@@ -625,9 +625,6 @@
     "default-param-last": {
       "count": 1
     },
-    "import-x/order": {
-      "count": 5
-    },
     "no-await-in-loop": {
       "count": 1
     },

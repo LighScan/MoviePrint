@@ -3,7 +3,11 @@ import { resolveRendererRuntimeAdapter } from './runtimeAdapter';
 const runtime = resolveRendererRuntimeAdapter();
 const stringifyArgument = value => {
   if (value instanceof Error) {
-    return value.stack || value.message;
+    // WebKit stacks can contain only frames, omitting the exception itself.
+    const summary = value.toString();
+    return value.stack && !value.stack.includes(summary)
+      ? `${summary}\n${value.stack}`
+      : value.stack || summary;
   }
   if (typeof value === 'string') {
     return value;
