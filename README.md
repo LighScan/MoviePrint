@@ -40,8 +40,19 @@ MoviePrint does not collect any data. All work including detection is done in th
 After that, you can open MoviePrint normally. See [Apple’s Gatekeeper guide](https://support.apple.com/en-us/102445) for more details.
 
 ---
-### License:
+### License
 MIT © [fakob](https://github.com/fakob) (original developer)
+
+
+---
+### Price
+Just like the original developer, fakob, intended; this application will remain completely free. We won't ask nor accept donations.
+
+
+---
+### AI usage
+This application's fork is maintained with the usage of AI; more specifically OpenAI Codex. It wouldn't be possible for me to maintain this project without it on my own. I strongly feel that this application should live on. There's no user-friendlier, easier program for macOS to create these beautiful contact sheets. The main issue with the latest build from the original developer is that it won't be compatible with macOS 28, because his latest build relies on Rosetta 2.
+
 
 ---
 ### Alternative Implementations
