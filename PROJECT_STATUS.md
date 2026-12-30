@@ -1,6 +1,6 @@
 # MoviePrint — project status
 
-Baseline: 2026-12-29. This is a handoff, not a declaration of release readiness. Update at meaningful milestones with commit/run links and actual test results.
+Updated 2026-12-30. This is a handoff, not a declaration of release readiness. Update at meaningful milestones with commit/run links and actual test results.
 
 ## Repository and architecture
 - Repository: LighScan/MoviePrint; active branch: macos-native-arm64.
@@ -20,7 +20,7 @@ Root manifest inspected on 2026-12-29: React/React DOM ^19.3.1, @dnd-kit/react ^
 - cff7174 / 3c27322: cancel face scans on removal and renderer shutdown.
 - b3fbfb9 / f4984e5: enforce native ARM64 macOS runner and workflow contracts.
 
-## Local verification — 2026-12-29 (in progress)
+## Historical verification — 2026-12-29 (superseded)
 - Checkout: `/Users/LighScan/Documents/MoviePrint`, clean starting HEAD `d596c9f71e38f4882efd6bd6b1ee77524b44ebb1`, branch `macos-native-arm64`. GitHub issue search returned no open issues.
 - Latest baseline CI run https://github.com/LighScan/MoviePrint/actions/runs/52604539525 passed renderer jobs but failed native test compilation: missing `await` in the ratio-based fade test. Fixed locally; not yet committed or pushed.
 - Local hardware/toolchain: arm64, `/Applications/Xcode.app/Contents/Developer`, Swift 6.4.2, macOS 27.2 SDK. Xcode folder-workspace BuildProject returned no build log; SwiftPM release build succeeded.
@@ -31,23 +31,18 @@ Root manifest inspected on 2026-12-29: React/React DOM ^19.3.1, @dnd-kit/react ^
 - Packaged `release/MoviePrint.app`; both Mach-O executables are arm64, plist validates, and strict deep ad-hoc signature verification passes. GUI acceptance is in progress, not yet verified.
 - Build/test logs for this session: `/tmp/movieprint-toolchain/*.log` (temporary; preserve relevant evidence before clearing).
 
-## Verification baseline
-Last recorded CI run before this documentation handoff: https://github.com/LighScan/MoviePrint/actions/runs/52600398729 (f4984e5). Renderer jobs had passed; native packaging was queued at the last recorded check. This is historical status, not a live check. Earlier Intel run was cancelled and is not acceptable evidence. Recheck latest branch HEAD and workflow runs before relying on any result. Documentation commits may trigger a fresh workflow.
+## Evaluation build — 2026-12-30
 
-## Next priorities
-1. Establish local ARM64 build/test loop using Xcode toolchain and repository scripts.
-2. Verify latest native tests and packaged app; launch and test actual movie import and contact-sheet JPEG export. Confirm Desktop error log and investigate any crashes.
-3. Verify visual parity, centered quick bar, frame-selection responsiveness, contact action, icon and GitHub Releases update checking.
-4. Continue dependency audit and upgrades in small tested increments; reduce lint debt and remove obsolete code.
-5. Run full regression suite, validate all bundled executable architectures and signing, and deliver a testable ARM64 app. Record any manual tests still required.
+- Started clean at 325ebe2e on macos-native-arm64. That commit already includes the missing await and dependency changes. GitHub returned no open issues and no workflow runs for that SHA. The old failed run above is historical. Local code commit 3f8e50abf6efb99ed518aef9a10cd568823f8e91 has not been pushed or verified by CI.
+- Delivered and launched /Users/LighScan/Documents/MoviePrint/release/MoviePrint.app. Its release executable UUID matches the SwiftPM output. The host and bundled FFmpeg 7.1.1 are the only Mach-O files, both arm64. FFmpeg executed, plist and strict deep codesign verification passed, icon matches resources/icon.icns, asset checks passed for 80 CSS references and six model shards. Ad-hoc development signature only. No notarization.
+- Local arm64 Xcode Swift 6.4.2, Node 22.24.0 and Yarn 1.22.22. Xcode folder BuildProject returned no log. Used SwiftPM with macOS media access. Root and app frozen installs passed offline. Lint passed with 105 existing warnings and five fewer suppressed import-order violations. Flow and native dependency audit passed. All 120 renderer tests and 36 Swift tests passed (4.266 seconds Swift suite), including repeated concurrent opens and a full-size MKV midpoint poster. Production renderer built with three size/code-splitting warnings.
+- Fixed blank startup (Babel inline JSX emitted legacy React elements) and drag-and-drop crash during import (Webpack 5.114.5 rewrote the manager guard incorrectly). Keep JS compression off until a production WKWebView import passes with it enabled. Identifier mangling and CSS minification remain enabled. WebKit errors now retain exception text alongside stack frames.
+- Native repeated opens reuse an unchanged active decoder. Remuxed video must support the poster seek or fall back to transcoding. The MKV integration test failed before this change and passed afterwards. Subsequent sessions can reuse the transcoded proxy.
+- Export now targets the full-size offscreen grid instead of the preview with the same ID. A bounded layout wait handles suspended animation frames in covered windows. Observed the original 1147-pixel preview export and verified the corrected 4096-pixel output.
 
-## Open acceptance items
-- [ ] Current HEAD passes lint, Flow, renderer and native tests.
-- [ ] Packaged app launches on real Apple Silicon without Rosetta.
-- [ ] Real movie import and JPEG contact-sheet export verified.
-- [ ] UI parity and all original workflows verified.
-- [ ] Dependency and Electron-remnant audit complete.
-- [ ] Performance, cancellation and error logging verified.
-- [ ] Final development artifact available; signing/notarization status disclosed.
+## Functional evidence and remaining work
 
-Do not mark items complete without evidence. See AGENTS.md for permanent requirements.
+- A temporary instrumented Swift host used the packaged production renderer, native bridge, isolated persistent WebKit store, redirected Desktop and separate SQLite data. A nonpersistent WebKit store failed IndexedDB Blob writes and does not model the shipping configuration. The harness drove file drops and Save MoviePrint. The unmodified signed bundle was separately launched and its process verified.
+- Generated five-second MP4 chart → 16 thumbnails → selected JPG → 4096×2362 JPEG. Visually inspected the exported 4×4 sheet with distinct frames. Repository MKV → 16 thumbnails → default 4096×2362 PNG. Observed the centered quick bar above the grid. A failed import produced readable MoviePrint-Error.log in the isolated destination. Temporary evidence under /tmp/movieprint-quality and /tmp/movieprint-matroska. Logs, isolated Node/Yarn, PersistentHost.swift and PersistentDriver.swift under /tmp/movieprint-toolchain are ephemeral. The driver currently targets MKV. Use a fresh output directory for each run to avoid stale results.
+- Next priority is to make the production WKWebView smoke check reproducible in the repo. Exercise the signed app directly with user-selected output folders, existing libraries, thumbnail and batch export, playback, editing, scene/face scans and cancellation. Measure scrubbing latency. Verify quick bar with titles and details, contact mail handoff, GitHub Releases responses, real Desktop permissions and denial. Automated contracts do not establish full UI parity.
+- Keep auditing dependency compatibility, lint debt and distribution licenses. Confirm CI after authorized push. No public release or notarization performed.
