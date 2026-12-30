@@ -59,7 +59,8 @@ const renderSliderHandle = (handleNode, { value }) => (
   <Tooltip
     prefixCls="rc-tooltip"
     overlay={value}
-    visible
+    trigger={['hover']}
+    destroyOnHidden
     placement="top"
   >
     {handleNode}

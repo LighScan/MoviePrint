@@ -3730,7 +3730,8 @@ class App extends Component {
 
   onOpenFeedbackForm() {
     log.debug('Opening the default mail application for MoviePrint contact.');
-    platformRuntime.openExternal('mailto:lighscan.mm@gmail.com').catch(error => {
+    const subject = encodeURIComponent('MoviePrint: feedback/suggestion/question');
+    platformRuntime.openExternal(`mailto:lighscan.mm@gmail.com?subject=${subject}`).catch(error => {
       log.error('Could not open the default mail application:', error);
       this.showMessage('Could not open your default mail application.', 5000, 'error');
     });

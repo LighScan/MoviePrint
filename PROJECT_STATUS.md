@@ -62,3 +62,8 @@ Root manifest inspected on 2026-12-29: React/React DOM ^19.3.1, @dnd-kit/react ^
 
 - Added MOVIEPRINT above the larger icon, increased the default header height and reserved 10% of the header content width between branding and filename. Longer titles still expand the header.
 - Production WKWebView checks with all header options enabled measured a 38.25 px icon and 95.78 px gap. Short title header increased from 68.58 to 86.47 px at the tested window size. The 219-character title used three lines and a 93.03 px header. Both JPEG saves passed. Inspected the long-title JPEG. Temporary evidence under /tmp/movieprint-brandshort and /tmp/movieprint-brandlong. All 122 renderer tests, lint, Flow and dependency checks passed with the existing warnings.
+
+## Slider tooltips, Advanced and Contact us — 2026-12-30
+
+- Settings and floating-menu slider values now appear on hover and unmount on leave. Renamed Experimental to Advanced. The owner now requests the Contact us subject “MoviePrint: feedback/suggestion/question” with the existing recipient and empty body.
+- Production WKWebView smoke check confirmed Advanced and tooltip counts 0 → 1 → 0 across synthetic mouse entry and exit. Intercepted the mailto URL at the Swift bridge and verified the decoded address and subject without launching Mail. Evidence under /tmp/movieprint-tips. All 122 renderer tests, lint, Flow and dependency checks passed. Existing 105 lint warnings and three production build warnings remain.

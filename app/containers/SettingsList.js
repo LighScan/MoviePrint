@@ -95,7 +95,8 @@ const renderSliderHandle = (handleNode: React.Node, { value }: { value: string |
   <Tooltip
     prefixCls="rc-tooltip"
     overlay={value}
-    visible
+    trigger={['hover']}
+    destroyOnHidden
     placement="top"
   >
     {handleNode}
@@ -1681,7 +1682,7 @@ class SettingsList extends Component<SettingsListProps, SettingsListState> {
 
                 <Accordion.Title active={activeIndex === 6} index={6} onClick={this.handleClick}>
                   <Icon name="dropdown" />
-                  Experimental
+                  Advanced
                 </Accordion.Title>
                 <Accordion.Content active={activeIndex === 6}>
                   <Grid padded inverted>

@@ -40,7 +40,8 @@ test('Contact us opens the configured default mail app and shows the requested t
   const header = read('app/components/HeaderComponent.js');
   const app = read('app/containers/App.js');
   assert.ok(header.includes('content="Contact us"'));
-  assert.ok(app.includes("mailto:lighscan.mm@gmail.com"));
+  assert.ok(app.includes("encodeURIComponent('MoviePrint: feedback/suggestion/question')"));
+  assert.match(app, /mailto:lighscan\.mm@gmail\.com\?subject=\$\{subject\}/);
   assert.ok(app.includes("platformRuntime.openExternal"));
   const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   assert.ok(nativeHost.includes('url.scheme == "mailto"'));
@@ -345,13 +346,17 @@ test('settings and floating-menu sliders use current rc-component slider and too
     assert.ok(source.includes('handleRender={renderSliderHandle}'));
     assert.ok(source.includes('overlay={value}'));
     assert.ok(source.includes('prefixCls="rc-tooltip"'));
-    assert.ok(source.includes('visible'));
+    assert.ok(source.includes("trigger={['hover']}"));
+    assert.ok(source.includes('destroyOnHidden'));
+    assert.doesNotMatch(source, /<Tooltip\b[^>]*\svisible\b/);
     assert.ok(source.includes('placement="top"'));
     assert.ok(!source.includes('createSliderWithTooltip'));
     assert.ok(!source.includes('handle={handle}'));
     assert.ok(!source.includes("from 'rc-slider'"));
     assert.ok(!source.includes("from 'rc-tooltip'"));
   }
+  assert.match(settings, />\s*Advanced\s*</);
+  assert.doesNotMatch(settings, />\s*Experimental\s*</);
   assert.ok(settings.includes('<Slider {...props} handleRender={renderSliderHandle} />'));
   assert.ok(floatingMenu.includes('<Slider {...props} handleRender={renderSliderHandle} />'));
   assert.ok(floatingMenu.includes('<Slider {...props} range handleRender={renderSliderHandle} />'));
