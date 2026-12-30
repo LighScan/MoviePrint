@@ -824,17 +824,10 @@ class App extends Component {
     });
 
     runtimeEvents.on('update-objectUrl', (event, frameId, objectUrl) => {
-      const { objectUrlObjects } = this.state;
-
-      // create copy so the state does not get mutated
-      const copyOfObject = { ...objectUrlObjects };
-
-      // Update object's name property.
-      copyOfObject[frameId] = objectUrl;
-
-      this.setState({
-        objectUrlObjects: copyOfObject,
-      });
+      // React may batch every decoded frame in a single render.
+      this.setState(state => ({
+        objectUrlObjects: { ...state.objectUrlObjects, [frameId]: objectUrl },
+      }));
     });
 
     runtimeEvents.on('send-arrayOfObjectUrls', (event, arrayOfObjectUrls) => {
@@ -1054,7 +1047,7 @@ class App extends Component {
       // ignore when saved file event was triggered from saving a single thumb
       if (!isSingleThumb) {
         if (this.state.savingMoviePrint) {
-          setTimeout(() => this.setState({ savingMoviePrint: false }), 1000); // adding timeout to prevent clicking multiple times
+          this.setState({ savingMoviePrint: false });
           // open file explorer if checked
           if (defaultOpenFileExplorerAfterSaving) {
             this.onOpenFileExplorer(path);
@@ -3275,6 +3268,8 @@ class App extends Component {
   }
 
   onSaveMoviePrint() {
+    const { savingMoviePrint, savingAllMoviePrints } = this.state;
+    if (savingMoviePrint || savingAllMoviePrints) return;
     const {
       currentFileId,
       currentSheetId,

@@ -500,3 +500,23 @@ test('native sheet image writes can defer the saved event until the whole export
     },
   });
 });
+
+test('frame and save events reach the UI across modules only on the same bridge', async () => {
+  const nativeBridge = { request() {}, subscribe() {} };
+  const ui = createRendererRuntimeAdapter({ nativeBridge });
+  const frames = createRendererRuntimeAdapter({ nativeBridge });
+  const exporter = createRendererRuntimeAdapter({ nativeBridge });
+  const otherWindow = createRendererRuntimeAdapter({ nativeBridge: { ...nativeBridge } });
+  const received = [];
+  const unsubscribe = subscribeNativeIPCEvent(ui, 'update-objectUrl', (_, ...args) => received.push(args));
+  subscribeNativeIPCEvent(ui, 'received-saved-file', (_, ...args) => received.push(args));
+  await Promise.all([
+    frames.sendEvent('update-objectUrl', 'first', 'blob:1'),
+    frames.sendEvent('update-objectUrl', 'second', 'blob:2'),
+  ]);
+  unsubscribe();
+  await frames.sendEvent('update-objectUrl', 'ignored', 'blob:3');
+  await otherWindow.sendEvent('received-saved-file', 'other', '/other.jpg', false);
+  await exporter.sendEvent('received-saved-file', 'sheet', '/sheet.jpg', false);
+  assert.deepEqual(received, [['first', 'blob:1'], ['second', 'blob:2'], ['sheet', '/sheet.jpg', false]]);
+});

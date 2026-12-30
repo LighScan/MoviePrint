@@ -42,7 +42,7 @@ const Footer = ({
                     className={styles.saveButton}
                   >
                     {savingMoviePrint ? <div className="ui active inline loader mini" /> : <Icon name="download" />}
-                    Save MoviePrint
+                    Save contact sheet
                   </Menu.Item>
                 }
                 mouseEnterDelay={1000}
@@ -53,7 +53,7 @@ const Footer = ({
                 className={stylesPop.popup}
                 content={
                   <span>
-                    Save MoviePrint <mark>M</mark>
+                    Save contact sheet <mark>M</mark>
                   </span>
                 }
               />

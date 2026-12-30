@@ -25,12 +25,17 @@ export const subscribeNativeIPCEvent = (platformRuntime, eventName, listener) =>
   });
 };
 
+// Independently loaded renderer modules communicate through the same bridge.
+// Keep their local events shared without leaking them into another window.
+const listenersByBridge = new WeakMap();
+
 export const createNativeRuntimeAdapter = bridge => {
   if (!bridge || typeof bridge.request !== 'function' || typeof bridge.subscribe !== 'function') {
     throw new TypeError('The native runtime requires request() and subscribe() bridge methods.');
   }
 
-  const localListeners = new Map();
+  if (!listenersByBridge.has(bridge)) listenersByBridge.set(bridge, new Map());
+  const localListeners = listenersByBridge.get(bridge);
   const subscribe = (eventName, listener) => {
     if (typeof eventName !== 'string' || typeof listener !== 'function') {
       throw new TypeError('A native event name and listener function are required.');

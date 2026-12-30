@@ -1477,7 +1477,7 @@ class SettingsList extends Component<SettingsListProps, SettingsListState> {
                   <Grid padded inverted>
                     <Grid.Row>
                       <Grid.Column width={16}>
-                        <label>File name when saving a MoviePrint</label>
+                        <label>File name when saving a contact sheet</label>
                         <Input
                           // ref={this.inputDefaultMoviePrintName}
                           data-tid="defaultMoviePrintNameInput"

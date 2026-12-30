@@ -105,6 +105,7 @@ export const captureNativeThumbFrames = async ({
         fileId: file.id,
         sheetId,
         thumbId,
+        frameId,
         frameNumber: actualFrameNumber,
         colorArray,
       });

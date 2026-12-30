@@ -97,16 +97,18 @@ const thumb = (state = {}, action, index) => {
     //   return Object.assign({}, state, {
     //     sceneId: action.payload.sceneId
     //   });
-    case 'UPDATE_FRAMENUMBER_AND_COLORARRAY_OF_THUMB':
-      const indexOfArray = action.payload.frameNumberAndColorArray.findIndex(item => item.thumbId === state.thumbId);
-      if (indexOfArray < 0) {
+    case 'UPDATE_FRAMENUMBER_AND_COLORARRAY_OF_THUMB': {
+      // A slower decode must not change the selection made after it started.
+      const capture = action.payload.frameNumberAndColorArray.find(item => item.thumbId === state.thumbId);
+      if (!capture || (capture.frameId && capture.frameId !== state.frameId)) {
         return state;
       }
       return Object.assign({}, state, {
-        frameNumber: action.payload.frameNumberAndColorArray[indexOfArray].frameNumber,
-        colorArray: action.payload.frameNumberAndColorArray[indexOfArray].colorArray,
+        frameNumber: capture.frameNumber,
+        colorArray: capture.colorArray,
         // facesArray: undefined,
       });
+    }
     case 'UPDATE_ORDER':
       // log.debug(state);
       // log.debug(state.id);

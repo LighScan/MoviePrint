@@ -1108,7 +1108,10 @@ test('save-all export uses the target movie and completes from the updated sheet
   const saveEventStart = app.indexOf("runtimeEvents.on('received-saved-file'");
   const saveEventEnd = app.indexOf("runtimeEvents.on('received-saved-file-error'", saveEventStart);
   const saveEvent = app.slice(saveEventStart, saveEventEnd);
-  assert.ok(saveEvent.includes('setTimeout(() => this.setState({ savingMoviePrint: false }), 1000)'));
+  assert.ok(saveEvent.includes('this.setState({ savingMoviePrint: false });'));
+  assert.ok(!saveEvent.includes('setTimeout'));
+  assert.ok(read('app/components/Footer.js').includes('Save contact sheet'));
+  assert.ok(read('app/containers/SettingsList.js').includes('File name when saving a contact sheet'));
   assert.ok(saveEvent.includes("const completedSheets = sheetsToPrint.filter(item => item.status !== 'undefined')"));
   assert.ok(saveEvent.includes("completedSheets.every(item => item.status === 'done')"));
   assert.ok(!saveEvent.includes('this.state.sheetsToPrint.filter'));
