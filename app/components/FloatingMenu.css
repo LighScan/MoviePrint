@@ -6,8 +6,22 @@
   top: 8px;
   left: 50%;
   z-index: 990;
-  width: 760px;
-  /* background-color: rgba(255, 0, 0, 0.5); */
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+}
+
+/* Use the reserved space below the header when its side controls would overlap. */
+@media (max-width: 1320px) {
+  .floatingMenu {
+    top: 35px;
+  }
+}
+
+.floatingMenu > .hidden {
+  display: none !important;
 }
 
 .imageButton {
@@ -132,9 +146,6 @@
   color: white !important;
 }
 
-.hidden {
-  visibility: hidden;
-}
 
 .noBackground {
   background-color: none !important;

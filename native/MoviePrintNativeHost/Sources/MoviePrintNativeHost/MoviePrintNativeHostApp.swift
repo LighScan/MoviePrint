@@ -31,7 +31,7 @@ struct MoviePrintNativeHostApp: App {
                 Button("About MoviePrint") {
                     NSApp.orderFrontStandardAboutPanel(options: [
                         .applicationName: "MoviePrint",
-                        .applicationVersion: "v5.0.1",
+                        .applicationVersion: "v5.0.2",
                         .version: "Apple Silicon native macOS app"
                     ])
                 }
@@ -112,7 +112,7 @@ struct MoviePrintNativeHostApp: App {
                     if let url = URL(string: "https://github.com/LighScan/MoviePrint/issues") { NSWorkspace.shared.open(url) }
                 }
                 Divider()
-                Button("MoviePrint version: 5.0.1") {}
+                Button("MoviePrint version: 5.0.2") {}
                     .disabled(true)
                 Button("Changelog") {
                     if let url = URL(string: "https://movieprint.org/download/") { NSWorkspace.shared.open(url) }
@@ -562,7 +562,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             #endif
             return [
                 "name": "MoviePrint",
-                "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "5.0.1",
+                "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "5.0.2",
                 "buildCommit": Bundle.main.infoDictionary?["MoviePrintGitCommit"] as? String ?? "unknown",
                 "platform": "darwin",
                 "architecture": architecture,

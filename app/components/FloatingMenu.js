@@ -298,7 +298,7 @@ const FloatingMenu = ({
           className={stylesPop.popup}
           content="Add MoviePrint (faces based)"
         />
-      </Button.Group>{' '}
+      </Button.Group>
       <Button.Group className={`${defaultView === VIEW.STANDARDVIEW ? '' : styles.hidden}`}>
         <Popup
           trigger={
@@ -729,7 +729,7 @@ const FloatingMenu = ({
             content={sheetView === SHEET_VIEW.GRIDVIEW ? 'Switch to cut view' : 'Switch to thumb view'}
           />
         )}
-      </Button.Group>{' '}
+      </Button.Group>
       <Popup
         trigger={
           <Button
@@ -821,7 +821,7 @@ const FloatingMenu = ({
           className={stylesPop.popup}
           content="Zoom In"
         />
-      </Button.Group>{' '}
+      </Button.Group>
       <Button.Group className={`${defaultView === VIEW.STANDARDVIEW ? '' : styles.hidden}`}>
         <Popup
           trigger={

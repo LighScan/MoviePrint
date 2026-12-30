@@ -65,8 +65,14 @@ test('native updater checks published GitHub Releases, not workflow builds', () 
   assert.ok(!app.includes('URL_GITHUB_SUCCESSFUL_RUNS_API'));
 });
 
-test('quick bar remains horizontally centered', () => {
+test('quick bar stays centered on one row and clears the header in narrow windows', () => {
   const quickBar = read('app/components/FloatingMenu.css');
+  const row = quickBar.match(/\.floatingMenu\s*\{([^}]+)\}/)?.[1];
+  assert.ok(row);
+  assert.match(row, /display:\s*flex;/);
+  assert.match(row, /flex-wrap:\s*nowrap;/);
+  assert.match(row, /width:\s*max-content;/);
+  assert.match(quickBar, /@media[^{}]+\{\s*\.floatingMenu\s*\{\s*top:\s*35px;/);
   assert.match(quickBar, /left:\s*50%;/);
   assert.match(quickBar, /transform:\s*translate\(-50%\);/);
 });
@@ -106,14 +112,14 @@ test('native MoviePrint export validates the selected sheet and guards missing m
   assert.ok(worker.includes('return 640;'));
 });
 
-test('native bundle includes the MoviePrint icon, v5.0.1 and Git revision metadata', () => {
+test('native bundle includes the MoviePrint icon, v5.0.2 and Git revision metadata', () => {
   const packageScript = read('scripts/package-native-macos.sh');
   const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   assert.ok(packageScript.includes('resources/icon.icns'));
   assert.ok(packageScript.includes('CFBundleIconFile'));
-  assert.ok(packageScript.includes('<string>5.0.1</string>'));
+  assert.ok(packageScript.includes('<string>5.0.2</string>'));
   assert.ok(packageScript.includes('MoviePrintGitCommit'));
-  assert.ok(nativeHost.includes('applicationVersion: "v5.0.1"'));
+  assert.ok(nativeHost.includes('applicationVersion: "v5.0.2"'));
   assert.ok(nativeHost.includes('"buildCommit"'));
 });
 
@@ -788,7 +794,7 @@ test('native project manifests use current MoviePrint identity and supported too
   const renderer = JSON.parse(read('app/package.json'));
   for (const [manifest, expectedName] of [[root, 'movieprint-native'], [renderer, 'movieprint-renderer']]) {
     assert.equal(manifest.name, expectedName);
-    assert.equal(manifest.version, '5.0.1');
+    assert.equal(manifest.version, '5.0.2');
     assert.equal(manifest.productName, undefined);
     assert.equal(manifest.homepage, 'https://github.com/LighScan/MoviePrint');
     assert.equal(manifest.repository.url, 'git+https://github.com/LighScan/MoviePrint.git');
