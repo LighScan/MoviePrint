@@ -222,17 +222,6 @@
       "count": 1
     }
   },
-  "app/components/ThumbGridHeader.js": {
-    "import-x/no-useless-path-segments": {
-      "count": 1
-    },
-    "import-x/order": {
-      "count": 2
-    },
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "app/components/Timeline.js": {
     "import-x/order": {
       "count": 1

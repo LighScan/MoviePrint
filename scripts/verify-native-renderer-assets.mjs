@@ -26,6 +26,15 @@ for (const name of ['renderer.prod.js', 'renderer.css']) {
 }
 
 
+// A separate file URL for the header icon prevents WKWebView canvas export.
+const rendererPath = path.join(distDirectory, 'renderer.prod.js');
+if (fs.existsSync(rendererPath) && fs.statSync(rendererPath).isFile()) {
+  const icon = fs.readFileSync(new URL('../resources/icon.png', import.meta.url), 'base64');
+  if (!fs.readFileSync(rendererPath, 'utf8').includes(`data:image/png;base64,${icon}`)) {
+    fail('The contact sheet header must embed the application icon for canvas export.');
+  }
+}
+
 const rendererCssPath = path.join(distDirectory, 'renderer.css');
 try {
   const css = fs.readFileSync(rendererCssPath, 'utf8');

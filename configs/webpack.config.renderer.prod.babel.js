@@ -148,9 +148,9 @@ export default merge(baseConfig, {
         test: /\.(?:ico|gif|png|jpg|jpeg|webp)$/i,
         type: 'asset',
         parser: {
-          dataUrlCondition: {
-            maxSize: 8192
-          }
+          // A file:// icon taints the WKWebView canvas and blocks image export.
+          dataUrlCondition: (source, { filename }) =>
+            filename === path.resolve(__dirname, '../resources/icon.png') || source.length <= 8192
         },
         generator: {
           filename: '[contenthash][ext]'

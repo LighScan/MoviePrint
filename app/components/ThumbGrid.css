@@ -1,37 +1,40 @@
 .gridHeader {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
   background: #3b3b3b;
   color: #eee;
   font-family: 'Open sans', sans-serif;
-  padding-left: 4px;
   overflow: hidden;
-  position: relative;
-  line-height: 0;
-
 }
 
 .gridHeaderImageAndText {
-  float: left;
-  transform-origin: 'left bottom';
-  vertical-align: baseline;
+  display: flex;
+  align-items: center;
 }
 
 .gridHeaderImage {
-  /* display: inline-block; */
-  position: absolute;
+  flex: none;
+  object-fit: contain;
 }
 
 .gridHeaderText {
-  display: inline-block;
+  flex: 1;
+  min-width: 0;
   white-space: normal;
+  overflow-wrap: anywhere;
   color: #FF925E;
+  text-align: right;
+  line-height: 1.5;
 }
 
 .gridHeaderTextName {
-  font-size: 12px;
+  font-size: 1.5em;
   font-weight: bold;
   color: #FFD3BF;
   letter-spacing: 0.3px;
-  text-align: right;
+  line-height: 1.2;
 }
 
 .timelineWrapper {

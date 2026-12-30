@@ -645,7 +645,6 @@ class ThumbGrid extends Component {
             showPathInHeader={defaultShowPathInHeader}
             showDetailsInHeader={defaultShowDetailsInHeader}
             showTimelineInHeader={defaultShowTimelineInHeader}
-            moviePrintWidth={moviePrintWidth}
             headerHeight={scaleValueObject.newHeaderHeight}
             logoHeight={scaleValueObject.newLogoHeight}
             thumbMargin={thumbMarginGridView}

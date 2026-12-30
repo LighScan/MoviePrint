@@ -1316,3 +1316,13 @@ test('export flushes layout even when WebKit suspends animation frames', async (
     assert.equal(timeout, undefined);
   }));
 });
+
+test('contact sheet headers keep the full filename in a wrapping column beside the app icon', () => {
+  const header = read('app/components/ThumbGridHeader.js');
+  const css = read('app/components/ThumbGrid.css');
+  assert.match(header, /data-tid="movieTitleText"[^>]*>\s*\{fileName\}/);
+  assert.ok(header.includes('minHeight: headerHeight'));
+  assert.match(css, /\.gridHeaderImageAndText\s*\{[^}]*display: flex/);
+  assert.match(css, /\.gridHeaderText\s*\{[^}]*overflow-wrap: anywhere/);
+  assert.deepEqual(readFileSync('app/img/MoviePrint-icon.png'), readFileSync('resources/icon.png'));
+});
