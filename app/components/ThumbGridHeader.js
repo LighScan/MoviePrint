@@ -22,7 +22,7 @@ const ThumbGridHeader = ({
 }) => {
   // Scale with the sheet, never with the number of wrapped title lines.
   const textSize = logoHeight * 0.25;
-  const iconSize = logoHeight * 0.65;
+  const iconSize = logoHeight * 1.15;
   const timelineHeight = textSize * 1.2;
 
   return (
@@ -38,13 +38,16 @@ const ThumbGridHeader = ({
       }}
     >
       <div className={styles.gridHeaderImageAndText}>
-        <img
-          data-tid="gridHeaderImg"
-          className={styles.gridHeaderImage}
-          src={movieprint}
-          alt="MoviePrint"
-          style={{ width: iconSize, height: iconSize, marginRight: textSize }}
-        />
+        <div className={styles.gridHeaderBrand} style={{ fontSize: textSize * 1.2 }}>
+          <span data-tid="gridHeaderBrandText">MOVIEPRINT</span>
+          <img
+            data-tid="gridHeaderImg"
+            className={styles.gridHeaderImage}
+            src={movieprint}
+            alt=""
+            style={{ width: iconSize, height: iconSize }}
+          />
+        </div>
         <div className={styles.gridHeaderText} style={{ fontSize: textSize }}>
           <div data-tid="movieTitleText" className={styles.gridHeaderTextName}>
             {fileName}

@@ -66,9 +66,9 @@ const getScaleValueObject = (
   const showPlayerView = defaultView === VIEW.PLAYERVIEW;
   const containerAspectRatioInv = (containerHeight * 1.0) / containerWidth;
 
-  // headerHeight gets increased depending on how much information is shown inside
+  // Reserve space for the stacked wordmark and icon even with all metadata hidden.
   const headerHeightMultiplier =
-    1 + (defaultShowPathInHeader + defaultShowDetailsInHeader + defaultShowTimelineInHeader) / 3.0;
+    2 + (defaultShowPathInHeader + defaultShowDetailsInHeader + defaultShowTimelineInHeader) / 5;
   const headerHeight = defaultShowHeader
     ? movieHeight * defaultHeaderHeightRatio * headerHeightMultiplier * defaultThumbnailScale
     : 0;

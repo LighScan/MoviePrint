@@ -1322,6 +1322,8 @@ test('contact sheet headers keep the full filename in a wrapping column beside t
   const css = read('app/components/ThumbGrid.css');
   assert.match(header, /data-tid="movieTitleText"[^>]*>\s*\{fileName\}/);
   assert.ok(header.includes('minHeight: headerHeight'));
+  assert.match(header, /data-tid="gridHeaderBrandText">MOVIEPRINT<[^]*data-tid="gridHeaderImg"/);
+  assert.match(css, /\.gridHeaderBrand\s*\{[^}]*flex-direction: column[^}]*margin-right: 10%/);
   assert.match(css, /\.gridHeaderImageAndText\s*\{[^}]*display: flex/);
   assert.match(css, /\.gridHeaderText\s*\{[^}]*overflow-wrap: anywhere/);
   assert.deepEqual(readFileSync('app/img/MoviePrint-icon.png'), readFileSync('resources/icon.png'));
