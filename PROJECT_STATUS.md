@@ -80,3 +80,9 @@ Root manifest inspected on 2026-12-29: React/React DOM ^19.3.1, @dnd-kit/react ^
 - Added MoviePrint-5.0.0-macOS-arm64.dmg and its .sha256 file to the existing release and updated its installation instructions. The ZIP remains available and v5.0.0 still points to 4ebd1e90. The app signature and notarization status are unchanged.
 - Verified the compressed disk image, mounted read-only, compared the app recursively to the verified release ZIP, checked strict deep signing, /Applications symlink, background alias and Finder icon positions. Re-downloaded both public assets and verified SHA-256 8ad8d80e63952fdd87b9feada4c0588a8e7b477b470ca0ccdf5d92362a3cf066. No installation into the user's Applications folder was performed.
 - Future builds on macOS 27 with Xcode: activate a Python environment containing ds_store==1.3.4 and mac_alias==2.2.4, then run bash scripts/package-native-dmg.sh after native packaging. An optional first argument selects a verified MoviePrint.app. Requires disk services and uses a temporary APFS volume. Check available capacity if the app grows beyond the current 128 MB image size.
+
+## 5.0.1 installer correction — 2026-12-30
+
+- The original disk image opened sorted by name with no background. Finder now saves the layout and background bookmark. Build on a logged-in Mac with Finder automation enabled using `bash scripts/package-native-dmg.sh`. The previous Python environment is no longer needed.
+- Reopened the corrected compressed image read-only and visually verified MoviePrint on the left, the arrow pointing right and Applications on the right. Verified the signed app is identical to the release build. The v5.0.1 tag remains at 1ba9443b.
+- Replaced the GitHub DMG and verified the public download against SHA-256 `2910cff9342e34624593a36620d3db9a3102b80a471d2d3eabd36cf0308236a8`. A separate packaging run also passed.
