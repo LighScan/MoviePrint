@@ -2,6 +2,13 @@
 
 Updated 2026-12-30. This is a handoff, not a declaration of release readiness. Update at meaningful milestones with commit/run links and actual test results.
 
+## Published v5.0.0 — 2026-12-30
+
+- First public Apple Silicon release https://github.com/LighScan/MoviePrint/releases/tag/v5.0.0 at 4ebd1e90da009b8ddfe3fe111eba88aeefe2621a. Both master and macos-native-arm64 advanced by fast-forward from their prior tips. Old master 4e973759 remains in history. This entry supersedes the earlier local-only and unpublished notes.
+- CI https://github.com/LighScan/MoviePrint/actions/runs/52659766089 passed all four jobs including 36 native tests and the arm64-only host and FFmpeg audit. Fixed the missing Babel/React install from run 52659552016. Local renderer suite passed 122 tests.
+- Public latest-release API verified. Re-downloaded MoviePrint-5.0.0-macOS-arm64.zip without authentication, matched local bytes and SHA-256 759e8c2f2574bad35dd8cd35e936b622e30923f38511c2bfcbf2be2f6839dd56, extracted and verified strict deep signature. Uploaded SHA256SUMS.txt and FFmpeg-7.1.1-Sources.zip alongside the app.
+- Ad-hoc signed, no Developer ID Application certificate available, no notarization. Gatekeeper may block first launch. Prior manual acceptance gaps still apply. Use a new version for subsequent releases and leave this tag intact.
+
 ## Repository and architecture
 - Repository: LighScan/MoviePrint; active branch: macos-native-arm64.
 - Swift package: native/MoviePrintNativeHost. Existing React UI runs in WKWebView.
