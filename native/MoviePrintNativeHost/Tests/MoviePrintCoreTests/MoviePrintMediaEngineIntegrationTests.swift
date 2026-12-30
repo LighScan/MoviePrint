@@ -107,7 +107,7 @@ final class MoviePrintMediaEngineIntegrationTests: XCTestCase {
             filePath: sampleMovieURL.path
         )
 
-        let points = try engine.detectInOutPoints(
+        let points = try await engine.detectInOutPoints(
             fileId: fileId,
             useRatio: true,
             searchLength: 300,

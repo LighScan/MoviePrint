@@ -14,8 +14,8 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
 fi
 
 HOST_ARCH="$(uname -m)"
-if [[ "$HOST_ARCH" != "arm64" && "$HOST_ARCH" != "x86_64" ]]; then
-  echo "Unsupported macOS build host architecture: $HOST_ARCH" >&2
+if [[ "$HOST_ARCH" != "arm64" ]]; then
+  echo "MoviePrint packaging requires a native Apple Silicon (arm64) process; found $HOST_ARCH." >&2
   exit 1
 fi
 

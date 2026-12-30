@@ -35,6 +35,14 @@ app/node_modules
 flow-typed/npm/*
 !flow-typed/npm/module_vx.x.x.js
 
+# Native build outputs and generated integration fixtures
+native/MoviePrintNativeHost/.build/
+ffmpeg-dist/
+resources/test_files/test_movie_1.mkv
+resources/test_files/test_movie_1.ogg
+resources/test_files/test_movie_1.vob
+resources/test_files/test_movie_1.divx
+
 # App packaged
 release
 app/main.prod.js

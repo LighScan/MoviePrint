@@ -20,6 +20,17 @@ Root manifest inspected on 2026-12-29: React/React DOM ^19.3.1, @dnd-kit/react ^
 - cff7174 / 3c27322: cancel face scans on removal and renderer shutdown.
 - b3fbfb9 / f4984e5: enforce native ARM64 macOS runner and workflow contracts.
 
+## Local verification — 2026-12-29 (in progress)
+- Checkout: `/Users/LighScan/Documents/MoviePrint`, clean starting HEAD `d596c9f71e38f4882efd6bd6b1ee77524b44ebb1`, branch `macos-native-arm64`. GitHub issue search returned no open issues.
+- Latest baseline CI run https://github.com/LighScan/MoviePrint/actions/runs/52604539525 passed renderer jobs but failed native test compilation: missing `await` in the ratio-based fade test. Fixed locally; not yet committed or pushed.
+- Local hardware/toolchain: arm64, `/Applications/Xcode.app/Contents/Developer`, Swift 6.4.2, macOS 27.2 SDK. Xcode folder-workspace BuildProject returned no build log; SwiftPM release build succeeded.
+- Installed isolated Node 22.24.0 ARM64 (official SHA-256 verified) and Yarn 1.22.22 under `/tmp/movieprint-toolchain`; root and app frozen-lockfile installs succeeded without lockfile changes. Homebrew installation was blocked by sandbox writes; no shell profile changes made.
+- Passed: lint, Flow, all 117 renderer tests, native dependency audit, resource copying and production renderer build. Renderer has three bundle-size/code-splitting warnings; dependency peer warnings remain.
+- Downloaded and verified pinned LGPL FFmpeg 7.1.1, generated legacy fixtures. The historical MP4 fixture emits FFmpeg decoding warnings; do not treat it as a pristine media reference.
+- All 35 Swift tests passed with macOS media-service access (4.38 seconds test execution). Sandboxed tests fail codec-session creation; use an authorized unsandboxed run for AVFoundation/VideoToolbox. Writable cache overrides: `CLANG_MODULE_CACHE_PATH=/tmp/movieprint-toolchain/clang-cache` and `SWIFTPM_MODULECACHE_OVERRIDE=/tmp/movieprint-toolchain/swift-cache`; SwiftPM needed `--disable-sandbox` inside the tool sandbox.
+- Packaged `release/MoviePrint.app`; both Mach-O executables are arm64, plist validates, and strict deep ad-hoc signature verification passes. GUI acceptance is in progress, not yet verified.
+- Build/test logs for this session: `/tmp/movieprint-toolchain/*.log` (temporary; preserve relevant evidence before clearing).
+
 ## Verification baseline
 Last recorded CI run before this documentation handoff: https://github.com/LighScan/MoviePrint/actions/runs/52600398729 (f4984e5). Renderer jobs had passed; native packaging was queued at the last recorded check. This is historical status, not a live check. Earlier Intel run was cancelled and is not acceptable evidence. Recheck latest branch HEAD and workflow runs before relying on any result. Documentation commits may trigger a fresh workflow.
 

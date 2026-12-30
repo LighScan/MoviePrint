@@ -16,7 +16,7 @@ function configureStore(initialState?: any): any {
   }
 
   // Create Store
-  const store = createStore(rootReducer, persistedState, enhancer); // eslint-disable-line
+  const store = createStore(rootReducer, persistedState, enhancer);
 
   store.subscribe(throttle(() => {
     saveState(store.getState());

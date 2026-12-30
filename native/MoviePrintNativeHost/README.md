@@ -31,23 +31,25 @@ Do not remove the Electron workers, OpenCV or legacy persistence code until the 
 
 ## Build requirements
 
-Use an Apple Silicon Mac with Xcode Command Line Tools and Yarn 1. The native renderer build is browser-targeted and does not need the legacy Electron native bindings to be rebuilt. The native Swift host is compiled explicitly for `arm64`; this can run on an Apple Silicon Mac directly or cross-compile from an Intel macOS runner with the Xcode SDK.
+Use an Apple Silicon Mac with Xcode Command Line Tools and Yarn 1. The native renderer build is browser-targeted and does not need Electron native bindings. Build and test directly on an Apple Silicon Mac; Intel/Rosetta processes are rejected by packaging.
 
 Install the existing JavaScript dependencies without executing the old Electron/OpenCV postinstall rebuild:
 
 ```bash
 yarn install --ignore-scripts --frozen-lockfile
-yarn --cwd app install --ignore-scripts --no-lockfile
+yarn --cwd app install --ignore-scripts --frozen-lockfile
 ```
 
-Run the renderer and Swift tests/build. On an Intel Mac, the Swift build commands still target Apple Silicon via `--arch arm64`:
+Run the renderer and Swift tests/build on ARM64. Fetch pinned FFmpeg and generate the legacy-container fixtures using `.github/workflows/native-arm64.yml` before the native tests:
 
 ```bash
+yarn lint
+yarn flow-check
+yarn test
 yarn includeInDist
-yarn build-renderer-native
-node --experimental-default-type=module --test scripts/test-runtime-paths.mjs scripts/test-native-runtime.mjs scripts/test-native-thumbnails.mjs scripts/test-native-export.mjs scripts/test-native-faces.mjs
-swift test --package-path native/MoviePrintNativeHost
-swift build --package-path native/MoviePrintNativeHost --configuration release --arch arm64
+MOVIEPRINT_NATIVE_BUILD=1 NODE_OPTIONS=--openssl-legacy-provider yarn build-renderer-native
+MOVIEPRINT_FFMPEG_PATH="$PWD/ffmpeg-dist/ffmpeg" swift test --package-path native/MoviePrintNativeHost
+swift build --package-path native/MoviePrintNativeHost --configuration release
 ```
 
 Build the local app bundle:

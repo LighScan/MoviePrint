@@ -1,12 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const normalizeCssDataUris = require('./normalize-css-data-uris-loader.cjs').normalizeCssDataUris;
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('packaging rejects Intel, Rosetta and non-macOS hosts before building or changing the bundle', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'movieprint-package-host-'));
+  try {
+    writeFileSync(join(directory, 'uname'), '#!/bin/sh\nif [ "$1" = "-s" ]; then echo "$TEST_HOST_OS"; else echo "$TEST_HOST_ARCH"; fi\n', { mode: 0o755 });
+    const script = fileURLToPath(new URL('./package-native-macos.sh', import.meta.url));
+    [
+      ['Darwin', 'x86_64', /requires a native Apple Silicon/],
+      ['Linux', 'aarch64', /must run on macOS/],
+    ].forEach(([os, arch, message]) => {
+      const result = spawnSync('/bin/bash', [script], {
+        env: { ...process.env, PATH: `${directory}:/usr/bin:/bin`, TEST_HOST_OS: os, TEST_HOST_ARCH: arch },
+        encoding: 'utf8',
+        timeout: 5000,
+      });
+      assert.equal(result.error, undefined);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, message);
+      assert.equal(result.stdout, '');
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 test('Contact us opens the configured default mail app and shows the requested tooltip', () => {
   const header = read('app/components/HeaderComponent.js');
