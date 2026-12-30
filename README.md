@@ -27,8 +27,17 @@ MoviePrint does not collect any data. All work including detection is done in th
 
 ---
 ### Download Mac Silicon/ARM release
-https://github.com/LighScan/MoviePrint/releases
 
+[Download MoviePrint from GitHub Releases](https://github.com/LighScan/MoviePrint/releases)
+
+**MoviePrint isn’t signed with an Apple Developer ID.** macOS Gatekeeper may block the first launch because it can’t verify the developer. Only proceed if you downloaded MoviePrint from the link above and trust the app.
+
+1. Move **MoviePrint.app** to **Applications** and double-click it.
+2. If macOS says it can’t verify MoviePrint, dismiss the alert without moving the app to the Trash.
+3. Open **Apple menu  > System Settings > Privacy & Security**. Scroll down to **Security** and click **Open Anyway** next to the MoviePrint message.
+4. Authenticate if prompted, then confirm that you want to open MoviePrint.
+
+After that, you can open MoviePrint normally. See [Apple’s Gatekeeper guide](https://support.apple.com/en-us/102445) for more details.
 
 ---
 ### License:

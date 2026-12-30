@@ -74,3 +74,9 @@ Root manifest inspected on 2026-12-29: React/React DOM ^19.3.1, @dnd-kit/react ^
 
 - Settings and floating-menu slider values now appear on hover and unmount on leave. Renamed Experimental to Advanced. The owner now requests the Contact us subject “MoviePrint: feedback/suggestion/question” with the existing recipient and empty body.
 - Production WKWebView smoke check confirmed Advanced and tooltip counts 0 → 1 → 0 across synthetic mouse entry and exit. Intercepted the mailto URL at the Swift bridge and verified the decoded address and subject without launching Mail. Evidence under /tmp/movieprint-tips. All 122 renderer tests, lint, Flow and dependency checks passed. Existing 105 lint warnings and three production build warnings remain.
+
+## Drag-and-drop installer for v5.0.0 — 2026-12-30
+
+- Added MoviePrint-5.0.0-macOS-arm64.dmg and its .sha256 file to the existing release and updated its installation instructions. The ZIP remains available and v5.0.0 still points to 4ebd1e90. The app signature and notarization status are unchanged.
+- Verified the compressed disk image, mounted read-only, compared the app recursively to the verified release ZIP, checked strict deep signing, /Applications symlink, background alias and Finder icon positions. Re-downloaded both public assets and verified SHA-256 8ad8d80e63952fdd87b9feada4c0588a8e7b477b470ca0ccdf5d92362a3cf066. No installation into the user's Applications folder was performed.
+- Future builds on macOS 27 with Xcode: activate a Python environment containing ds_store==1.3.4 and mac_alias==2.2.4, then run bash scripts/package-native-dmg.sh after native packaging. An optional first argument selects a verified MoviePrint.app. Requires disk services and uses a temporary APFS volume. Check available capacity if the app grows beyond the current 128 MB image size.
