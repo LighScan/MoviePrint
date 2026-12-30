@@ -153,8 +153,8 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install lightweight JSX parser
-        run: npm install --prefix "$RUNNER_TEMP/movieprint-syntax" --no-package-lock --no-save @babel/parser@7
+      - name: Install locked Babel and React dependencies for renderer tests
+        run: yarn install --frozen-lockfile --ignore-scripts --non-interactive --network-timeout 600000
 
       - name: Check renderer JavaScript and JSX syntax
         run: |
@@ -165,7 +165,7 @@ jobs:
           node --input-type=module --check < app/utils/saveThumb.js
           node --check scripts/verify-native-renderer-assets.mjs
           node --check scripts/normalize-css-data-uris-loader.cjs
-          node - "$RUNNER_TEMP/movieprint-syntax/node_modules/@babel/parser" <<'NODE'
+          node - "@babel/parser" <<'NODE'
           const fs = require('node:fs');
           const parser = require(process.argv[2]);
           const files = [
