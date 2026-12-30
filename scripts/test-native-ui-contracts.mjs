@@ -44,15 +44,19 @@ test('Contact us opens the configured default mail app and shows the requested t
   assert.match(app, /mailto:lighscan\.mm@gmail\.com\?subject=\$\{subject\}/);
   assert.ok(app.includes("platformRuntime.openExternal"));
   const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
-  assert.ok(nativeHost.includes('url.scheme == "mailto"'));
+  const subject = encodeURIComponent('MoviePrint: feedback/suggestion/question');
+  assert.ok(nativeHost.includes(`case "mailto:lighscan.mm@gmail.com?subject=${subject}"`));
+  assert.ok(nativeHost.includes('try await requireClick("onOpenFeedbackFormBtn")'));
 });
 
 test('native updater checks published GitHub Releases, not workflow builds', () => {
   const constants = read('app/utils/constants.js');
   const app = read('app/containers/App.js');
-  assert.ok(constants.includes('/repos/LighScan/MoviePrint/releases/latest'));
+  const host = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
+  assert.ok(host.includes('https://api.github.com/repos/LighScan/MoviePrint/releases/latest'));
+  assert.ok(host.includes('try await requireClick("checkForUpdatesBtn")'));
   assert.ok(constants.includes('https://github.com/LighScan/MoviePrint/releases'));
-  assert.ok(app.includes('URL_GITHUB_LATEST_RELEASE_API'));
+  assert.ok(app.includes('platformRuntime.latestRelease()'));
   assert.ok(app.includes('URL_GITHUB_RELEASES_PAGE'));
   assert.ok(app.includes('compareVersions(latestVersion, installedVersion)'));
   assert.ok(app.includes('No MoviePrint releases have been published on GitHub yet.'));
@@ -102,14 +106,14 @@ test('native MoviePrint export validates the selected sheet and guards missing m
   assert.ok(worker.includes('return 640;'));
 });
 
-test('native bundle includes the MoviePrint icon, v5.0 and Git revision metadata', () => {
+test('native bundle includes the MoviePrint icon, v5.0.1 and Git revision metadata', () => {
   const packageScript = read('scripts/package-native-macos.sh');
   const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   assert.ok(packageScript.includes('resources/icon.icns'));
   assert.ok(packageScript.includes('CFBundleIconFile'));
-  assert.ok(packageScript.includes('<string>5.0</string>'));
+  assert.ok(packageScript.includes('<string>5.0.1</string>'));
   assert.ok(packageScript.includes('MoviePrintGitCommit'));
-  assert.ok(nativeHost.includes('applicationVersion: "v5.0"'));
+  assert.ok(nativeHost.includes('applicationVersion: "v5.0.1"'));
   assert.ok(nativeHost.includes('"buildCommit"'));
 });
 
@@ -784,7 +788,7 @@ test('native project manifests use current MoviePrint identity and supported too
   const renderer = JSON.parse(read('app/package.json'));
   for (const [manifest, expectedName] of [[root, 'movieprint-native'], [renderer, 'movieprint-renderer']]) {
     assert.equal(manifest.name, expectedName);
-    assert.equal(manifest.version, '5.0.0');
+    assert.equal(manifest.version, '5.0.1');
     assert.equal(manifest.productName, undefined);
     assert.equal(manifest.homepage, 'https://github.com/LighScan/MoviePrint');
     assert.equal(manifest.repository.url, 'git+https://github.com/LighScan/MoviePrint.git');
@@ -1332,4 +1336,49 @@ test('contact sheet headers keep the full filename in a wrapping column beside t
   assert.match(css, /\.gridHeaderImageAndText\s*\{[^}]*display: flex/);
   assert.match(css, /\.gridHeaderText\s*\{[^}]*overflow-wrap: anywhere/);
   assert.deepEqual(readFileSync('app/img/MoviePrint-icon.png'), readFileSync('resources/icon.png'));
+});
+
+test('Semantic UI uses the system font without downloading styles or fonts', () => {
+  const loader = require('./normalize-css-data-uris-loader.cjs');
+  const resourcePath = require.resolve('semantic-ui-css/semantic.min.css');
+  const css = loader.call({ resourcePath }, readFileSync(resourcePath, 'utf8'));
+  assert.doesNotMatch(css, /fonts\.(googleapis|gstatic)\.com|\bLato\b/i);
+  assert.match(css, /font-family:system-ui/);
+  assert.match(css, /font-family:Icons/i);
+});
+
+test('asset verification rejects external stylesheets and fonts', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'movieprint-css-'));
+  try {
+    writeFileSync(join(directory, 'renderer.css'), [
+      '@import "https://example.invalid/style.css";',
+      '@font-face { src: url(//example.invalid/font.woff2); }',
+    ].join('\n'));
+    const result = spawnSync(process.execPath, ['scripts/verify-native-renderer-assets.mjs', directory], {
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /imports a remote stylesheet/);
+    assert.match(result.stderr, /references a remote asset/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('native renderer permits local resources and gates external actions', () => {
+  const html = read('native/MoviePrintNativeHost/Resources/MoviePrintUI/index.html');
+  const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
+  assert.ok(policy);
+  assert.match(policy, /default-src 'none'/);
+  assert.match(policy, /connect-src 'self' file: blob: data: movieprint-video:/);
+  assert.doesNotMatch(policy, /https?:|wss?:|\*/);
+  const host = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
+  assert.ok(host.includes('"url-filter":"^https?://"'));
+  assert.ok(host.includes('"url-filter":"^wss?://"'));
+  assert.match(host, /guard let list else \{[^}]*return\s*\}\s*contentController\.add\(list\)\s*webView\.loadFileURL/);
+  assert.ok(host.includes('if (!event.isTrusted) return'));
+  assert.ok(host.includes('try await requireClick("openReleasesBtn")'));
+  assert.ok(host.includes('delegate: RejectRedirects()'));
+  const proxy = read('native/MoviePrintNativeHost/Sources/MoviePrintCore/MoviePrintFFmpegProxy.swift');
+  assert.equal(proxy.match(/"-protocol_whitelist", "file", "-i"/g)?.length, 2);
 });

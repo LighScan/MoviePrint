@@ -63,7 +63,7 @@ public enum MoviePrintFFmpegProxy {
                     ffmpegURL: ffmpegURL,
                     arguments: [
                         "-y", "-hide_banner", "-loglevel", "error", "-noautorotate",
-                        "-i", sourceURL.path,
+                        "-protocol_whitelist", "file", "-i", sourceURL.path,
                         "-map", "0:v:0", "-map", "0:a?",
                         "-c", "copy", "-movflags", "+faststart",
                         outputURL.path
@@ -84,7 +84,7 @@ public enum MoviePrintFFmpegProxy {
                 ffmpegURL: ffmpegURL,
                 arguments: [
                     "-y", "-hide_banner", "-loglevel", "error", "-noautorotate",
-                    "-i", sourceURL.path,
+                    "-protocol_whitelist", "file", "-i", sourceURL.path,
                     "-map", "0:v:0", "-map", "0:a?",
                     "-c:v", "h264_videotoolbox", "-b:v", "30M",
                     "-pix_fmt", "yuv420p", "-fps_mode", "passthrough",

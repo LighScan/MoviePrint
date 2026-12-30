@@ -8,7 +8,6 @@ export const APP_PATHS = resolveRuntimePaths({ nativePaths });
 export const DEFAULT_OUTPUT_PATH = APP_PATHS.desktop;
 
 export const URL_CHANGE_LOG = 'https://movieprint.org/download/';
-export const URL_GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/LighScan/MoviePrint/releases/latest';
 export const URL_GITHUB_RELEASES_PAGE = 'https://github.com/LighScan/MoviePrint/releases';
 export const URL_FEEDBACK_FORM = 'http://movieprint.org/contact-us-from-movieprint-app';
 

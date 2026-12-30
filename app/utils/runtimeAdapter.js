@@ -88,6 +88,7 @@ export const createNativeRuntimeAdapter = bridge => {
       nativeEvents: true,
       legacyIPC: false,
     }),
+    latestRelease: () => bridge.request('app.latestRelease'),
     appInfo: () => bridge.request('app.info'),
     openMediaSession: (fileId, filePath) =>
       bridge.request('media.openSession', { fileId, filePath }),
@@ -158,6 +159,7 @@ export const createUnavailableRuntimeAdapter = () =>
       securityScopedFileAccess: false, externalLinks: false,
       nativeEvents: false, legacyIPC: false,
     }),
+    latestRelease: () => unsupported('browser', 'app.latestRelease'),
     appInfo: () => unsupported('browser', 'app.info'),
     openMediaSession: () => unsupported('browser', 'media.openSession'),
     playbackURL: () => unsupported('browser', 'media.playbackURL'),

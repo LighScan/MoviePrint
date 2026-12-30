@@ -184,7 +184,10 @@ public actor MoviePrintMediaEngine {
         url: URL,
         sourceURL: URL
     ) async throws -> MoviePrintProbedMedia {
-        let asset = AVURLAsset(url: url)
+        guard url.isFileURL else { throw MoviePrintMediaEngineError.noVideoTrack }
+        let asset = AVURLAsset(url: url, options: [
+            AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidLocalReferenceToRemote.rawValue
+        ])
         let tracks = try await asset.loadTracks(withMediaType: .video)
         guard let track = tracks.first else {
             throw MoviePrintMediaEngineError.noVideoTrack

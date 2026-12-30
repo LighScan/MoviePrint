@@ -43,7 +43,6 @@ import log from '../utils/logger';
 import extract from 'png-chunks-extract';
 import text from 'png-chunk-text';
 import { Zoom, ToastContainer, toast } from 'react-toastify';
-import axios from 'axios';
 import { compareVersions } from 'compare-versions';
 import * as faceapi from 'face-api.js';
 import { resolveRendererRuntimeAdapter, subscribeNativeIPCEvent } from '../utils/runtimeAdapter';
@@ -244,7 +243,6 @@ import {
   SORT_METHOD,
   THUMB_SELECTION,
   TRANSFORMOBJECT_INIT,
-  URL_GITHUB_LATEST_RELEASE_API,
   URL_GITHUB_RELEASES_PAGE,
   VIEW,
   WINDOW_HEIGHT,
@@ -2177,20 +2175,8 @@ class App extends Component {
       isCheckingForUpdates: true,
     });
 
-    const latestReleaseRequest = axios
-      .get(URL_GITHUB_LATEST_RELEASE_API, { timeout: 15000 })
-      .catch(error => {
-        // GitHub returns 404 until the first non-draft, non-prerelease
-        // release exists. That is an expected state, not a connection error.
-        if (error && error.response && error.response.status === 404) {
-          return { data: null };
-        }
-        throw error;
-      });
-
-    Promise.all([latestReleaseRequest, platformRuntime.appInfo()])
-      .then(([releaseResponse, appInfo]) => {
-        const latestRelease = releaseResponse.data;
+    Promise.all([platformRuntime.latestRelease(), platformRuntime.appInfo()])
+      .then(([latestRelease, appInfo]) => {
         if (!latestRelease) {
           this.showMessage(
             'No MoviePrint releases have been published on GitHub yet.',
@@ -2229,6 +2215,7 @@ class App extends Component {
               <Button
                 compact
                 fluid
+                data-tid="openReleasesBtn"
                 content="Open GitHub Releases"
                 onClick={() => {
                   platformRuntime.openExternal(URL_GITHUB_RELEASES_PAGE)

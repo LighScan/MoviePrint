@@ -31,7 +31,7 @@ struct MoviePrintNativeHostApp: App {
                 Button("About MoviePrint") {
                     NSApp.orderFrontStandardAboutPanel(options: [
                         .applicationName: "MoviePrint",
-                        .applicationVersion: "v5.0",
+                        .applicationVersion: "v5.0.1",
                         .version: "Apple Silicon native macOS app"
                     ])
                 }
@@ -106,13 +106,13 @@ struct MoviePrintNativeHostApp: App {
                 }
                 Divider()
                 Button("Development") {
-                    if let url = URL(string: "https://github.com/fakob/MoviePrint_v004") { NSWorkspace.shared.open(url) }
+                    if let url = URL(string: "https://github.com/LighScan/MoviePrint") { NSWorkspace.shared.open(url) }
                 }
                 Button("Search Issues") {
-                    if let url = URL(string: "https://github.com/fakob/MoviePrint_v004/issues") { NSWorkspace.shared.open(url) }
+                    if let url = URL(string: "https://github.com/LighScan/MoviePrint/issues") { NSWorkspace.shared.open(url) }
                 }
                 Divider()
-                Button("MoviePrint version: 5.0") {}
+                Button("MoviePrint version: 5.0.1") {}
                     .disabled(true)
                 Button("Changelog") {
                     if let url = URL(string: "https://movieprint.org/download/") { NSWorkspace.shared.open(url) }
@@ -213,6 +213,25 @@ struct MoviePrintWebView: NSViewRepresentable {
             )
         )
 
+        // Keep click authorization outside the page's JavaScript environment.
+        contentController.addUserScript(WKUserScript(
+            source: """
+            let pendingClick;
+            window.addEventListener('click', event => {
+              if (!event.isTrusted) return;
+              const button = event.target.closest('[data-tid]');
+              pendingClick = { id: button?.dataset.tid, at: performance.now() };
+            }, true);
+            globalThis.consumeClick = id => {
+              const click = pendingClick;
+              pendingClick = undefined;
+              return click?.id === id && performance.now() - click.at < 1500;
+            };
+            """,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true,
+            in: .defaultClient
+        ))
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = contentController
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -229,7 +248,23 @@ struct MoviePrintWebView: NSViewRepresentable {
 
         if let uiDirectory = MoviePrintWebView.uiDirectoryURL(),
            let indexURL = MoviePrintWebView.indexURL(in: uiDirectory) {
-            webView.loadFileURL(indexURL, allowingReadAccessTo: uiDirectory)
+            // Install the block before loading any renderer code. Never fall back to an unfiltered page.
+            let rules = """
+            [{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},
+             {"trigger":{"url-filter":"^wss?://"},"action":{"type":"block"}}]
+            """
+            WKContentRuleListStore.default().compileContentRuleList(
+                forIdentifier: "MoviePrintLocalOnly", encodedContentRuleList: rules
+            ) { [weak webView] list, error in
+                guard let webView else { return }
+                guard let list else {
+                    NSLog("MoviePrint network policy failed: %@", error?.localizedDescription ?? "Unknown error")
+                    webView.loadHTMLString("<p>MoviePrint could not enable network protection.</p>", baseURL: nil)
+                    return
+                }
+                contentController.add(list)
+                webView.loadFileURL(indexURL, allowingReadAccessTo: uiDirectory)
+            }
         } else {
             webView.loadHTMLString(MoviePrintWebView.missingUIHTML, baseURL: nil)
         }
@@ -288,6 +323,15 @@ struct MoviePrintWebView: NSViewRepresentable {
     """
 }
 
+private final class RejectRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 final class NavigationCoordinator: NSObject, WKNavigationDelegate {
     func webView(
         _ webView: WKWebView,
@@ -295,20 +339,12 @@ final class NavigationCoordinator: NSObject, WKNavigationDelegate {
         decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
         guard navigationAction.targetFrame?.isMainFrame == true,
-              let url = navigationAction.request.url else {
-            decisionHandler(.allow)
+              let url = navigationAction.request.url,
+              url.isFileURL || url.absoluteString == "about:blank" else {
+            decisionHandler(.cancel)
             return
         }
-
-        if url.isFileURL || url.scheme == "about" {
-            decisionHandler(.allow)
-            return
-        }
-
-        if url.scheme == "https" || url.scheme == "http" {
-            NSWorkspace.shared.open(url)
-        }
-        decisionHandler(.cancel)
+        decisionHandler(.allow)
     }
 }
 
@@ -465,7 +501,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage
     ) {
-        guard message.name == "moviePrint",
+        guard message.frameInfo.isMainFrame, message.name == "moviePrint",
               let body = message.body as? [String: Any],
               let requestID = body["id"] as? String,
               let method = body["method"] as? String else {
@@ -484,8 +520,40 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
         }
     }
 
+    private func requireClick(_ button: String) async throws {
+        guard let webView,
+              let allowed = try await webView.callAsyncJavaScript(
+                "return globalThis.consumeClick(button)",
+                arguments: ["button": button], in: nil, contentWorld: .defaultClient
+              ) as? Bool, allowed else {
+            throw MoviePrintBridgeError.operationFailed("This action requires a user click.")
+        }
+    }
+
     private func handle(method: String, parameters: [String: Any]) async throws -> Any {
         switch method {
+        case "app.latestRelease":
+            try await requireClick("checkForUpdatesBtn")
+            guard let url = URL(string: "https://api.github.com/repos/LighScan/MoviePrint/releases/latest") else {
+                throw MoviePrintBridgeError.invalidParameters("Invalid release URL.")
+            }
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.httpCookieStorage = nil
+            configuration.urlCredentialStorage = nil
+            configuration.urlCache = nil
+            let session = URLSession(configuration: configuration)
+            defer { session.invalidateAndCancel() }
+            let (data, response) = try await session.data(
+                for: URLRequest(url: url, timeoutInterval: 15), delegate: RejectRedirects()
+            )
+            if (response as? HTTPURLResponse)?.statusCode == 404 { return NSNull() }
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  let release = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let tag = release["tag_name"] as? String else {
+                throw MoviePrintBridgeError.operationFailed("Could not read the latest GitHub release.")
+            }
+            return ["tag_name": tag]
+
         case "app.info":
             #if arch(arm64)
             let architecture = "arm64"
@@ -494,7 +562,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             #endif
             return [
                 "name": "MoviePrint",
-                "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "5.0",
+                "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "5.0.1",
                 "buildCommit": Bundle.main.infoDictionary?["MoviePrintGitCommit"] as? String ?? "unknown",
                 "platform": "darwin",
                 "architecture": architecture,
@@ -891,10 +959,16 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             return ["opened": true]
 
         case "app.openExternal":
-            guard let value = parameters["url"] as? String,
-                  let url = URL(string: value),
-                  url.scheme == "https" || url.scheme == "http" || url.scheme == "mailto" else {
-                throw MoviePrintBridgeError.invalidParameters("Only HTTP, HTTPS and mailto URLs can be opened.")
+            guard let value = parameters["url"] as? String, let url = URL(string: value) else {
+                throw MoviePrintBridgeError.invalidParameters("Invalid external link.")
+            }
+            switch value {
+            case "https://github.com/LighScan/MoviePrint/releases":
+                try await requireClick("openReleasesBtn")
+            case "mailto:lighscan.mm@gmail.com?subject=MoviePrint%3A%20feedback%2Fsuggestion%2Fquestion":
+                try await requireClick("onOpenFeedbackFormBtn")
+            default:
+                throw MoviePrintBridgeError.invalidParameters("External link is not permitted.")
             }
             NSWorkspace.shared.open(url)
             return ["opened": true]

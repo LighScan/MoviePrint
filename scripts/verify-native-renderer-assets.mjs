@@ -38,11 +38,17 @@ if (fs.existsSync(rendererPath) && fs.statSync(rendererPath).isFile()) {
 const rendererCssPath = path.join(distDirectory, 'renderer.css');
 try {
   const css = fs.readFileSync(rendererCssPath, 'utf8');
+  if (/@import\s*['"](?:https?:|\/\/)/i.test(css)) {
+    fail('renderer.css imports a remote stylesheet');
+  }
   const cssUrlPattern = /url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi;
   let verifiedCssAssetCount = 0;
 
   for (const match of css.matchAll(cssUrlPattern)) {
     const rawUrl = match[2].trim();
+    if (/^(?:https?:|\/\/)/i.test(rawUrl)) {
+      fail(`renderer.css references a remote asset: ${rawUrl}`);
+    }
     if (/^(?:data:|https?:|\/\/|#|blob:)/i.test(rawUrl)) continue;
 
     const pathPart = decodeURIComponent(rawUrl.split(/[?#]/, 1)[0]);

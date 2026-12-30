@@ -1,6 +1,6 @@
 {
   "name": "movieprint-renderer",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "description": "MoviePrint WebKit renderer and face-analysis assets.",
   "author": {
     "name": "Jakob Schindegger",

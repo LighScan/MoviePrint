@@ -1,6 +1,6 @@
 {
   "name": "movieprint-native",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "description": "Native macOS video contact-sheet application and build tooling.",
   "scripts": {
     "build-renderer-native": "cross-env NODE_ENV=production webpack --config ./configs/webpack.config.native.renderer.babel.js",
