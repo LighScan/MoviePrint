@@ -112,14 +112,14 @@ test('native MoviePrint export validates the selected sheet and guards missing m
   assert.ok(worker.includes('return 640;'));
 });
 
-test('native bundle includes the MoviePrint icon, v5.0.2 and Git revision metadata', () => {
+test('native bundle includes the MoviePrint icon, v5.0.3 and Git revision metadata', () => {
   const packageScript = read('scripts/package-native-macos.sh');
   const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
   assert.ok(packageScript.includes('resources/icon.icns'));
   assert.ok(packageScript.includes('CFBundleIconFile'));
-  assert.ok(packageScript.includes('<string>5.0.2</string>'));
+  assert.ok(packageScript.includes('<string>5.0.3</string>'));
   assert.ok(packageScript.includes('MoviePrintGitCommit'));
-  assert.ok(nativeHost.includes('applicationVersion: "v5.0.2"'));
+  assert.ok(nativeHost.includes('applicationVersion: "v5.0.3"'));
   assert.ok(nativeHost.includes('"buildCommit"'));
 });
 
@@ -794,7 +794,7 @@ test('native project manifests use current MoviePrint identity and supported too
   const renderer = JSON.parse(read('app/package.json'));
   for (const [manifest, expectedName] of [[root, 'movieprint-native'], [renderer, 'movieprint-renderer']]) {
     assert.equal(manifest.name, expectedName);
-    assert.equal(manifest.version, '5.0.2');
+    assert.equal(manifest.version, '5.0.3');
     assert.equal(manifest.productName, undefined);
     assert.equal(manifest.homepage, 'https://github.com/LighScan/MoviePrint');
     assert.equal(manifest.repository.url, 'git+https://github.com/LighScan/MoviePrint.git');
@@ -1387,4 +1387,11 @@ test('native renderer permits local resources and gates external actions', () =>
   assert.ok(host.includes('delegate: RejectRedirects()'));
   const proxy = read('native/MoviePrintNativeHost/Sources/MoviePrintCore/MoviePrintFFmpegProxy.swift');
   assert.equal(proxy.match(/"-protocol_whitelist", "file", "-i"/g)?.length, 2);
+});
+
+test('thumbnail labels stay legible at size 1 while print and larger scales remain proportional', async () => {
+  const { default: thumbnailLabelScale } = await import(new URL('../app/utils/thumbnailLabelScale.js', import.meta.url));
+  assert.equal(thumbnailLabelScale(120, 0.075, 1, false), 1);
+  assert.equal(thumbnailLabelScale(120, 0.075, 1, true), 0.09);
+  assert.equal(thumbnailLabelScale(200, 0.075, 10, false), 1.5);
 });

@@ -8,6 +8,7 @@ import { isSortable, useSortable } from '@dnd-kit/react/sortable';
 import { Popup } from 'semantic-ui-react';
 import { v4 as uuidV4 } from 'uuid';
 import Thumb from './Thumb';
+import thumbnailLabelScale from '../utils/thumbnailLabelScale';
 import AllFaces from './AllFaces';
 import ThumbGridHeader from './ThumbGridHeader';
 import styles from './ThumbGrid.css';
@@ -595,22 +596,12 @@ class ThumbGrid extends Component {
 
     const thumbMarginGridView = isPlayerView ? VIDEOPLAYER_THUMB_MARGIN : scaleValueObject.newThumbMargin;
 
-    let thumbCSSTranslate;
+    const labelScale = thumbnailLabelScale(thumbHeight, defaultThumbInfoRatio, defaultFrameinfoScale, isViewForPrinting);
+    let thumbCSSTranslate = `scale(${labelScale})`;
     if (defaultFrameinfoPosition === 'topCenter' || defaultFrameinfoPosition === 'bottomCenter') {
-      thumbCSSTranslate = `translateX(-50%) scale(${(defaultFrameinfoScale *
-        0.1 *
-        (defaultThumbInfoRatio * thumbWidth * scaleValueObject.aspectRatioInv)) /
-        10})`;
+      thumbCSSTranslate = `translateX(-50%) scale(${labelScale})`;
     } else if (defaultFrameinfoPosition === 'centerCenter') {
-      thumbCSSTranslate = `translate(-50%, -50%) scale(${(defaultFrameinfoScale *
-        0.1 *
-        (defaultThumbInfoRatio * thumbWidth * scaleValueObject.aspectRatioInv)) /
-        10})`;
-    } else {
-      thumbCSSTranslate = `scale(${(defaultFrameinfoScale *
-        0.1 *
-        (defaultThumbInfoRatio * thumbWidth * scaleValueObject.aspectRatioInv)) /
-        10})`;
+      thumbCSSTranslate = `translate(-50%, -50%) scale(${labelScale})`;
     }
 
     let frameinfoMargin;

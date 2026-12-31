@@ -1,6 +1,11 @@
 # MoviePrint — project status
 
-Updated 2026-12-30. This is a handoff, not a declaration of release readiness. Update at meaningful milestones with commit/run links and actual test results.
+Updated 2026-12-31. This is a handoff, not a declaration of release readiness. Update at meaningful milestones with commit/run links and actual test results.
+
+## v5.0.3 release preparation — 2026-12-31
+
+- The Dock and Main window command reopen the single MoviePrint window. The owner confirmed Dock reopening. Grid labels have a 10 px preview minimum while printed sizes remain proportional. Visual confirmation of the timestamp preview is pending.
+- Local Apple Silicon checks passed for all 36 native tests with macOS media access, 126 renderer tests, Flow and the native dependency audit. Lint had 105 warnings and no errors. Reuse the v5.0.2 Finder DMG layout and ad-hoc signing.
 
 ## Published v5.0.0 — 2026-12-30
 

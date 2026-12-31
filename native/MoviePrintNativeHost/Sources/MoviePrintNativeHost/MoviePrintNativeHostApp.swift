@@ -20,8 +20,8 @@ struct MoviePrintNativeHostApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        WindowGroup("MoviePrint") {
-            MoviePrintWindow()
+        Window("MoviePrint", id: MoviePrintWindow.id) {
+            MoviePrintWindow(delegate: appDelegate)
                 .frame(minWidth: 960, minHeight: 640)
                 .background(Color(nsColor: moviePrintBackground))
         }
@@ -31,7 +31,7 @@ struct MoviePrintNativeHostApp: App {
                 Button("About MoviePrint") {
                     NSApp.orderFrontStandardAboutPanel(options: [
                         .applicationName: "MoviePrint",
-                        .applicationVersion: "v5.0.2",
+                        .applicationVersion: "v5.0.3",
                         .version: "Apple Silicon native macOS app"
                     ])
                 }
@@ -41,7 +41,7 @@ struct MoviePrintNativeHostApp: App {
 
             CommandGroup(after: .windowArrangement) {
                 Button("Main window") {
-                    NSApp.keyWindow?.makeKeyAndOrderFront(nil)
+                    appDelegate.showMainWindow?()
                 }
             }
 
@@ -112,7 +112,7 @@ struct MoviePrintNativeHostApp: App {
                     if let url = URL(string: "https://github.com/LighScan/MoviePrint/issues") { NSWorkspace.shared.open(url) }
                 }
                 Divider()
-                Button("MoviePrint version: 5.0.2") {}
+                Button("MoviePrint version: 5.0.3") {}
                     .disabled(true)
                 Button("Changelog") {
                     if let url = URL(string: "https://movieprint.org/download/") { NSWorkspace.shared.open(url) }
@@ -126,6 +126,14 @@ struct MoviePrintNativeHostApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    var showMainWindow: (() -> Void)?
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard let showMainWindow else { return true }
+        showMainWindow()
+        return false
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
     }
@@ -136,8 +144,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 struct MoviePrintWindow: View {
+    static let id = "movieprint-main"
+    @Environment(\.openWindow) private var openWindow
+    let delegate: AppDelegate
+
     var body: some View {
         MoviePrintWebView()
+            .onAppear { [openWindow] in
+                delegate.showMainWindow = { openWindow(id: Self.id) }
+            }
             .background(Color(nsColor: moviePrintBackground))
     }
 }
@@ -562,7 +577,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             #endif
             return [
                 "name": "MoviePrint",
-                "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "5.0.2",
+                "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "5.0.3",
                 "buildCommit": Bundle.main.infoDictionary?["MoviePrintGitCommit"] as? String ?? "unknown",
                 "platform": "darwin",
                 "architecture": architecture,
