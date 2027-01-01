@@ -74,6 +74,7 @@ public enum MoviePrintMediaEngineError: Error, Equatable, LocalizedError {
     case sessionNotFound
     case frameOutOfRange
     case invalidTransform
+    case invalidThumbnailBatch
     case frameEncodingFailed
     case frameUnavailable(String)
 
@@ -86,6 +87,7 @@ public enum MoviePrintMediaEngineError: Error, Equatable, LocalizedError {
         case .invalidFrameRate: return "The selected video does not expose a valid frame rate."
         case .sessionNotFound: return "The native video session is not open."
         case .frameOutOfRange: return "The requested frame is outside the video."
+        case .invalidThumbnailBatch: return "A thumbnail batch requires up to six frames from one session at the same size (1–1280 pixels)."
         case .invalidTransform: return "The requested crop or transform is invalid."
         case .frameEncodingFailed: return "The native video frame could not be encoded."
         case .frameUnavailable(let message): return message
@@ -93,9 +95,8 @@ public enum MoviePrintMediaEngineError: Error, Equatable, LocalizedError {
     }
 }
 
-/// AVFoundation-backed decoder sessions. Each MoviePrint file ID owns one
-/// AVAssetImageGenerator, and actor isolation serialises seeks/reads so a
-/// scrub request cannot race another request against the same asset.
+/// Single-frame reads use the session generator. Each asynchronous batch
+/// borrows a separate generator so suspended reads cannot race its settings.
 public actor MoviePrintMediaEngine {
     private struct Session {
         let asset: AVURLAsset
@@ -105,6 +106,17 @@ public actor MoviePrintMediaEngine {
         let sourceURL: URL
         let playbackURL: URL
         let sourceModificationDate: Date?
+    }
+
+    // A batch owns its generator while suspended. Closing a file cancels only its work.
+    // Retain at most one idle decoder across all files. Never share a generator
+    // with an in-flight batch or with full-resolution export and fade detection.
+    private var idleGenerator: (id: String, generator: AVAssetImageGenerator)?
+    private var captures: [String: [UUID: AVAssetImageGenerator]] = [:]
+
+    private func cancelCaptures(_ fileId: String) {
+        if idleGenerator?.id == fileId { idleGenerator = nil }
+        captures.removeValue(forKey: fileId)?.values.forEach { $0.cancelAllCGImageGeneration() }
     }
 
     private var sessions: [String: Session] = [:]
@@ -139,6 +151,7 @@ public actor MoviePrintMediaEngine {
             cancelActiveSceneScan(fileId: fileId)
         }
         if let previousSession = sessions.removeValue(forKey: fileId) {
+            cancelCaptures(fileId)
             previousSession.generator.cancelAllCGImageGeneration()
         }
 
@@ -282,6 +295,7 @@ public actor MoviePrintMediaEngine {
     }
 
     public func closeSession(fileId: String) {
+        cancelCaptures(fileId)
         cancelActiveSceneScan(fileId: fileId)
         guard let session = sessions.removeValue(forKey: fileId) else {
             return
@@ -290,6 +304,8 @@ public actor MoviePrintMediaEngine {
     }
 
     public func closeAllSessions() {
+        idleGenerator = nil
+        for id in Array(captures.keys) { cancelCaptures(id) }
         for fileId in Array(activeSceneScanIDs.keys) {
             cancelActiveSceneScan(fileId: fileId)
         }
@@ -682,17 +698,7 @@ public actor MoviePrintMediaEngine {
             throw MoviePrintMediaEngineError.frameOutOfRange
         }
 
-        let lastFrameIndex = max(1, session.metadata.frameCount - 1)
-        let frameDuration = 1.0 / session.metadata.fps
-        let lastFrameTime = max(0, session.metadata.duration - frameDuration)
-        let requestedSeconds = request.useRatio
-            ? session.metadata.duration * Double(request.frameNumber) / Double(lastFrameIndex)
-            : Double(request.frameNumber) / session.metadata.fps
-        // The ratio calculation maps its final index to the asset's duration,
-        // which is just beyond the final decodable frame. Clamp it to the
-        // nominal start time of the final frame.
-        let seconds = min(max(0, requestedSeconds), lastFrameTime)
-        let requestedTime = CMTime(seconds: seconds, preferredTimescale: 60_000)
+        let requestedTime = captureTime(request, session: session)
         let frameSeekTolerance = CMTime(
             seconds: 0.5 / session.metadata.fps,
             preferredTimescale: 60_000
@@ -735,6 +741,90 @@ public actor MoviePrintMediaEngine {
             session.generator.requestedTimeToleranceAfter = frameSeekTolerance
         }
 
+        return try finishCapture(sourceCGImage, actualTime, request, transform, session, includeColor: true)
+    }
+
+    private func captureTime(_ request: MoviePrintFrameCaptureRequest, session: Session) -> CMTime {
+        let lastFrameIndex = max(1, session.metadata.frameCount - 1)
+        let frameDuration = 1.0 / session.metadata.fps
+        let lastFrameTime = max(0, session.metadata.duration - frameDuration)
+        let requestedSeconds = request.useRatio
+            ? session.metadata.duration * Double(request.frameNumber) / Double(lastFrameIndex)
+            : Double(request.frameNumber) / session.metadata.fps
+        // The ratio calculation maps its final index to the asset's duration,
+        // which is just beyond the final decodable frame. Clamp it to the
+        // nominal start time of the final frame.
+        let seconds = min(max(0, requestedSeconds), lastFrameTime)
+        return CMTime(seconds: seconds, preferredTimescale: 60_000)
+    }
+
+    /// Keep a batch small so decoded images stay bounded. The result order matches
+    /// the request even when AVFoundation returns out of order or times coincide.
+    public func readThumbnails(
+        _ requests: [MoviePrintFrameCaptureRequest], preview: Bool = false
+    ) async throws -> [Result<MoviePrintCapturedFrame, Error>] {
+        guard let first = requests.first else { return [] }
+        let id = first.fileId
+        guard let session = sessions[id] else { throw MoviePrintMediaEngineError.sessionNotFound }
+        guard requests.count <= 6, first.frameSize > 0, first.frameSize <= 1280,
+              requests.allSatisfy({ $0.fileId == id && $0.frameSize == first.frameSize }) else {
+            throw MoviePrintMediaEngineError.invalidThumbnailBatch
+        }
+        try Task.checkCancellation()
+        let token = UUID()
+        let generator: AVAssetImageGenerator
+        if let idle = idleGenerator, idle.id == id {
+            generator = idle.generator
+            idleGenerator = nil
+        } else {
+            generator = AVAssetImageGenerator(asset: session.asset)
+        }
+        generator.maximumSize = CGSize(width: first.frameSize, height: first.frameSize)
+        let tolerance = CMTime(seconds: 0.5 / session.metadata.fps, preferredTimescale: 60_000)
+        generator.requestedTimeToleranceBefore = tolerance
+        generator.requestedTimeToleranceAfter = tolerance
+        captures[id, default: [:]][token] = generator
+        defer {
+            captures[id]?[token] = nil
+            if captures[id]?.isEmpty == true { captures[id] = nil }
+            if Task.isCancelled { generator.cancelAllCGImageGeneration() }
+        }
+        var groups: [CMTimeValue: [Int]] = [:]
+        var results = [Result<MoviePrintCapturedFrame, Error>?](repeating: nil, count: requests.count)
+        for (index, request) in requests.enumerated() {
+            if request.frameNumber >= session.metadata.frameCount {
+                results[index] = .failure(MoviePrintMediaEngineError.frameOutOfRange)
+            } else {
+                groups[captureTime(request, session: session).value, default: []].append(index)
+            }
+        }
+        let times = groups.keys.sorted().map { CMTime(value: $0, timescale: 60_000) }
+        if !times.isEmpty {
+            for await result in generator.images(for: times) {
+                try Task.checkCancellation()
+                guard captures[id]?[token] != nil else { throw CancellationError() }
+                guard case let .success(requestedTime, image, actualTime) = result else { continue }
+                for index in groups[requestedTime.convertScale(60_000, method: .default).value] ?? [] {
+                    let request = requests[index]
+                    results[index] = Result {
+                        try finishCapture(image, actualTime, request, request.transformObject, session, includeColor: !preview)
+                    }
+                }
+            }
+        }
+        try Task.checkCancellation()
+        guard captures[id]?[token] != nil else { throw CancellationError() }
+        idleGenerator = (id, generator)
+        // Preserve the single-frame VFR retry and per-frame error semantics.
+        return requests.enumerated().map { index, request in
+            results[index] ?? Result { try readFrame(request, transform: request.transformObject) }
+        }
+    }
+
+    private func finishCapture(
+        _ sourceCGImage: CGImage, _ actualTime: CMTime, _ request: MoviePrintFrameCaptureRequest,
+        _ transform: MoviePrintTransform, _ session: Session, includeColor: Bool
+    ) throws -> MoviePrintCapturedFrame {
         guard let processedCGImage = process(
             sourceCGImage,
             transform: transform,
@@ -749,7 +839,7 @@ public actor MoviePrintMediaEngine {
             format: request.imageFormat,
             quality: request.jpegQuality
         )
-        let colorArray = averageHSVColorArray(processedCGImage)
+        let colorArray = includeColor ? averageHSVColorArray(processedCGImage) : []
         let actualFrame = min(
             session.metadata.frameCount - 1,
             max(0, Int((actualTime.seconds * session.metadata.fps).rounded()))

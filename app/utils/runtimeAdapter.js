@@ -77,6 +77,38 @@ export const createNativeRuntimeAdapter = bridge => {
     });
   };
 
+  // Keep the existing inline transport for older hosts and for WebKit builds
+  // where custom-scheme fetches are unavailable. Retry only the affected frame.
+  let resourceDelivery = true;
+  const singleFrame = options => bridge.request('media.readFrame', options);
+  const batchFrames = options => bridge.request('media.readFrames', options);
+  const readFrames = async (request, parameters) => {
+    if (parameters.delivery !== 'resource') return request(parameters);
+    const options = { ...parameters };
+    if (!resourceDelivery) delete options.delivery;
+    const response = await request(options);
+    const resolveFrame = async frame => {
+      if (!frame || !frame.resourceURL) return frame;
+      try {
+        if (!/^movieprint-frame:\/\/image\/[a-f0-9-]{36}$/i.test(frame.resourceURL)) {
+          throw new Error('Invalid thumbnail resource URL.');
+        }
+        const result = await fetch(frame.resourceURL, { credentials: 'omit' });
+        if (!result.ok) throw new Error('Thumbnail transfer failed.');
+        const blob = await result.blob();
+        if (!blob.size || blob.type !== frame.mimeType) throw new Error('Invalid thumbnail data.');
+        return { ...frame, blob };
+      } catch {
+        resourceDelivery = false;
+        const retry = { ...parameters, frameNumber: frame.requestedFrameNumber };
+        delete retry.delivery;
+        delete retry.frameNumbers;
+        return singleFrame(retry);
+      }
+    };
+    return Array.isArray(response) ? Promise.all(response.map(resolveFrame)) : resolveFrame(response);
+  };
+
   return Object.freeze({
     kind: 'native',
     capabilities: Object.freeze({
@@ -107,9 +139,9 @@ export const createNativeRuntimeAdapter = bridge => {
     closeAllMediaSessions: () =>
       bridge.request('media.closeAllSessions'),
     readMediaFrame: (fileId, frameNumber, options = {}) =>
-      bridge.request('media.readFrame', { fileId, frameNumber, ...options }),
+      readFrames(singleFrame, { fileId, frameNumber, ...options }),
     readMediaFrames: (fileId, frameNumbers, options = {}) =>
-      bridge.request('media.readFrames', { fileId, frameNumbers, ...options }),
+      readFrames(batchFrames, { fileId, frameNumbers, ...options }),
     sendEvent,
     saveReduxState: (stateId, timeStamp, state) =>
       bridge.request('database.saveReduxState', { stateId, timeStamp, state }),

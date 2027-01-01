@@ -187,10 +187,6 @@ export const typeInTextarea = (el, textToAdd) => {
   return newText;
 };
 
-const fillTemplate = function(templateString, templateVars) {
-  return new Function(`return \`${templateString}\`;`).call(templateVars);
-};
-
 export const getCustomFileName = (fileName, sheetName, frameNumber, fileNameTemplate, fps = 25) => {
   const paddedFrameNumber = frameNumber === undefined ? '' : pad(frameNumber, 6);
   const timeCode = frameNumber === undefined ? '' : frameCountToTimeCode(frameNumber, fps, '_');
@@ -198,27 +194,15 @@ export const getCustomFileName = (fileName, sheetName, frameNumber, fileNameTemp
   const movieExtension = pathR.parse(fileName).ext.substr(1); // remove dot from extension
 
   try {
-    // prepare fileNameTemplate
-    const mapObj = {
-      '[MN]': '${this.movieName}',
-      '[ME]': '${this.movieExtension}',
-      '[MPN]': '${this.moviePrintName}',
-      '[FN]': '${this.paddedFrameNumber}',
-      '[TC]': '${this.timeCode}',
+    const values = {
+      '[MN]': movieName,
+      '[ME]': movieExtension,
+      '[MPN]': sheetName,
+      '[FN]': paddedFrameNumber,
+      '[TC]': timeCode,
     };
-    const preparedFileNameTemplate = fileNameTemplate.replace(/\[MN\]|\[ME\]|\[MPN\]|\[FN\]|\[TC\]/gi, function(matched) {
-      return mapObj[matched];
-    });
-
-    // fill fileNameTemplate with parameters
-    const templateVars = {
-      movieName,
-      movieExtension,
-      moviePrintName: sheetName,
-      paddedFrameNumber,
-      timeCode,
-    };
-    const customFileName = fillTemplate(preparedFileNameTemplate, templateVars);
+    // WKWebView blocks dynamic code evaluation. Treat filenames as literal text.
+    const customFileName = fileNameTemplate.replace(/\[(MN|ME|MPN|FN|TC)\]/gi, token => values[token.toUpperCase()]);
     const validFilename = customFileName.replace(/[/\\?%*:|"<>]/g, '-');
     return validFilename;
   } catch (e) {

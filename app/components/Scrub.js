@@ -203,12 +203,14 @@ class Scrub extends Component<ScrubProps, ScrubState> {
   };
 
   drawNativePreviewFrame(frame: any, frameNumber: number, requestId: number): void {
-    if (!frame || !frame.base64) {
+    if (!frame || (!frame.blob && !frame.base64)) {
       return;
     }
 
     const image = new Image();
+    const objectUrl = frame.blob ? URL.createObjectURL(frame.blob) : undefined;
     image.onload = () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
       if (
         requestId !== this.nativeFrameRequestId ||
         frameNumber !== this.nativeLatestFrameNumber ||
@@ -225,8 +227,11 @@ class Scrub extends Component<ScrubProps, ScrubState> {
         context.drawImage(image, 0, 0);
       }
     };
-    image.onerror = error => log.error('Could not render the native scrub frame:', error);
-    image.src = `data:${frame.mimeType || 'image/jpeg'};base64,${frame.base64}`;
+    image.onerror = error => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      log.error('Could not render the native scrub frame:', error);
+    };
+    image.src = objectUrl || `data:${frame.mimeType || 'image/jpeg'};base64,${frame.base64}`;
   }
 
   async processNativePreviewQueue(): Promise<void> {
@@ -259,13 +264,22 @@ class Scrub extends Component<ScrubProps, ScrubState> {
         frameSize,
         imageFormat: 'jpg',
         jpegQuality: 78,
+        preview: true,
+        delivery: 'resource',
         transformObject: thisTransformObject,
       });
 
-      if (frame && frame.base64) {
+      if (frame && (frame.blob || frame.base64) && this.nativeLatestFrameNumber !== undefined) {
         this.nativePreviewCache.delete(frameNumber);
         this.nativePreviewCache.set(frameNumber, frame);
-        if (this.nativePreviewCache.size > 40) {
+        let bytes = 0;
+        this.nativePreviewCache.forEach(item => {
+          bytes += item.blob ? item.blob.size : item.base64.length * 2;
+        });
+        while (this.nativePreviewCache.size > 40 || bytes > 8 * 1024 * 1024) {
+          const oldest = this.nativePreviewCache.values().next().value;
+          if (!oldest) break;
+          bytes -= oldest.blob ? oldest.blob.size : oldest.base64.length * 2;
           this.nativePreviewCache.delete(this.nativePreviewCache.keys().next().value);
         }
         if (

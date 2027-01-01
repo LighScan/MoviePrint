@@ -253,6 +253,7 @@ struct MoviePrintWebView: NSViewRepresentable {
         let videoSchemeHandler = MoviePrintVideoSchemeHandler()
         configuration.setURLSchemeHandler(videoSchemeHandler, forURLScheme: "movieprint-video")
         bridge.videoSchemeHandler = videoSchemeHandler
+        configuration.setURLSchemeHandler(bridge.frameHandler, forURLScheme: "movieprint-frame")
 
         let webView = MoviePrintDropWebView(frame: .zero, configuration: configuration)
         webView.fileDropHandler = bridge
@@ -369,6 +370,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     private var securityScopedURLs: [URL] = []
     private var database: MoviePrintSQLiteDatabase?
     private let mediaEngine = MoviePrintMediaEngine()
+    let frameHandler = MoviePrintFrameSchemeHandler()
     var videoSchemeHandler: MoviePrintVideoSchemeHandler?
     private var menuCommandObserver: NSObjectProtocol?
 
@@ -404,6 +406,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     private func resetApplicationData() async {
         guard let webView else { return }
         await mediaEngine.closeAllSessions()
+        frameHandler.clear()
         do {
             try MoviePrintFFmpegProxy.clearCache()
         } catch {
@@ -543,6 +546,19 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
               ) as? Bool, allowed else {
             throw MoviePrintBridgeError.operationFailed("This action requires a user click.")
         }
+    }
+
+    private func frameResponse(_ frame: MoviePrintCapturedFrame, fileId: String, resource: Bool) -> [String: Any] {
+        var response: [String: Any] = [
+            "requestedFrameNumber": frame.requestedFrameNumber, "frameNumber": frame.actualFrameNumber,
+            "width": frame.width, "height": frame.height, "mimeType": frame.mimeType, "colorArray": frame.colorArray
+        ]
+        if resource, let url = frameHandler.offer(frame, fileId: fileId) {
+            response["resourceURL"] = url
+        } else {
+            response["base64"] = frame.data.base64EncodedString()
+        }
+        return response
     }
 
     private func handle(method: String, parameters: [String: Any]) async throws -> Any {
@@ -817,6 +833,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 throw MoviePrintBridgeError.invalidParameters("A file ID is required.")
             }
             await mediaEngine.closeSession(fileId: fileId)
+            frameHandler.clear(fileId: fileId)
             videoSchemeHandler?.removeSourceURL(for: fileId)
             return ["closed": true]
 
@@ -829,11 +846,9 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             let transformData = try JSONSerialization.data(withJSONObject: transformDictionary)
             let transform = try JSONDecoder().decode(MoviePrintTransform.self, from: transformData)
             let format = MoviePrintImageFormat(rawValue: parameters["imageFormat"] as? String ?? "jpg") ?? .jpg
-            var capturedFrames: [[String: Any]] = []
-            capturedFrames.reserveCapacity(frameNumbers.count)
-            for frameNumber in frameNumbers {
-                do {
-                    let request = try MoviePrintFrameCaptureRequest(
+            let requests = frameNumbers.map { frameNumber in
+                Result {
+                    try MoviePrintFrameCaptureRequest(
                         fileId: fileId,
                         frameNumber: frameNumber,
                         useRatio: parameters["useRatio"] as? Bool ?? false,
@@ -843,16 +858,26 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                         transformObject: transform,
                         useAspectRatio: parameters["useAspectRatio"] as? Bool ?? false
                     )
-                    let captured = try await mediaEngine.readFrame(request, transform: transform)
-                    capturedFrames.append([
-                        "requestedFrameNumber": captured.requestedFrameNumber,
-                        "frameNumber": captured.actualFrameNumber,
-                        "width": captured.width,
-                        "height": captured.height,
-                        "mimeType": captured.mimeType,
-                        "colorArray": captured.colorArray,
-                        "base64": captured.data.base64EncodedString()
-                    ])
+                }
+            }
+            let valid = requests.compactMap { try? $0.get() }
+            let resource = parameters["delivery"] as? String == "resource"
+            var batch: [Result<MoviePrintCapturedFrame, Error>] = []
+            if let first = valid.first, (1...1280).contains(first.frameSize), valid.count <= 6 {
+                batch = try await mediaEngine.readThumbnails(valid)
+            }
+            var iterator = batch.makeIterator()
+            var capturedFrames: [[String: Any]] = []
+            for (frameNumber, result) in zip(frameNumbers, requests) {
+                do {
+                    let request = try result.get()
+                    let captured: MoviePrintCapturedFrame
+                    if let frame = iterator.next() {
+                        captured = try frame.get()
+                    } else {
+                        captured = try await mediaEngine.readFrame(request, transform: transform)
+                    }
+                    capturedFrames.append(frameResponse(captured, fileId: fileId, resource: resource))
                 } catch {
                     // A single damaged/unseekable frame must not discard the
                     // rest of this thumbnail batch. The renderer keeps an
@@ -896,19 +921,18 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 transformObject: transform,
                 useAspectRatio: parameters["useAspectRatio"] as? Bool ?? false
             )
-            let captured = try await mediaEngine.readFrame(request, transform: transform)
-            return [
-                "requestedFrameNumber": captured.requestedFrameNumber,
-                "frameNumber": captured.actualFrameNumber,
-                "width": captured.width,
-                "height": captured.height,
-                "mimeType": captured.mimeType,
-                "colorArray": captured.colorArray,
-                "base64": captured.data.base64EncodedString()
-            ]
+            let captured: MoviePrintCapturedFrame
+            if parameters["preview"] as? Bool == true, (1...640).contains(request.frameSize) {
+                let frames = try await mediaEngine.readThumbnails([request], preview: true)
+                captured = try frames[0].get()
+            } else {
+                captured = try await mediaEngine.readFrame(request, transform: transform)
+            }
+            return frameResponse(captured, fileId: fileId, resource: parameters["delivery"] as? String == "resource")
 
         case "media.closeAllSessions":
             await mediaEngine.closeAllSessions()
+            frameHandler.clear()
             videoSchemeHandler?.removeAllSourceURLs()
             return ["closed": true]
 

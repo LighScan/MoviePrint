@@ -1395,3 +1395,11 @@ test('thumbnail labels stay legible at size 1 while print and larger scales rema
   assert.equal(thumbnailLabelScale(120, 0.075, 1, true), 0.09);
   assert.equal(thumbnailLabelScale(200, 0.075, 10, false), 1.5);
 });
+
+test('export names substitute only supported tokens under the WebKit content policy', () => {
+  const utils = read('app/utils/utils.js');
+  const template = utils.slice(utils.indexOf('export const getCustomFileName'), utils.indexOf('export const getFilePathObject'));
+  assert.ok(!utils.includes('new Function('));
+  assert.ok(template.includes('values[token.toUpperCase()]'));
+  assert.ok(template.includes("'[MPN]': sheetName"));
+});

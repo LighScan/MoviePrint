@@ -45,11 +45,27 @@ export const captureNativeThumbFrames = async ({
   await platformRuntime.openMediaSession(file.id, file.path);
 
   const frameNumberAndColorArray = [];
-  const objectURLsByFrameId = new Map();
+  const publishedFrameIds = new Set();
   let capturedCount = 0;
   let emptyCount = 0;
   const requestedCount = frameNumberArray.length;
   const failedFrames = [];
+
+  const publishBatch = async rows => {
+    // Dexie commits the batch together. Publish only after the cache is readable.
+    if (rows.length) {
+      if (typeof imageDB.frameList.bulkPut === 'function') {
+        await imageDB.frameList.bulkPut(rows);
+      } else {
+        await Promise.all(rows.map(row => imageDB.frameList.put(row)));
+      }
+      await Promise.all(rows.map(row => {
+        if (publishedFrameIds.has(row.frameId)) return undefined;
+        publishedFrameIds.add(row.frameId);
+        return platformRuntime.sendEvent('update-objectUrl', row.frameId, createObjectURL(row.data));
+      }));
+    }
+  };
 
   for (let offset = 0; offset < frameNumberArray.length; offset += batchSize) {
     const batchFrameNumbers = frameNumberArray.slice(offset, offset + batchSize);
@@ -58,6 +74,7 @@ export const captureNativeThumbFrames = async ({
       frameSize,
       imageFormat: 'jpg',
       jpegQuality: 95,
+      delivery: 'resource',
       transformObject: file.transformObject || transformObject,
       useAspectRatio: false,
     });
@@ -66,6 +83,7 @@ export const captureNativeThumbFrames = async ({
       throw new Error('The native media engine returned an incomplete thumbnail batch.');
     }
 
+    const rows = [];
     for (let index = 0; index < frames.length; index += 1) {
       const frame = frames[index];
       const position = offset + index;
@@ -78,18 +96,9 @@ export const captureNativeThumbFrames = async ({
         ? frame.colorArray
         : [0, 0, 0];
 
-      if (frame.base64) {
-        const blob = blobFromBase64(frame.base64, frame.mimeType || 'image/jpeg');
-        await imageDB.frameList.put({
-          frameId,
-          fileId: file.id,
-          frameNumber: actualFrameNumber,
-          data: blob,
-        });
-
-        if (!objectURLsByFrameId.has(frameId)) {
-          objectURLsByFrameId.set(frameId, createObjectURL(blob));
-        }
+      if (frame.blob || frame.base64) {
+        const blob = frame.blob || blobFromBase64(frame.base64, frame.mimeType || 'image/jpeg');
+        rows.push({ frameId, fileId: file.id, frameNumber: actualFrameNumber, data: blob });
         capturedCount += 1;
       } else {
         // Keep the Redux thumb entry even when a damaged frame cannot be decoded.
@@ -110,11 +119,10 @@ export const captureNativeThumbFrames = async ({
         colorArray,
       });
     }
+
+    await publishBatch(rows);
   }
 
-  for (const [frameId, objectUrl] of objectURLsByFrameId.entries()) {
-    await platformRuntime.sendEvent('update-objectUrl', frameId, objectUrl);
-  }
   if (frameNumberAndColorArray.length > 0) {
     await platformRuntime.sendEvent('update-frameNumber-and-colorArray', frameNumberAndColorArray);
   }
@@ -189,11 +197,11 @@ export const recaptureNativeFrames = async ({
 
   const cacheFrame = async (frameId, fileId, frameNumber, frame) => {
     requestedCount += 1;
-    if (!frame || !frame.base64) {
+    if (!frame || (!frame.blob && !frame.base64)) {
       emptyCount += 1;
       return;
     }
-    const blob = blobFromBase64(frame.base64, frame.mimeType || 'image/jpeg');
+    const blob = frame.blob || blobFromBase64(frame.base64, frame.mimeType || 'image/jpeg');
     await imageDB.frameList.put({ frameId, fileId, frameNumber, data: blob });
     if (existingFrameIds) existingFrameIds.add(frameId);
     if (!objectUrlsByFrameId[frameId]) {
@@ -248,6 +256,7 @@ export const recaptureNativeFrames = async ({
             frameSize,
             imageFormat: 'jpg',
             jpegQuality: 95,
+            delivery: 'resource',
             transformObject: file.transformObject || defaultTransformObject,
             useAspectRatio: false,
           });
@@ -274,6 +283,7 @@ export const recaptureNativeFrames = async ({
           frameSize,
           imageFormat: 'jpg',
           jpegQuality: 95,
+          delivery: 'resource',
           transformObject: defaultTransformObject,
           useAspectRatio: false,
         });

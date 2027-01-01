@@ -520,3 +520,32 @@ test('frame and save events reach the UI across modules only on the same bridge'
   await exporter.sendEvent('received-saved-file', 'sheet', '/sheet.jpg', false);
   assert.deepEqual(received, [['first', 'blob:1'], ['second', 'blob:2'], ['sheet', '/sheet.jpg', false]]);
 });
+
+test('native image delivery returns binary blobs and retries unavailable resources inline', async t => {
+  const calls = [];
+  const resourceURL = 'movieprint-frame://image/00000000-0000-0000-0000-000000000001';
+  const runtime = createNativeRuntimeAdapter({
+    subscribe() {},
+    async request(method, options) {
+      calls.push({ method, options });
+      if (!options.delivery) return { base64: 'ZGF0YQ==' };
+      return [{ requestedFrameNumber: 23, resourceURL, mimeType: 'image/jpeg' }];
+    },
+  });
+  const fetchMock = t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url, resourceURL);
+    return new Response('jpeg', { headers: { 'Content-Type': 'image/jpeg' } });
+  });
+  const options = { delivery: 'resource', frameSize: 640 };
+  const [frame] = await runtime.readMediaFrames('movie', [23], options);
+  assert.equal(await frame.blob.text(), 'jpeg');
+  assert.equal(frame.base64, undefined);
+  fetchMock.mock.mockImplementation(async () => new Response(null, { status: 404 }));
+  const [retry] = await runtime.readMediaFrames('movie', [23], options);
+  assert.equal(retry.base64, 'ZGF0YQ==');
+  assert.deepEqual(calls[2], {
+    method: 'media.readFrame', options: { fileId: 'movie', frameNumber: 23, frameSize: 640 },
+  });
+  await runtime.readMediaFrame('movie', 24, options);
+  assert.equal(calls[3].options.delivery, undefined);
+});

@@ -1,6 +1,43 @@
 # MoviePrint — project status
 
-Updated 2026-12-31. This is a handoff, not a declaration of release readiness. Update at meaningful milestones with commit/run links and actual test results.
+Updated 2027-01-01. This is a handoff, not a declaration of release readiness. Update at meaningful milestones with commit/run links and actual test results.
+
+## Apple Silicon performance work — 2027-01-01
+
+Development on macos-native-arm64, based on published v5.0.3 (18943e63). The stable release and its DMG are unchanged. The production renderer still uses React and WKWebView. The benchmark and SwiftUI grid are separate SwiftPM executables excluded from the app bundle.
+
+### Reproduce the comparison
+
+Run from the repository root in an Apple Silicon desktop session with media access. Use an absolute movie path. Run both modes on the same input without other profiling loads.
+
+```sh
+export MOVIEPRINT_FFMPEG_PATH="$PWD/ffmpeg-dist/ffmpeg"
+package=native/MoviePrintNativeHost
+swift run -c release --package-path "$package" MoviePrintBench "$movie" 64 3 --serial
+swift run -c release --package-path "$package" MoviePrintBench "$movie" 64 3
+swift run -c release --package-path "$package" MoviePrintBench "$movie" 16 1 --scan --vision --jpeg
+swift run -c release --package-path "$package" MoviePrintGridLab "$movie"
+```
+
+The benchmark takes 1–1024 grid requests and 1–20 repetitions. The preview pass always reads 64 consecutive frames. Each repetition reopens the session without flushing the system file cache. The first-batch time covers six frames in the optimized grid and one in serial mode. Use the Capture signpost with Instruments. The optional Vision and JPEG probes use up to 16 thumbnails and run separately from capture timing.
+
+### Measurements and decisions
+
+M5 Pro, 48 GB, macOS 27.2, release build. Median of three runs of 64 evenly spaced 640 px JPEG captures on six-second 30 fps FFmpeg testsrc2 clips. Preview p95 is the median of three per-run 95th percentiles for single requests. Timings exclude WebKit and opening the movie.
+
+| Source | Serial grid | Async grid | Serial preview p95 | Async preview p95 |
+|---|---:|---:|---:|---:|
+| 1080p H.264 | 1056 ms | 308 ms | 17.6 ms | 17.1 ms |
+| 4K HEVC | 1803 ms | 597 ms | 35.0 ms | 34.8 ms |
+| 4K ProRes Proxy | 2915 ms | 602 ms | 50.8 ms | 42.5 ms |
+
+- Peak memory footprint from /usr/bin/time -l rose by about 2–6 MB for these runs. Each active batch has a separate generator. Only one idle generator is retained. The transfer store is capped at 16 MiB and the scrub cache at 8 MiB or 40 frames. Keep the existing IndexedDB store for saved projects.
+- A temporary isolated host with the production WKWebView renderer loaded a 64-image H.264 grid in 1.395 s on 5.0.3 and 0.706 s with the changes. Single runs, 50 ms polling. Verified a 4096 × 2367 JPEG with timecodes and a 4096 × 2362 PNG. Literal token substitution fixes the fallback filename caused by WebKit blocking dynamic code evaluation.
+- Single-run additional checks covered 16, 256 and 1024 requests, VFR, a two-hour 320 × 180 loop, MKV, OGG, VOB and DivX. The loop tests seeking. Long real-world 4K memory and thermal behavior remain open.
+- The standalone SwiftUI adaptive grid populated 64 images in 0.505 s and loaded a scrub preview. It omits persistence and editing and reports model readiness. This is insufficient evidence to replace the current interface.
+- Direct Core Image processing of video buffers changed scene scores. Retained the original scan path. The Vision landmark probe ran on a no-face chart. It cannot validate age, gender or descriptor compatibility. The Core Graphics JPEG experiment took about 67 ms for a plain 4×4 grid and omits styling and embedded metadata. Preserve the existing face and export paths until equivalent output is established.
+- The shipping renderer has no active Windows or Intel-specific branches to remove. The build remains ARM64 only, targeting macOS 14+. No approximate seeking or speculative prefetch was enabled. Validate input-to-display latency, energy and memory on an 8 GB M1 before drawing wider conclusions.
+- Local checks passed for 129 renderer tests, 36 XCTest cases, one Swift Testing parity test, Flow, native dependency and asset verification. Lint had 103 warnings and no errors. Webpack reported three warnings.
 
 ## v5.0.3 release preparation — 2026-12-31
 

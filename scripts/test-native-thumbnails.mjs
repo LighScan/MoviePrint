@@ -464,3 +464,31 @@ test('only-missing recapture avoids opening a movie when all its thumbnails are 
   assert.deepEqual(calls, []);
   assert.equal(rows.length, 2);
 });
+
+test('binary thumbnails become visible before the following batch is requested', async () => {
+  const { db, rows } = makeImageDB();
+  const events = [];
+  const batchSizes = [];
+  db.frameList.bulkPut = async batch => {
+    batchSizes.push(batch.length);
+    rows.push(...batch);
+  };
+  const blob = new Blob(['image bytes'], { type: 'image/jpeg' });
+  await captureNativeThumbFrames({
+    file: { id: 'm', path: '/test.mov' }, sheetId: 's',
+    thumbIdArray: ['a', 'b'], frameIdArray: ['1', '2'], frameNumberArray: [0, 7],
+    frameSize: 640, batchSize: 1, imageDB: db, createObjectURL: () => 'blob:frame',
+    platformRuntime: {
+      async openMediaSession() { return true; },
+      async readMediaFrames(id, numbers, options) {
+        assert.equal(options.delivery, 'resource');
+        if (numbers[0] === 7) assert.deepEqual(events, ['update-objectUrl']);
+        return [{ blob, frameNumber: numbers[0] }];
+      },
+      async sendEvent(event) { events.push(event); },
+    },
+  });
+  assert.deepEqual(batchSizes, [1, 1]);
+  assert.equal(rows[0].data, blob);
+  assert.equal(rows[1].frameNumber, 7);
+});

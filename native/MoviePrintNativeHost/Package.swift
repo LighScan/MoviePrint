@@ -24,6 +24,8 @@ let package = Package(
             dependencies: ["MoviePrintCore"],
             path: "Sources/MoviePrintNativeHost"
         ),
+        .executableTarget(name: "MoviePrintBench", dependencies: ["MoviePrintCore"]),
+        .executableTarget(name: "MoviePrintGridLab", dependencies: ["MoviePrintCore"]),
         .testTarget(
             name: "MoviePrintCoreTests",
             dependencies: ["MoviePrintCore", "CSQLite"],
