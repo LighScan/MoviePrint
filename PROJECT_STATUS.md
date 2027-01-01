@@ -2,6 +2,10 @@
 
 Updated 2027-01-02. This is a handoff, not a declaration of release readiness. Update at meaningful milestones with commit/run links and actual test results.
 
+## Diagnostic logs — 2027-01-02
+
+Help → Show Logs in Finder creates and opens `~/Library/Logs/MoviePrint/`. New entries append to `MoviePrint-Error.log` there. Existing Desktop logs and export defaults remain unchanged. All 78 UI contract tests passed. An isolated Swift check verified folder creation, a single header and appended entries. The arm64 development bundle passed signature verification. The live Finder interaction still needs manual verification.
+
 ## Player, startup and memory improvements — 2027-01-02
 
 - The original React layout remains in use. The hidden player skips preview capture. The visible player reuses overlapping JPEGs and decoded images, drops superseded work between six-frame batches, and prefetches up to two adjacent frames after an 80 ms pause in single-frame stepping.

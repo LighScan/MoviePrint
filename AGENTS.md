@@ -25,7 +25,7 @@ The owner directs the product in plain language and is not expected to write cod
 - Contact button tooltip exactly "Contact us"; open a blank message in the default mail app addressed to lighscan.mm@gmail.com.
 - Use the existing MoviePrint application icon.
 - Check GitHub Releases in LighScan/MoviePrint, not Actions builds. When a newer release exists, open the Releases page. No automatic installation or false update notification when no release exists.
-- On failures, produce a readable MoviePrint-Error.log on the user's Desktop with useful diagnostics; avoid secrets and unnecessary personal data. Handle denied Desktop access gracefully. Do not hide root causes behind generic Reset/Reload screens.
+- On failures, produce a readable ~/Library/Logs/MoviePrint/MoviePrint-Error.log with useful diagnostics; avoid secrets and unnecessary personal data. Handle denied log folder access gracefully. Do not hide root causes behind generic Reset/Reload screens.
 - Preserve scene and face detection, cancellation, media playback, contact-sheet editing and all existing features.
 
 ## Regression protection

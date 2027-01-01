@@ -15,6 +15,14 @@ private let moviePrintBackground = NSColor(
     alpha: 1.0
 )
 
+private func diagnosticLogDirectory() throws -> URL {
+    let fileManager = FileManager.default
+    let library = try fileManager.url(for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    let directory = library.appending(path: "Logs/MoviePrint", directoryHint: .isDirectory)
+    try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory
+}
+
 @main
 struct MoviePrintNativeHostApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -103,6 +111,19 @@ struct MoviePrintNativeHostApp: App {
             CommandGroup(replacing: .help) {
                 Button("Help") {
                     if let url = URL(string: "https://movieprint.org/help/") { NSWorkspace.shared.open(url) }
+                }
+                Divider()
+                Button("Show Logs in Finder") {
+                    do {
+                        let directory = try diagnosticLogDirectory()
+                        guard NSWorkspace.shared.open(directory) else {
+                            throw MoviePrintBridgeError.operationFailed(
+                                String(localized: "Finder could not open the MoviePrint logs folder.")
+                            )
+                        }
+                    } catch {
+                        NSApp.presentError(error)
+                    }
                 }
                 Divider()
                 Button("Development") {
@@ -1332,15 +1353,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
 
     private func appendDiagnosticLog(level: String, message: String) throws -> URL {
         let fileManager = FileManager.default
-        guard let desktopURL = fileManager.urls(for: .desktopDirectory, in: .userDomainMask).first else {
-            throw MoviePrintBridgeError.operationFailed("The macOS Desktop folder could not be located.")
-        }
-
-        try fileManager.createDirectory(
-            at: desktopURL,
-            withIntermediateDirectories: true
-        )
-        let logURL = desktopURL.appendingPathComponent("MoviePrint-Error.log", isDirectory: false)
+        let logURL = try diagnosticLogDirectory().appendingPathComponent("MoviePrint-Error.log", isDirectory: false)
 
         if !fileManager.fileExists(atPath: logURL.path) {
             let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
@@ -1355,7 +1368,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
 
             """
             guard fileManager.createFile(atPath: logURL.path, contents: Data(header.utf8)) else {
-                throw MoviePrintBridgeError.operationFailed("The diagnostic log could not be created on the Desktop.")
+                throw MoviePrintBridgeError.operationFailed(String(localized: "The MoviePrint diagnostic log could not be created."))
             }
         }
 

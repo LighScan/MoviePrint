@@ -123,7 +123,7 @@ test('native bundle includes the MoviePrint icon, v5.0.3 and Git revision metada
   assert.ok(nativeHost.includes('"buildCommit"'));
 });
 
-test('native warnings, errors and uncaught exceptions are written to the Desktop diagnostic log', () => {
+test('native warnings, errors and uncaught exceptions are written to the user Library log accessible from Help', () => {
   const logger = read('app/utils/logger.js');
   const errorBoundary = read('app/components/ErrorBoundary.js');
   const nativeHost = read('native/MoviePrintNativeHost/Sources/MoviePrintNativeHost/MoviePrintNativeHostApp.swift');
@@ -137,7 +137,15 @@ test('native warnings, errors and uncaught exceptions are written to the Desktop
   assert.ok(errorBoundary.includes('MoviePrint-Error.log'));
   assert.ok(nativeHost.includes('MoviePrint-Error.log'));
   assert.ok(packageScript.includes('NSDesktopFolderUsageDescription'));
-  assert.ok(packageScript.includes('saves diagnostic logs on your Desktop'));
+  assert.ok(!packageScript.includes('diagnostic logs on your Desktop'));
+  assert.ok(errorBoundary.includes('Help → Show Logs in Finder'));
+  assert.ok(nativeHost.includes('for: .libraryDirectory, in: .userDomainMask'));
+  assert.ok(nativeHost.includes('library.appending(path: "Logs/MoviePrint"'));
+  assert.ok(nativeHost.includes('let logURL = try diagnosticLogDirectory().appendingPathComponent("MoviePrint-Error.log"'));
+  const help = nativeHost.split('CommandGroup(replacing: .help)')[1].split('Button("Development")')[0];
+  assert.ok(help.includes('Button("Show Logs in Finder")'));
+  assert.ok(help.includes('let directory = try diagnosticLogDirectory()'));
+  assert.ok(help.includes('NSWorkspace.shared.open(directory)'));
   assert.ok(nativeHost.includes('FileHandle(forWritingTo: logURL)'));
   assert.ok(nativeHost.includes('try handle.write(contentsOf: Data(entry.utf8))'));
   assert.ok(nativeHost.includes('message)\\n"'));

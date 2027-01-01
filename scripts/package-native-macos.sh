@@ -109,7 +109,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
   <key>MoviePrintGitCommit</key>
   <string>${BUILD_COMMIT}</string>
   <key>NSDesktopFolderUsageDescription</key>
-  <string>MoviePrint saves diagnostic logs on your Desktop when an error occurs.</string>
+  <string>MoviePrint accesses your Desktop when you open or save files there.</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>NSHighResolutionCapable</key>

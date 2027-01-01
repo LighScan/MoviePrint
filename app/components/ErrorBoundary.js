@@ -92,9 +92,9 @@ class ErrorBoundary extends Component {
             SOMETHING WENT WRONG
             {(
               <div className={styles.ErrorDetails}>
-                A diagnostic log is being saved to your Desktop:
+                To find MoviePrint-Error.log, choose
                 <br />
-                MoviePrint-Error.log
+                Help → Show Logs in Finder
               </div>
             )}
             {/* <Divider /> */}
