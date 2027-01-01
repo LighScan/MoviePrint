@@ -373,9 +373,29 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     let frameHandler = MoviePrintFrameSchemeHandler()
     var videoSchemeHandler: MoviePrintVideoSchemeHandler?
     private var menuCommandObserver: NSObjectProtocol?
+    private let pressure = DispatchSource.makeMemoryPressureSource(
+        eventMask: [.normal, .warning, .critical], queue: .main
+    )
+    private var previewBudgetMB = normalPreviewBudgetMB
+    // Allow four MiB of decoded player images per GiB of physical memory.
+    private static let normalPreviewBudgetMB = min(96, max(24, Int(ProcessInfo.processInfo.physicalMemory >> 30) * 4))
 
     override init() {
         super.init()
+        pressure.setEventHandler { [weak self] in
+            guard let self else { return }
+            let event = self.pressure.data
+            let critical = event.contains(.critical)
+            let constrained = critical || event.contains(.warning)
+            self.previewBudgetMB = constrained ? (critical ? 4 : 12) : Self.normalPreviewBudgetMB
+            if constrained {
+                Task { await self.mediaEngine.releaseIdleResources() }
+            }
+            self.emit(event: "memory-pressure", arguments: [
+                critical ? "critical" : (constrained ? "warning" : "normal"), self.previewBudgetMB
+            ])
+        }
+        pressure.activate()
         menuCommandObserver = NotificationCenter.default.addObserver(
             forName: .moviePrintMenuCommand,
             object: nil,
@@ -598,6 +618,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
                 "platform": "darwin",
                 "architecture": architecture,
                 "systemVersion": ProcessInfo.processInfo.operatingSystemVersionString,
+                "previewBudgetMB": previewBudgetMB,
                 "bridgeVersion": 1
             ]
 
@@ -864,7 +885,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
             let resource = parameters["delivery"] as? String == "resource"
             var batch: [Result<MoviePrintCapturedFrame, Error>] = []
             if let first = valid.first, (1...1280).contains(first.frameSize), valid.count <= 6 {
-                batch = try await mediaEngine.readThumbnails(valid)
+                batch = try await mediaEngine.readThumbnails(valid, preview: parameters["preview"] as? Bool == true)
             }
             var iterator = batch.makeIterator()
             var capturedFrames: [[String: Any]] = []
@@ -1384,6 +1405,7 @@ final class MoviePrintBridge: NSObject, WKScriptMessageHandler {
     }
 
     deinit {
+        pressure.cancel()
         if let menuCommandObserver { NotificationCenter.default.removeObserver(menuCommandObserver) }
         securityScopedURLs.forEach { $0.stopAccessingSecurityScopedResource() }
     }

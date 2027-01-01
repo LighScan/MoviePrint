@@ -706,7 +706,11 @@ test('native startup restores missing thumbnails without changing saved project 
   assert.ok(app.includes('this.loadNativeCachedObjectUrls()'));
   assert.ok(app.includes('this.restoreNativeThumbnailCache()'));
   assert.ok(app.includes('onlyMissing: true'));
-  assert.ok(app.includes('!this.nativeRestoringThumbnailCache'));
+  assert.ok(app.includes('currentFileId: activeId'));
+  assert.ok(app.includes('playerVisible={visibilitySettings.defaultView === VIEW.PLAYERVIEW}'));
+  assert.ok(app.includes('if (!isCurrent()) return undefined;'));
+  assert.ok(app.indexOf('platformRuntime.openMediaSession(file.id, file.path)') < app.indexOf('this.loadNativeCachedObjectUrls()'));
+  assert.ok(!app.includes("frameList.orderBy('frameId').offset("));
   assert.ok(pipeline.includes('frameList.toCollection().primaryKeys()'));
   assert.ok(pipeline.includes('existingFrameIds.has(thumb.frameId)'));
   assert.ok(tests.includes('only-missing recapture preserves existing WebKit cache rows'));

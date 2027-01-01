@@ -51,7 +51,7 @@ import {
   resolveNativeFaceOccurrences,
 } from '../utils/nativeFaceDetection';
 import imageDB from '../utils/db';
-import { recaptureNativeFrames } from '../utils/nativeThumbnailPipeline';
+import { blobFromBase64, loadSelectedFrames, posterSize, recaptureNativeFrames, selectedFrameIds } from '../utils/nativeThumbnailPipeline';
 
 import '../app.global.css';
 import FileList from './FileList';
@@ -578,6 +578,9 @@ class App extends Component {
     });
 
     if (platformRuntime.kind === 'native') {
+      this.unsubscribeMemoryPressure = platformRuntime.subscribe('memory-pressure', (_event, level) => {
+        if (level !== 'normal') this.releaseInactiveFrames();
+      });
       this.unsubscribeNativeFileDrop = platformRuntime.subscribe('native-files-dropped', (event, files) => {
         this.onDrop(Array.isArray(files) ? files : []);
       });
@@ -1106,6 +1109,7 @@ class App extends Component {
     this.updatecontainerWidthAndHeight();
     window.addEventListener('resize', this.updatecontainerWidthAndHeight);
 
+    this.nativeClosed = false;
     log.debug('App.js reports: componentDidMount');
     platformRuntime
       .appInfo()
@@ -1117,26 +1121,33 @@ class App extends Component {
       })
       .catch(error => log.error(error));
 
+    if (platformRuntime.kind === 'native' && file && file.path && !file.fileMissingStatus) {
+      platformRuntime.openMediaSession(file.id, file.path).catch(error => {
+        log.error('Could not open the active movie in the native media engine:', error);
+      });
+    }
+
     // Check stored movie paths without blocking WKWebView. The legacy path
     // keeps its original synchronous check; the native host queries FileManager.
     if (files.length > 0) {
       if (platformRuntime.kind === 'native') {
-        this.nativeFileAvailabilityPromise = Promise.all(files.map(item =>
-          platformRuntime.getFileInfo(item.path).then(info => ({
-            id: item.id,
-            exists: info !== null && info !== undefined,
-          }))
-        ))
-          .then(results => {
-            const availableIds = new Set(results.filter(result => result.exists).map(result => result.id));
-            results.forEach(result => {
-              const storedFile = files.find(item => item.id === result.id);
-              if (!result.exists || (storedFile && storedFile.fileMissingStatus === true)) {
-                dispatch(updateFileMissingStatus(result.id, !result.exists));
-              }
-            });
-            return files.filter(item => availableIds.has(item.id));
+        // Limit outstanding FileManager requests so opening a large library
+        // does not queue every path ahead of the first interactive preview.
+        const checkFiles = async offset => {
+          if (offset >= files.length || this.nativeClosed) return;
+          const batch = files.slice(offset, offset + 8);
+          const results = await Promise.all(batch.map(item => platformRuntime.getFileInfo(item.path)));
+          if (this.nativeClosed) return;
+          results.forEach((info, index) => {
+            const item = batch[index];
+            const missing = info === null || info === undefined;
+            if (missing !== Boolean(item.fileMissingStatus)) {
+              dispatch(updateFileMissingStatus(item.id, missing));
+            }
           });
+          await checkFiles(offset + batch.length);
+        };
+        this.nativeFileAvailabilityPromise = checkFiles(0);
         this.nativeFileAvailabilityPromise.catch(error => {
           log.error('Could not verify stored movie files:', error);
         });
@@ -1162,27 +1173,9 @@ class App extends Component {
     }
 
     if (platformRuntime.kind === 'native') {
-      // Restore IndexedDB rows before opening the current movie. native host's
-      // Chromium cache is separate from the WKWebView cache used by this app.
-      this.nativeRestoringThumbnailCache = true;
-      this.loadNativeCachedObjectUrls()
-        .then(() => this.restoreNativeThumbnailCache())
-        .catch(error => {
-          log.error('Could not restore the native thumbnail cache:', error);
-        })
-        .then(() => {
-          const activeFile = this.props.file;
-          if (activeFile && activeFile.id && activeFile.path && activeFile.fileMissingStatus !== true) {
-            return platformRuntime.openMediaSession(activeFile.id, activeFile.path);
-          }
-          return undefined;
-        })
-        .catch(error => {
-          log.error('Could not open the active movie in the native media engine:', error);
-        })
-        .finally(() => {
-          this.nativeRestoringThumbnailCache = false;
-        });
+      const { sheetsByFileId: saved } = this.props;
+      this.savedSheets = new Set(Object.values(saved).flatMap(sheets => Object.keys(sheets)));
+      this.loadNativeCachedObjectUrls();
     } else {
       // get objecturls from all frames in imagedb
       runtimeEvents.send('message-from-mainWindow-to-databaseWorkerWindow', 'get-arrayOfObjectUrls');
@@ -1201,6 +1194,14 @@ class App extends Component {
       defaultEmbedFrameNumbers,
     } = settings;
     const { visibilityFilter } = visibilitySettings;
+
+    if (platformRuntime.kind === 'native') {
+      const { currentFileId, currentSheetId, allThumbs } = this.props;
+      const selectionChanged = prevProps.currentFileId !== currentFileId || prevProps.currentSheetId !== currentSheetId;
+      if (selectionChanged || prevProps.allThumbs !== allThumbs) {
+        this.loadNativeCachedObjectUrls(selectionChanged);
+      }
+    }
 
     const firstQueuedFileChanged = (
       filesToLoad.length > 0 &&
@@ -1229,11 +1230,12 @@ class App extends Component {
       platformRuntime.kind === 'native' &&
       getObjectProperty(() => file.id) &&
       getObjectProperty(() => file.path) &&
-      getObjectProperty(() => prevProps.file.id) !== file.id &&
+      (getObjectProperty(() => prevProps.file.id) !== file.id ||
+        getObjectProperty(() => prevProps.file.fileMissingStatus) === true) &&
       !filesToLoad.some(item => item.id === file.id) &&
-      !this.nativeRestoringThumbnailCache
+      !file.fileMissingStatus
     ) {
-      if (getObjectProperty(() => prevProps.file.id)) {
+      if (getObjectProperty(() => prevProps.file.id) && prevProps.file.id !== file.id) {
         platformRuntime.closeMediaSession(prevProps.file.id).catch(error => log.error(error));
       }
       platformRuntime.openMediaSession(file.id, file.path).catch(error => {
@@ -1504,6 +1506,9 @@ class App extends Component {
       (files || []).forEach(file => {
         if (file && file.id) nativeFaceScanner.cancel(file.id);
       });
+      this.nativeClosed = true;
+      this.cacheRequest = undefined;
+      if (this.unsubscribeMemoryPressure) this.unsubscribeMemoryPressure();
       [this.unsubscribeNativeFileDrop, this.unsubscribeNativeFileDragEntered, this.unsubscribeNativeFileDragExited]
         .filter(unsubscribe => typeof unsubscribe === 'function')
         .forEach(unsubscribe => unsubscribe());
@@ -1865,15 +1870,20 @@ class App extends Component {
 
 
   restoreNativeThumbnailCache = async () => {
-    const { files, settings, sheetsByFileId } = this.props;
-    let availableFiles = files.filter(file => file.fileMissingStatus !== true);
+    const { missing, isCurrent } = this.cacheRequest;
     if (this.nativeFileAvailabilityPromise) {
-      try {
-        availableFiles = await this.nativeFileAvailabilityPromise;
-      } catch (error) {
-        log.error('Could not verify movie availability before thumbnail restoration:', error);
-      }
+      await this.nativeFileAvailabilityPromise.catch(() => undefined);
     }
+    if (!isCurrent()) return undefined;
+    const { files, settings, currentFileId, currentSheetId, allThumbs } = this.props;
+    const availableFiles = files.filter(item => !item.fileMissingStatus && (
+      missing.has(item.posterFrameId) || item.id === currentFileId
+    )).sort((a, b) => Number(b.id === currentFileId) - Number(a.id === currentFileId));
+    const sheetsByFileId = {
+      [currentFileId]: {
+        [currentSheetId]: { thumbsArray: (allThumbs || []).filter(thumb => missing.has(thumb.frameId)) },
+      },
+    };
 
     if (availableFiles.length === 0) {
       return { requestedCount: 0, capturedCount: 0, emptyCount: 0, failedFiles: [] };
@@ -1888,9 +1898,12 @@ class App extends Component {
         frameSize: settings.defaultCachedFramesSize,
         platformRuntime,
         imageDB,
-        // Close all restoration sessions; componentDidMount opens the active
-        // movie once after every missing cache row has been rebuilt.
-        activeFileId: undefined,
+        activeFileId: () => {
+          const { currentFileId: activeId } = this.props;
+          return activeId;
+        },
+        missingFrameIds: missing,
+        isCurrent,
         defaultTransformObject: TRANSFORMOBJECT_INIT,
         onlyMissing: true,
         onProgress: ({ processedFileCount, totalFiles }) => {
@@ -1903,6 +1916,11 @@ class App extends Component {
         },
       });
 
+      if (!isCurrent()) {
+        Object.values(result.objectUrlsByFrameId).forEach(url => window.URL.revokeObjectURL(url));
+        toast.dismiss(toastId);
+        return undefined;
+      }
       this.setState(state => {
         const objectUrlObjects = { ...state.objectUrlObjects };
         Object.entries(result.objectUrlsByFrameId).forEach(([frameId, objectUrl]) => {
@@ -1948,27 +1966,47 @@ class App extends Component {
     }
   };
 
-  loadNativeCachedObjectUrls = async () => {
-    if (!imageDB.isOpen()) {
-      await imageDB.open();
-    }
-
-    const total = await imageDB.frameList.count();
-    const pageSize = 75;
-    for (let offset = 0; offset < total; offset += pageSize) {
-      const frames = await imageDB.frameList.orderBy('frameId').offset(offset).limit(pageSize).toArray();
-      const pageOfUrls = {};
-      frames.forEach(frame => {
-        if (frame.data) {
-          pageOfUrls[frame.frameId] = window.URL.createObjectURL(frame.data);
+  releaseInactiveFrames = () => {
+    const keep = new Set(selectedFrameIds(this.props));
+    this.setState(state => {
+      const objectUrlObjects = { ...state.objectUrlObjects };
+      Object.keys(objectUrlObjects).forEach(id => {
+        if (!keep.has(id)) {
+          window.URL.revokeObjectURL(objectUrlObjects[id]);
+          delete objectUrlObjects[id];
         }
       });
-      if (Object.keys(pageOfUrls).length > 0) {
-        this.setState(state => ({
-          objectUrlObjects: { ...state.objectUrlObjects, ...pageOfUrls },
-        }));
+      return { objectUrlObjects };
+    });
+  };
+
+  loadNativeCachedObjectUrls = async (restore = true) => {
+    const request = {};
+    this.cacheRequest = request;
+    const isCurrent = () => this.cacheRequest === request;
+    request.isCurrent = isCurrent;
+    const { currentSheetId } = this.props;
+    const { objectUrlObjects: loaded } = this.state;
+    const ids = selectedFrameIds(this.props).filter(id => !loaded[id]);
+    if (!ids.length) return;
+    try {
+      if (!imageDB.isOpen()) await imageDB.open();
+      request.missing = await loadSelectedFrames(imageDB.frameList, ids, rows => {
+        this.setState(state => {
+          if (!isCurrent()) return null;
+          const objectUrlObjects = { ...state.objectUrlObjects };
+          rows.forEach(row => {
+            objectUrlObjects[row.frameId] ||= window.URL.createObjectURL(row.data);
+          });
+          return { objectUrlObjects };
+        });
+      }, isCurrent);
+      if (restore && isCurrent() && request.missing.size &&
+          (this.savedSheets.has(currentSheetId) || !currentSheetId)) {
+        await this.restoreNativeThumbnailCache();
       }
-      await new Promise(resolve => window.requestAnimationFrame(resolve));
+    } catch (error) {
+      log.error('Could not restore the native thumbnail cache:', error);
     }
   };
 
@@ -1986,14 +2024,15 @@ class App extends Component {
       const posterFrameNumber = Math.max(0, Math.floor(metadata.frameCount / 2));
       const posterFrame = await platformRuntime.readMediaFrame(fileId, posterFrameNumber, {
         useRatio: false,
-        frameSize: 0,
+        frameSize: posterSize(settings.defaultCachedFramesSize),
+        delivery: 'resource',
         imageFormat: 'jpg',
         jpegQuality: 95,
         transformObject: TRANSFORMOBJECT_INIT,
         useAspectRatio: false,
       });
 
-      if (!posterFrame || !posterFrame.base64) {
+      if (!posterFrame || (!posterFrame.blob && !posterFrame.base64)) {
         throw new Error('The native media engine did not return a poster frame.');
       }
 
@@ -2014,12 +2053,7 @@ class App extends Component {
         }
       }
 
-      const binary = window.atob(posterFrame.base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let index = 0; index < binary.length; index += 1) {
-        bytes[index] = binary.charCodeAt(index);
-      }
-      const blob = new Blob([bytes], { type: posterFrame.mimeType || 'image/jpeg' });
+      const blob = posterFrame.blob || blobFromBase64(posterFrame.base64, posterFrame.mimeType || 'image/jpeg');
       if (!imageDB.isOpen()) {
         await imageDB.open();
       }
@@ -4822,43 +4856,9 @@ ${exportObject}`;
       isGridView = false;
     }
 
-    // get objectUrls by reading all currently visible thumbs and get the corresponding objectUrls from the objectUrlObjects
-    let filteredObjectUrlObjects;
-    if (allThumbs !== undefined && objectUrlObjects.length !== 0) {
-      // create array of all currently visible frameIds
-      const arrayOfFrameIds = allThumbs.map(thumb => thumb.frameId);
-
-      // filter objectUrlObjects with arrayOfFrameIds
-      filteredObjectUrlObjects = Object.keys(objectUrlObjects)
-        .filter(key => arrayOfFrameIds.includes(key))
-        .reduce((obj, key) => {
-          return {
-            ...obj,
-            [key]: objectUrlObjects[key],
-          };
-        }, {});
-
-      // console.log(filteredObjectUrlObjects);
-    }
-
-    let filteredPosterFrameObjectUrlObjects;
-    if (files !== undefined && objectUrlObjects.length !== 0) {
-      // get objectUrls by reading all files and get the corresponding objectUrls from the objectUrlObjects
-      // create array of all currently visible frameIds
-      const arrayOfPosterFrameIds = files.map(file => file.posterFrameId);
-
-      // filter objectUrlObjects with arrayOfPosterFrameIds
-      filteredPosterFrameObjectUrlObjects = Object.keys(objectUrlObjects)
-        .filter(key => arrayOfPosterFrameIds.includes(key))
-        .reduce((obj, key) => {
-          return {
-            ...obj,
-            [key]: objectUrlObjects[key],
-          };
-        }, {});
-
-      // console.log(filteredPosterFrameObjectUrlObjects);
-    }
+    const pickUrls = items => Object.fromEntries(items.filter(id => objectUrlObjects[id]).map(id => [id, objectUrlObjects[id]]));
+    const filteredObjectUrlObjects = allThumbs && pickUrls(allThumbs.map(thumb => thumb.frameId));
+    const filteredPosterFrameObjectUrlObjects = files && pickUrls(files.map(item => item.posterFrameId));
 
     // const chartHeight = this.state.containerHeight / 4;
     const chartHeight = 250;
@@ -5169,6 +5169,7 @@ ${exportObject}`;
                     {(platformRuntime.kind === 'native' || opencvVideo !== undefined) && file && (
                       <VideoPlayer
                         ref={this.videoPlayer}
+                        playerVisible={visibilitySettings.defaultView === VIEW.PLAYERVIEW}
                         settings={settings}
                         sheetName={currentSheetName}
                         file={file}

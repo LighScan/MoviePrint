@@ -1,4 +1,4 @@
-const blobFromBase64 = (base64, mimeType = 'image/jpeg') => {
+export const blobFromBase64 = (base64, mimeType = 'image/jpeg') => {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) {
@@ -6,6 +6,37 @@ const blobFromBase64 = (base64, mimeType = 'image/jpeg') => {
   }
   return new Blob([bytes], { type: mimeType });
 };
+
+// Read only the current sheet and file-list posters. IndexedDB retains all
+// other frames until the user actually selects their sheet.
+export const selectedFrameIds = ({ thumbs, allThumbs, file, files }) => Array.from(new Set([
+  file && file.posterFrameId,
+  ...(thumbs || []).map(thumb => thumb.frameId),
+  ...(allThumbs || []).map(thumb => thumb.frameId),
+  ...(files || []).map(item => item.posterFrameId),
+].filter(Boolean)));
+
+export const loadSelectedFrames = async (table, ids, publish, isCurrent) => {
+  const missing = new Set();
+  const readPage = async offset => {
+    if (offset >= ids.length || !isCurrent()) return;
+    const keys = ids.slice(offset, offset + 75);
+    const rows = await table.bulkGet(keys);
+    if (!isCurrent()) return;
+    keys.forEach((key, index) => {
+      if (!rows[index] || !rows[index].data) missing.add(key);
+    });
+    publish(rows.filter(row => row && row.data));
+    if (offset + keys.length < ids.length) {
+      await new Promise(resolve => { setTimeout(resolve, 0); });
+      await readPage(offset + keys.length);
+    }
+  };
+  await readPage(0);
+  return missing;
+};
+
+export const posterSize = size => Math.min(960, Math.max(480, size || 960));
 
 /**
  * Captures frames using the native decoder and writes them to MoviePrint's
@@ -163,6 +194,8 @@ export const recaptureNativeFrames = async ({
   batchSize = 6,
   onProgress,
   onlyMissing = false,
+  missingFrameIds,
+  isCurrent = () => true,
 }) => {
   if (
     !Array.isArray(files) ||
@@ -184,9 +217,14 @@ export const recaptureNativeFrames = async ({
   }
 
   // Rebuild only frame IDs absent from the current WKWebView IndexedDB cache.
-  const existingFrameIds = onlyMissing
-    ? new Set(await imageDB.frameList.toCollection().primaryKeys())
-    : undefined;
+  let existingFrameIds;
+  if (onlyMissing) {
+    // Recheck the requested keys in case an import completed during startup.
+    const keys = missingFrameIds
+      ? await imageDB.frameList.where('frameId').anyOf(Array.from(missingFrameIds)).primaryKeys()
+      : await imageDB.frameList.toCollection().primaryKeys();
+    existingFrameIds = new Set(keys);
+  }
 
   const objectUrlsByFrameId = {};
   const failedFiles = [];
@@ -211,6 +249,7 @@ export const recaptureNativeFrames = async ({
   };
 
   for (const file of files) {
+    if (!isCurrent()) break;
     if (!file || !file.id || !file.path) {
       continue;
     }
@@ -232,7 +271,7 @@ export const recaptureNativeFrames = async ({
       ),
     }));
     const shouldCapturePoster = Boolean(
-      file.posterFrameId && (!existingFrameIds || !existingFrameIds.has(file.posterFrameId)),
+      file.posterFrameId && (!missingFrameIds || missingFrameIds.has(file.posterFrameId)) && (!existingFrameIds || !existingFrameIds.has(file.posterFrameId)),
     );
     const missingThumbCount = sheetsWithThumbs.reduce((total, item) => total + item.thumbs.length, 0);
 
@@ -249,6 +288,7 @@ export const recaptureNativeFrames = async ({
       await platformRuntime.openMediaSession(file.id, file.path);
       for (const { thumbs } of sheetsWithThumbs) {
         for (let offset = 0; offset < thumbs.length; offset += batchSize) {
+          if (!isCurrent()) break;
           const batch = thumbs.slice(offset, offset + batchSize);
           const frameNumbers = batch.map(thumb => thumb.frameNumber);
           const frames = await platformRuntime.readMediaFrames(file.id, frameNumbers, {
@@ -276,11 +316,11 @@ export const recaptureNativeFrames = async ({
         }
       }
 
-      if (shouldCapturePoster && Number.isInteger(file.frameCount) && file.frameCount > 0) {
+      if (isCurrent() && shouldCapturePoster && Number.isInteger(file.frameCount) && file.frameCount > 0) {
         const posterFrameNumber = Math.floor(file.frameCount / 2);
         const poster = await platformRuntime.readMediaFrame(file.id, posterFrameNumber, {
           useRatio: file.useRatio,
-          frameSize,
+          frameSize: posterSize(frameSize),
           imageFormat: 'jpg',
           jpegQuality: 95,
           delivery: 'resource',
@@ -311,7 +351,7 @@ export const recaptureNativeFrames = async ({
         message: error && error.message ? error.message : String(error),
       });
     } finally {
-      if (file.id !== activeFileId) {
+      if (file.id !== (typeof activeFileId === 'function' ? activeFileId() : activeFileId)) {
         try {
           await platformRuntime.closeMediaSession(file.id);
         } catch (_error) {

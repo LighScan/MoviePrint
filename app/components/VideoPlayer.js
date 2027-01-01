@@ -36,6 +36,7 @@ import {
   setPosition,
 } from '../utils/utils';
 import { getCropRect, transformMat } from '../utils/utilsForOpencv';
+import createPlayerFrameCache from '../utils/playerFrameCache';
 import saveThumb from '../utils/saveThumb';
 import Timeline from './Timeline';
 import styles from './VideoPlayer.css';
@@ -51,6 +52,7 @@ class VideoPlayer extends Component {
     super(props);
 
     this.nativeFrameRequestId = 0;
+    this.playerFrames = createPlayerFrameCache(platformRuntime);
     this.nativePlaybackRequestId = 0;
 
     this.state = {
@@ -140,18 +142,41 @@ class VideoPlayer extends Component {
   }
 
   componentDidMount() {
-    const { containerWidth, jumpToFrameNumber } = this.props;
-    const { videoHeight } = this.state;
+    const { jumpToFrameNumber, playerVisible } = this.props;
 
     if (jumpToFrameNumber !== undefined) {
       this.updateTimeFromFrameNumber(jumpToFrameNumber);
+    } else if (playerVisible && platformRuntime.kind === 'native') {
+      this.updateNativeVideoCanvas(0);
+    }
+    if (platformRuntime.kind === 'native') {
+      this.unsubscribePressure = platformRuntime.subscribe('memory-pressure', (_event, level, budget) => {
+        this.pressureReceived = true;
+        this.playerFrames.setBudget(budget, level !== 'normal');
+      });
+      platformRuntime.appInfo().then(info => {
+        if (this.unsubscribePressure && !this.pressureReceived) {
+          const budget = info.previewBudgetMB || 32;
+          this.playerFrames.setBudget(budget, budget < 24);
+        }
+        return undefined;
+      }).catch(log.error);
     }
     document.addEventListener('keydown', this.handleKeyPress);
   }
 
   componentDidUpdate(prevProps, prevState) {
-    const { jumpToFrameNumber, containerWidth, path, frameCount, allScenes, width, file } = this.props;
+    const { jumpToFrameNumber, containerWidth, path, frameCount, allScenes, width, file, playerVisible } = this.props;
     const { currentFrame, videoHeight, showHTML5Player } = this.state;
+
+    if (platformRuntime.kind === 'native' && prevProps.playerVisible !== playerVisible) {
+      if (playerVisible) {
+        this.updateNativeVideoCanvas(jumpToFrameNumber === undefined ? currentFrame : jumpToFrameNumber);
+      } else {
+        this.nativeFrameRequestId += 1;
+        this.playerFrames.clear();
+      }
+    }
 
     if (
       platformRuntime.kind === 'native' &&
@@ -180,6 +205,9 @@ class VideoPlayer extends Component {
   componentWillUnmount() {
     this.nativeFrameRequestId += 1;
     this.nativePlaybackRequestId += 1;
+    if (this.unsubscribePressure) this.unsubscribePressure();
+    this.unsubscribePressure = undefined;
+    this.playerFrames.clear();
     document.removeEventListener('keydown', this.handleKeyPress);
   }
 
@@ -284,6 +312,7 @@ class VideoPlayer extends Component {
 
   updateNativeVideoCanvas(currentFrame) {
     const {
+      playerVisible,
       arrayOfCuts,
       containerWidth,
       defaultSheetView,
@@ -300,7 +329,7 @@ class VideoPlayer extends Component {
       videoHeight,
     } = this.state;
     const canvas = this.opencvVideoPlayerCanvasRef;
-    if (!canvas || !file || !file.id || !file.frameCount || !Number.isFinite(rescaleFactor)) {
+    if (!playerVisible || !canvas || !file || !file.id || !file.frameCount || !Number.isFinite(rescaleFactor)) {
       return;
     }
 
@@ -320,16 +349,8 @@ class VideoPlayer extends Component {
       1,
       Math.ceil(Math.max(fileWidth * rescaleFactor, fileHeight * rescaleFactor)),
     );
-    canvas.height = Math.max(1, Math.abs(videoHeight));
-    canvas.width = Math.max(1, containerWidth);
-    const context = canvas.getContext('2d');
-    if (!context) {
-      return;
-    }
-    context.clearRect(0, 0, canvas.width, canvas.height);
-
-    platformRuntime
-      .readMediaFrames(file.id, frameNumbers, {
+    this.playerFrames
+      .read(file, frameNumbers, currentFrame, {
         useRatio,
         frameSize,
         imageFormat: 'jpg',
@@ -340,6 +361,13 @@ class VideoPlayer extends Component {
         if (requestId !== this.nativeFrameRequestId) {
           return;
         }
+        const height = Math.max(1, Math.abs(videoHeight));
+        const width = Math.max(1, containerWidth);
+        if (canvas.height !== height) canvas.height = height;
+        if (canvas.width !== width) canvas.width = width;
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        context.clearRect(0, 0, canvas.width, canvas.height);
         const frameByNumber = new Map(frames.map(frame => [frame.requestedFrameNumber, frame]));
         let canvasXPos = 0;
 
@@ -347,40 +375,19 @@ class VideoPlayer extends Component {
           const sliceWidth = sliceWidthArray[index];
           const frameNumber = offsetFrameNumber + index;
           const frame = frameByNumber.get(frameNumber);
-          const sliceXPosForDisplay = frame
-            ? Math.max(Math.floor(frame.width / 2) - Math.floor(sliceWidth / 2), 0)
-            : 0;
           const thisFrameIsACut = arrayOfCuts.some(item => item === frameNumber + 1);
-          const destinationX = canvasXPos;
-
-          if (frame && frame.base64) {
-            const image = new Image();
-            image.onload = () => {
-              if (requestId !== this.nativeFrameRequestId) {
-                return;
-              }
-              const drawWidth = Math.min(image.naturalWidth - sliceXPosForDisplay, sliceWidth);
-              const drawHeight = Math.min(image.naturalHeight, Math.abs(videoHeight));
-              if (drawWidth > 0 && drawHeight > 0) {
-                context.drawImage(
-                  image,
-                  sliceXPosForDisplay,
-                  0,
-                  drawWidth,
-                  drawHeight,
-                  destinationX,
-                  0,
-                  drawWidth,
-                  drawHeight,
-                );
-              }
-            };
-            image.onerror = error => log.error('Could not render a native video preview frame:', error);
-            image.src = `data:${frame.mimeType || 'image/jpeg'};base64,${frame.base64}`;
+          if (frame) {
+            const { image } = frame;
+            const sourceX = Math.max(Math.floor(image.naturalWidth / 2) - Math.floor(sliceWidth / 2), 0);
+            const drawWidth = Math.min(image.naturalWidth - sourceX, sliceWidth);
+            const drawHeight = Math.min(image.naturalHeight, Math.abs(videoHeight));
+            if (drawWidth > 0 && drawHeight > 0) {
+              context.drawImage(image, sourceX, 0, drawWidth, drawHeight, canvasXPos, 0, drawWidth, drawHeight);
+            }
           }
-
           canvasXPos += sliceWidth + (thisFrameIsACut ? VIDEOPLAYER_CUTGAP : VIDEOPLAYER_SLICEGAP);
         }
+        return undefined;
       })
       .catch(error => log.error('Native video preview request failed:', error));
   }
@@ -1473,6 +1480,7 @@ VideoPlayer.defaultProps = {
 };
 
 VideoPlayer.propTypes = {
+  playerVisible: PropTypes.bool.isRequired,
   aspectRatioInv: PropTypes.number.isRequired,
   selectedThumb: PropTypes.shape({
     thumbId: PropTypes.string,

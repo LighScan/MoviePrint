@@ -1,6 +1,14 @@
 # MoviePrint — project status
 
-Updated 2027-01-01. This is a handoff, not a declaration of release readiness. Update at meaningful milestones with commit/run links and actual test results.
+Updated 2027-01-02. This is a handoff, not a declaration of release readiness. Update at meaningful milestones with commit/run links and actual test results.
+
+## Player, startup and memory improvements — 2027-01-02
+
+- The original React layout remains in use. The hidden player skips preview capture. The visible player reuses overlapping JPEGs and decoded images, drops superseded work between six-frame batches, and prefetches up to two adjacent frames after an 80 ms pause in single-frame stepping.
+- Startup opens the active movie first. IndexedDB reads target the current sheet and file-list posters in pages of 75 keys. Other sheets load on selection. A simulated critical pressure event released the player cache and forced a fresh 19-frame strip. The native bridge listens to macOS memory pressure and releases idle generator and Core Image caches. Actual system pressure and lower-memory hardware have not been tested.
+- On the M5 Pro, an isolated WKWebView session added 1,000 unrelated cache entries and removed one required entry. Reload restored 64 thumbnails with just 64 object URLs. Three single-frame advances fetched five images including prefetch. A 64-image H.264 import took 0.59–0.62 s in three runs with 50 ms polling. Verified a correctly named 4096 × 2367 JPEG with the existing export path.
+- Import posters now use binary delivery and a 480–960 px bound. In three local midpoint reads per size, the 4K HEVC test clip went from 556,859 bytes at full size to 27,327 bytes at 640 px, with median capture time falling from 56 to 33 ms. The same source frame was returned.
+- Local checks passed for 133 renderer tests, 36 XCTest cases, one Swift Testing parity test, Flow, native dependency and asset verification. Lint reported 103 warnings and zero errors. Webpack reported three warnings. The release on GitHub remains unchanged.
 
 ## Apple Silicon performance work — 2027-01-01
 

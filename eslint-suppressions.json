@@ -256,10 +256,7 @@
       "count": 3
     },
     "no-unused-vars": {
-      "count": 7
-    },
-    "promise/always-return": {
-      "count": 1
+      "count": 5
     },
     "react/destructuring-assignment": {
       "count": 1
@@ -273,7 +270,7 @@
   },
   "app/containers/App.js": {
     "arrow-body-style": {
-      "count": 3
+      "count": 1
     },
     "default-param-last": {
       "count": 2
@@ -290,20 +287,14 @@
     "jsx-a11y/no-static-element-interactions": {
       "count": 2
     },
-    "no-await-in-loop": {
-      "count": 2
-    },
     "no-loop-func": {
       "count": 1
     },
     "no-nested-ternary": {
       "count": 2
     },
-    "no-promise-executor-return": {
-      "count": 1
-    },
     "no-shadow": {
-      "count": 12
+      "count": 11
     },
     "no-undef": {
       "count": 3
@@ -321,10 +312,10 @@
       "count": 7
     },
     "promise/catch-or-return": {
-      "count": 2
+      "count": 1
     },
     "react/destructuring-assignment": {
-      "count": 168
+      "count": 167
     },
     "react/forbid-prop-types": {
       "count": 7

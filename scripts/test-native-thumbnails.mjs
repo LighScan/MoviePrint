@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { captureNativeThumbFrames, recaptureNativeFrames } from '../app/utils/nativeThumbnailPipeline.js';
+import { captureNativeThumbFrames, recaptureNativeFrames, selectedFrameIds, loadSelectedFrames, posterSize } from '../app/utils/nativeThumbnailPipeline.js';
 
 const makeRuntime = framesByBatch => {
   const calls = [];
@@ -491,4 +491,93 @@ test('binary thumbnails become visible before the following batch is requested',
   assert.deepEqual(batchSizes, [1, 1]);
   assert.equal(rows[0].data, blob);
   assert.equal(rows[1].frameNumber, 7);
+});
+
+test('startup loads the active sheet first, skips unrelated rows and cancels stale pages', async () => {
+  const ids = selectedFrameIds({
+    file: { posterFrameId: 'active-poster' },
+    thumbs: [{ frameId: 'visible' }],
+    allThumbs: [{ frameId: 'hidden' }, { frameId: 'visible' }],
+    files: [{ posterFrameId: 'other-poster' }, { posterFrameId: 'active-poster' }],
+  });
+  assert.deepEqual(ids, ['active-poster', 'visible', 'hidden', 'other-poster']);
+  const loaded = [];
+  const table = {
+    async bulkGet(keys) {
+      return keys.map(frameId => frameId === 'hidden' ? undefined : { frameId, data: 'bytes' });
+    },
+  };
+  const missing = await loadSelectedFrames(table, ids, rows => loaded.push(...rows), () => true);
+  assert.deepEqual([...missing], ['hidden']);
+  assert.deepEqual(loaded.map(row => row.frameId), ['active-poster', 'visible', 'other-poster']);
+  let active = true;
+  const pages = [];
+  await loadSelectedFrames(table, Array.from({ length: 180 }, (_, i) => i), rows => {
+    pages.push(rows.length);
+    active = false;
+  }, () => active);
+  assert.deepEqual(pages, [75]);
+});
+
+test('poster sizing covers transform editor while bounding original-resolution requests', () => {
+  assert.deepEqual([0, 120, 640, 4096].map(posterSize), [960, 480, 640, 960]);
+});
+
+test('one frame player steps request only the new edge and reuse decoded images', async () => {
+  const { default: createCache } = await import(new URL('../app/utils/playerFrameCache.js', import.meta.url));
+  const calls = [];
+  let decoded = 0;
+  const cache = createCache({
+    async readMediaFrames(fileId, numbers, options) {
+      assert.equal(options.delivery, 'resource');
+      assert.equal(options.preview, true);
+      assert.ok(numbers.length <= 6);
+      calls.push(numbers);
+      return numbers.map(requestedFrameNumber => ({ requestedFrameNumber, blob: new Blob(['jpeg']) }));
+    },
+  }, async () => {
+    decoded += 1;
+    return { naturalWidth: 640, naturalHeight: 360 };
+  });
+  const file = { id: 'm', frameCount: 100 };
+  const strip = start => Array.from({ length: 20 }, (_, i) => start + i);
+  const first = await cache.read(file, strip(0), 10, { frameSize: 640 });
+  assert.equal(first.length, 20);
+  assert.equal(calls[0][0], 10);
+  assert.equal(calls.flat().length, 20);
+  await cache.read(file, strip(1), 11, { frameSize: 640 });
+  assert.deepEqual(calls.at(-1), [20]);
+  assert.equal(decoded, 21);
+  cache.setBudget(4, true);
+  await cache.read(file, strip(1), 11, { frameSize: 640 });
+  assert.equal(calls.flat().length, 41);
+  await cache.read(file, strip(1), 11, { frameSize: 320 });
+  assert.equal(calls.flat().length, 61);
+  cache.clear();
+});
+
+test('rapid jumps drop superseded batches and never reuse frames from a replacement file', async () => {
+  const { default: createCache } = await import(new URL('../app/utils/playerFrameCache.js', import.meta.url));
+  const calls = [];
+  let resume;
+  const gate = new Promise(resolve => { resume = resolve; });
+  const cache = createCache({
+    async readMediaFrames(id, numbers) {
+      calls.push(numbers);
+      if (calls.length === 1) await gate;
+      return numbers.map(requestedFrameNumber => ({ requestedFrameNumber, base64: 'Zg==' }));
+    },
+  }, async () => ({ naturalWidth: 20, naturalHeight: 10 }));
+  const file = { id: 'm', path: 'a', frameCount: 100 };
+  const first = cache.read(file, [1, 2, 3, 4, 5, 6, 7], 4, {});
+  const second = cache.read(file, [45], 45, {});
+  const latest = cache.read(file, [74], 74, {});
+  resume();
+  assert.deepEqual(await first, []);
+  assert.deepEqual(await second, []);
+  assert.equal((await latest)[0].requestedFrameNumber, 74);
+  assert.equal(calls.length, 2);
+  await cache.read({ ...file, path: 'b' }, [74], 74, {});
+  assert.equal(calls.length, 3);
+  cache.clear();
 });

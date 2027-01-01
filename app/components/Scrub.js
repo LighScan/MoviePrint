@@ -46,6 +46,10 @@ class Scrub extends Component<ScrubProps, ScrubState> {
 
   nativePreviewCache: Map<number, any>;
 
+  unsubscribePressure: ?() => void;
+
+  previewBytes: number = 8 * 1024 * 1024;
+
   opencvVideoCanvasRef: HTMLCanvasElement | null = null;
 
   constructor(props: ScrubProps) {
@@ -73,6 +77,12 @@ class Scrub extends Component<ScrubProps, ScrubState> {
   }
 
   componentDidMount(): void {
+    if (platformRuntime.kind === 'native') {
+      this.unsubscribePressure = platformRuntime.subscribe('memory-pressure', (_event, level) => {
+        this.previewBytes = (level === 'normal' ? 8 : 1) * 1024 * 1024;
+        if (level !== 'normal') this.nativePreviewCache.clear();
+      });
+    }
     const myInitialState = this.getInitialStateObject();
     this.updateOpencvVideoCanvas(0);
     this.setState(myInitialState);
@@ -276,7 +286,7 @@ class Scrub extends Component<ScrubProps, ScrubState> {
         this.nativePreviewCache.forEach(item => {
           bytes += item.blob ? item.blob.size : item.base64.length * 2;
         });
-        while (this.nativePreviewCache.size > 40 || bytes > 8 * 1024 * 1024) {
+        while (this.nativePreviewCache.size > 40 || bytes > this.previewBytes) {
           const oldest = this.nativePreviewCache.values().next().value;
           if (!oldest) break;
           bytes -= oldest.blob ? oldest.blob.size : oldest.base64.length * 2;
@@ -367,6 +377,7 @@ class Scrub extends Component<ScrubProps, ScrubState> {
   }
 
   componentWillUnmount(): void {
+    if (this.unsubscribePressure) this.unsubscribePressure();
     this.nativeFrameRequestId += 1;
     this.nativeLatestFrameNumber = undefined;
     this.nativePendingFrameNumber = undefined;

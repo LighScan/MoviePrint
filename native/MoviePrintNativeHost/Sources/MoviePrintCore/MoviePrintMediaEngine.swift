@@ -303,6 +303,11 @@ public actor MoviePrintMediaEngine {
         session.generator.cancelAllCGImageGeneration()
     }
 
+    public func releaseIdleResources() {
+        idleGenerator = nil
+        imageContext.clearCaches()
+    }
+
     public func closeAllSessions() {
         idleGenerator = nil
         for id in Array(captures.keys) { cancelCaptures(id) }
